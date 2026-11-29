@@ -223,30 +223,62 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         env:
           TARGET_ENV: ${{ github.event.inputs.environment || 'production' }}
+          SEC_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SEC_DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          SEC_JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SEC_INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
+          SEC_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SEC_CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          SEC_CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          SEC_CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SEC_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          SEC_FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
+          SEC_FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
+          SEC_WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+          SEC_SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
         run: |
-          sam deploy \
-            --stack-name kissan-mithar-backend \
-            --region ${{ env.AWS_REGION }} \
-            --resolve-s3 \
-            --resolve-image-repos \
-            --capabilities CAPABILITY_IAM \
-            --no-confirm-changeset \
-            --no-fail-on-empty-changeset \
-            --parameter-overrides \
-              Environment="$TARGET_ENV" \
-              DatabaseUrl="${{ secrets.DATABASE_URL }}" \
-              DirectUrl="${{ secrets.DIRECT_URL }}" \
-              JwtSecret="${{ secrets.JWT_SECRET }}" \
-              InternalServiceSecret="${{ secrets.INTERNAL_SERVICE_SECRET }}" \
-              GeminiApiKey="${{ secrets.GEMINI_API_KEY }}" \
-              CloudinaryCloudName="${{ secrets.CLOUDINARY_CLOUD_NAME }}" \
-              CloudinaryApiKey="${{ secrets.CLOUDINARY_API_KEY }}" \
-              CloudinaryApiSecret="${{ secrets.CLOUDINARY_API_SECRET }}" \
-              FirebaseProjectId="${{ secrets.FIREBASE_PROJECT_ID }}" \
-              FirebaseClientEmail="${{ secrets.FIREBASE_CLIENT_EMAIL }}" \
-              FirebasePrivateKey="${{ secrets.FIREBASE_PRIVATE_KEY }}" \
-              WeatherApiKey="${{ secrets.WEATHER_API_KEY }}" \
-              SmsApiKey="${{ secrets.SMS_API_KEY }}"
+          python3 - <<'PY'
+          import os, subprocess, sys
+
+          required = ["SEC_DATABASE_URL", "SEC_DIRECT_URL", "SEC_JWT_SECRET"]
+          missing = [k.replace("SEC_", "") for k in required if not os.environ.get(k, "").strip()]
+          if missing:
+              print(f"ERROR: Missing required GitHub Secrets: {', '.join(missing)}")
+              print("Please add them in GitHub Repo -> Settings -> Secrets and variables -> Actions.")
+              sys.exit(1)
+
+          mapping = [
+              ("Environment", os.environ.get("TARGET_ENV", "production")),
+              ("DatabaseUrl", os.environ.get("SEC_DATABASE_URL", "")),
+              ("DirectUrl", os.environ.get("SEC_DIRECT_URL", "")),
+              ("JwtSecret", os.environ.get("SEC_JWT_SECRET", "")),
+              ("InternalServiceSecret", os.environ.get("SEC_INTERNAL_SERVICE_SECRET", "")),
+              ("GeminiApiKey", os.environ.get("SEC_GEMINI_API_KEY", "")),
+              ("CloudinaryCloudName", os.environ.get("SEC_CLOUDINARY_CLOUD_NAME", "")),
+              ("CloudinaryApiKey", os.environ.get("SEC_CLOUDINARY_API_KEY", "")),
+              ("CloudinaryApiSecret", os.environ.get("SEC_CLOUDINARY_API_SECRET", "")),
+              ("FirebaseProjectId", os.environ.get("SEC_FIREBASE_PROJECT_ID", "")),
+              ("FirebaseClientEmail", os.environ.get("SEC_FIREBASE_CLIENT_EMAIL", "")),
+              ("FirebasePrivateKey", os.environ.get("SEC_FIREBASE_PRIVATE_KEY", "").replace("\r\n", "\\n").replace("\n", "\\n")),
+              ("WeatherApiKey", os.environ.get("SEC_WEATHER_API_KEY", "")),
+              ("SmsApiKey", os.environ.get("SEC_SMS_API_KEY", "")),
+          ]
+
+          overrides = [f"{k}={v}" for k, v in mapping if v.strip() != ""]
+          cmd = [
+              "sam", "deploy",
+              "--stack-name", "kissan-mithar-backend",
+              "--region", os.environ["AWS_REGION"],
+              "--resolve-s3",
+              "--resolve-image-repos",
+              "--capabilities", "CAPABILITY_IAM",
+              "--no-confirm-changeset",
+              "--no-fail-on-empty-changeset",
+              "--parameter-overrides",
+              *overrides,
+          ]
+          subprocess.check_call(cmd)
+          PY
 
       - name: Post-Deploy Gateway Health Probe
         if: steps.creds.outputs.ready == 'true'
