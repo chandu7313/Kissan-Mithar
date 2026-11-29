@@ -1,20 +1,24 @@
-# CI/CD Pipeline Guide (GitHub Actions + AWS SAM Lambda)
+# CI/CD Pipeline Guide (GitHub Actions + AWS Lambda)
 
-Automated Continuous Integration and Continuous Deployment is defined in [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml).
+Automated path-filtered Continuous Integration and Continuous Deployment is defined in [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml).
 
-## Pipeline Stages
+## Pipeline Behavior (Change-Based & Fast)
 
-1. **Continuous Integration (Runs on every PR and push to `main`)**
-   - `test-domain-services`: Independently installs, compiles (`prisma generate && tsc`), and tests all 7 Node domain microservices (`media`, `notification`, `field`, `marketplace`, `agricultural-ai`, `identity`, `analytics`).
-   - `test-api-gateway`: Runs the pure microservices API Gateway end-to-end suite verifying routing across all 7 services, HMAC internal auth, and `502` failure behavior.
-   - `test-km360-ml`: Runs Python `KM_360` inference tests (`test_ml_service.py` + `pytest tests/`).
-   - `test-web`: Runs React + TypeScript + Vite production build (`web/`).
-   - `test-flutter`: Runs `flutter analyze` and `flutter test` (`kissan_mithar_app/`).
-   - `validate-infra`: Validates `docker-compose.platform.yml` and AWS SAM `template.yaml`.
+1. **Change Detection (`detect-changes`)**
+   - Inspects touched paths on every PR or push to `main` (`dorny/paths-filter@v3`).
+   - Only tests and deploys the specific microservices/apps whose files changed. Documentation-only edits skip all builds and deployments.
 
-2. **Continuous Deployment (Runs on `main` pushes or manual `workflow_dispatch` after CI passes)**
-   - `deploy-aws-lambda`: Builds all 9 `arm64` Lambda container images via QEMU/Buildx + AWS SAM (`template.yaml`), pushes images to ECR, updates CloudFormation stack `kissan-mithar-backend` in `ap-southeast-2`, and verifies `/health`.
-   - `deploy-web-vercel`: Optional Vercel production deployment when repository variable `ENABLE_VERCEL_CD=true` and `VERCEL_TOKEN` secret are set.
+2. **Selective Continuous Integration**
+   - `test-domain-services`: Runs only for the changed service(s) under `services/*`.
+   - `test-api-gateway`: Runs when any folder under `services/*` changes.
+   - `test-km360-ml`: Runs when `KM_360/**` changes.
+   - `test-web`: Runs when `web/**` changes.
+   - `test-flutter`: Runs when `kissan_mithar_app/**` changes.
+   - `validate-infra`: Runs when `template.yaml`, `docker-compose.platform.yml`, or `.github/workflows/ci-cd.yml` changes.
+
+3. **Two-Mode Continuous Deployment (AWS `ap-southeast-2`)**
+   - **Fast Selective CD (`deploy-changed-services`):** For normal code pushes (`services/*`, `KM_360/`, `web/`), builds ONLY the changed service container(s) with GitHub Actions layer caching (`type=gha`), pushes to their existing ECR repo, runs `aws lambda update-function-code`, and probes `/health` (~1–2 minutes instead of rebuilding all 10 containers).
+   - **Full SAM Stack Deploy (`deploy-full-stack`):** Runs only when `template.yaml`, `docker-compose.platform.yml`, or `.github/workflows/ci-cd.yml` changes, or when triggered manually with `deploy_mode=full-sam` to provision/update CloudFormation infrastructure (`kissan-mithar-backend`).
 
 ## Required GitHub Repository Secrets
 Configure these under **GitHub Repository -> Settings -> Secrets and variables -> Actions**:
@@ -36,4 +40,3 @@ Configure these under **GitHub Repository -> Settings -> Secrets and variables -
 | `FIREBASE_PRIVATE_KEY` | Firebase Admin private key |
 | `WEATHER_API_KEY` | OpenWeatherMap API key |
 | `SMS_API_KEY` | SMS OTP provider API key |
-| `VERCEL_TOKEN` *(optional)* | Used when `vars.ENABLE_VERCEL_CD == 'true'` |

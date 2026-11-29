@@ -15,10 +15,18 @@ on:
         options:
           - production
           - staging
+      deploy_mode:
+        description: Deployment strategy
+        required: true
+        default: full-sam
+        type: choice
+        options:
+          - full-sam
+          - changed-only
 
 concurrency:
   group: kissan-mithar-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   AWS_REGION: ap-southeast-2
@@ -26,22 +34,143 @@ env:
 
 jobs:
   # ============================================================================
-  # 1. CI — Build & Unit Test Every Domain Microservice Independently
+  # 0. Change Detection — Run CI/CD ONLY for services touched by this change
+  # ============================================================================
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      services_matrix: ${{ steps.plan.outputs.services_matrix }}
+      deploy_matrix: ${{ steps.plan.outputs.deploy_matrix }}
+      any_node_service: ${{ steps.plan.outputs.any_node_service }}
+      has_deploy_targets: ${{ steps.plan.outputs.has_deploy_targets }}
+      needs_full_sam: ${{ steps.plan.outputs.needs_full_sam }}
+      km360: ${{ steps.filter.outputs.km360 }}
+      web: ${{ steps.filter.outputs.web }}
+      flutter: ${{ steps.filter.outputs.flutter }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            media-service:
+              - 'services/media-service/**'
+            notification-service:
+              - 'services/notification-service/**'
+            field-service:
+              - 'services/field-service/**'
+            marketplace-service:
+              - 'services/marketplace-service/**'
+            agricultural-ai-service:
+              - 'services/agricultural-ai-service/**'
+            identity-service:
+              - 'services/identity-service/**'
+            analytics-service:
+              - 'services/analytics-service/**'
+            api-gateway:
+              - 'services/api-gateway/**'
+            km360:
+              - 'KM_360/**'
+            web:
+              - 'web/**'
+            flutter:
+              - 'kissan_mithar_app/**'
+            infra:
+              - 'template.yaml'
+              - 'docker-compose.platform.yml'
+              - '.github/workflows/ci-cd.yml'
+
+      - name: Build selective CI & CD matrices
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_MODE: ${{ github.event.inputs.deploy_mode || 'full-sam' }}
+          F_MEDIA: ${{ steps.filter.outputs.media-service }}
+          F_NOTIF: ${{ steps.filter.outputs.notification-service }}
+          F_FIELD: ${{ steps.filter.outputs.field-service }}
+          F_MKT: ${{ steps.filter.outputs.marketplace-service }}
+          F_AI: ${{ steps.filter.outputs.agricultural-ai-service }}
+          F_ID: ${{ steps.filter.outputs.identity-service }}
+          F_ANALYTICS: ${{ steps.filter.outputs.analytics-service }}
+          F_GW: ${{ steps.filter.outputs.api-gateway }}
+          F_KM360: ${{ steps.filter.outputs.km360 }}
+          F_WEB: ${{ steps.filter.outputs.web }}
+          F_INFRA: ${{ steps.filter.outputs.infra }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+
+          domain_services = [
+              ("media-service", os.environ.get("F_MEDIA") == "true"),
+              ("notification-service", os.environ.get("F_NOTIF") == "true"),
+              ("field-service", os.environ.get("F_FIELD") == "true"),
+              ("marketplace-service", os.environ.get("F_MKT") == "true"),
+              ("agricultural-ai-service", os.environ.get("F_AI") == "true"),
+              ("identity-service", os.environ.get("F_ID") == "true"),
+              ("analytics-service", os.environ.get("F_ANALYTICS") == "true"),
+          ]
+
+          ci_domain = [name for name, changed in domain_services if changed]
+          any_node = len(ci_domain) > 0 or (os.environ.get("F_GW") == "true")
+
+          deploy_specs = [
+              ("media-service", "services/media-service", "media", os.environ.get("F_MEDIA") == "true"),
+              ("notification-service", "services/notification-service", "notification", os.environ.get("F_NOTIF") == "true"),
+              ("field-service", "services/field-service", "field", os.environ.get("F_FIELD") == "true"),
+              ("marketplace-service", "services/marketplace-service", "marketplace", os.environ.get("F_MKT") == "true"),
+              ("agricultural-ai-service", "services/agricultural-ai-service", "agricultural-ai", os.environ.get("F_AI") == "true"),
+              ("identity-service", "services/identity-service", "identity", os.environ.get("F_ID") == "true"),
+              ("analytics-service", "services/analytics-service", "analytics", os.environ.get("F_ANALYTICS") == "true"),
+              ("api-gateway", "services/api-gateway", "api-gateway", os.environ.get("F_GW") == "true"),
+              ("km360-ml", "KM_360", "km360-ml", os.environ.get("F_KM360") == "true"),
+              ("web", "web", "web", os.environ.get("F_WEB") == "true"),
+          ]
+
+          deploy_targets = [
+              {"name": name, "context": ctx, "slug": slug}
+              for name, ctx, slug, changed in deploy_specs
+              if changed
+          ]
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          dispatch_mode = os.environ.get("DISPATCH_MODE", "full-sam")
+          needs_full_sam = (
+              (os.environ.get("F_INFRA") == "true")
+              or (event_name == "workflow_dispatch" and dispatch_mode == "full-sam")
+          )
+
+          out = {
+              "services_matrix": json.dumps(ci_domain),
+              "deploy_matrix": json.dumps(deploy_targets),
+              "any_node_service": "true" if any_node else "false",
+              "has_deploy_targets": "true" if len(deploy_targets) > 0 else "false",
+              "needs_full_sam": "true" if needs_full_sam else "false",
+          }
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              for k, v in out.items():
+                  fh.write(f"{k}={v}\n")
+
+          print("CI domain services:", ci_domain)
+          print("Deploy targets:", [t["name"] for t in deploy_targets])
+          print("Full SAM required:", needs_full_sam)
+          PY
+
+  # ============================================================================
+  # 1. CI — Build & Unit Test ONLY Changed Domain Microservices
   # ============================================================================
   test-domain-services:
     name: Service CI (${{ matrix.service }})
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.services_matrix != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - media-service
-          - notification-service
-          - field-service
-          - marketplace-service
-          - agricultural-ai-service
-          - identity-service
-          - analytics-service
+        service: ${{ fromJson(needs.detect-changes.outputs.services_matrix) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,12 +186,13 @@ jobs:
           npm test
 
   # ============================================================================
-  # 2. CI — API Gateway End-to-End Integration Suite (All 7 Peer Services)
+  # 2. CI — API Gateway E2E Suite (Runs only if any services/* file changed)
   # ============================================================================
   test-api-gateway:
     name: API Gateway E2E CI
+    needs: [detect-changes, test-domain-services]
+    if: always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.detect-changes.outputs.any_node_service == 'true'
     runs-on: ubuntu-latest
-    needs: test-domain-services
     steps:
       - uses: actions/checkout@v4
 
@@ -84,10 +214,12 @@ jobs:
           npm test
 
   # ============================================================================
-  # 3. CI — KM 360 Python FastAPI ML Inference Suite
+  # 3. CI — KM 360 Python ML Suite (Runs only if KM_360 changed)
   # ============================================================================
   test-km360-ml:
     name: KM 360 ML CI
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.km360 == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -106,10 +238,12 @@ jobs:
           python -m pytest tests/
 
   # ============================================================================
-  # 4. CI — React Web Portal & Admin Dashboard Build
+  # 4. CI — React Web Portal Build (Runs only if web/ changed)
   # ============================================================================
   test-web:
     name: Web Frontend CI
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -127,10 +261,12 @@ jobs:
           npm run build
 
   # ============================================================================
-  # 5. CI — Flutter Mobile App Verification
+  # 5. CI — Flutter Mobile App Check (Runs only if kissan_mithar_app/ changed)
   # ============================================================================
   test-flutter:
     name: Flutter Mobile CI
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.flutter == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -154,10 +290,12 @@ jobs:
         run: flutter test
 
   # ============================================================================
-  # 6. CI — Validate Container & SAM Infrastructure Specs
+  # 6. CI — Validate Container & SAM Infrastructure Specs (Only if infra changed)
   # ============================================================================
   validate-infra:
     name: Infrastructure Validation
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.infra == 'true' || needs.detect-changes.outputs.needs_full_sam == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -169,23 +307,129 @@ jobs:
 
       - uses: aws-actions/setup-sam@v2
 
-      - name: Validate AWS SAM 9-microservice template
+      - name: Validate AWS SAM template
         env:
           AWS_DEFAULT_REGION: ${{ env.AWS_REGION }}
         run: sam validate -t template.yaml --region ${{ env.AWS_REGION }}
 
   # ============================================================================
-  # 7. CD — Deploy All 9 Microservices to AWS Lambda (ap-southeast-2)
+  # 7A. Fast Selective CD — Update ONLY Changed Lambda Containers (~1-2 mins)
   # ============================================================================
-  deploy-aws-lambda:
-    name: CD — Deploy 9 Microservices to AWS Lambda
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+  deploy-changed-services:
+    name: CD — Fast Update (${{ matrix.target.name }})
     needs:
+      - detect-changes
       - test-api-gateway
       - test-km360-ml
       - test-web
       - validate-infra
+    if: |
+      always()
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && needs.detect-changes.outputs.needs_full_sam != 'true'
+      && needs.detect-changes.outputs.has_deploy_targets == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        target: ${{ fromJson(needs.detect-changes.outputs.deploy_matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check AWS deployment secrets
+        id: creds
+        env:
+          HAS_AWS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID != '' && secrets.AWS_SECRET_ACCESS_KEY != '' }}
+        run: echo "ready=${HAS_AWS_KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Skip deployment notice when AWS secrets are missing
+        if: steps.creds.outputs.ready != 'true'
+        run: echo "AWS secrets not configured yet. Skipping fast CD for ${{ matrix.target.name }}."
+
+      - uses: docker/setup-qemu-action@v3
+        if: steps.creds.outputs.ready == 'true'
+      - uses: docker/setup-buildx-action@v3
+        if: steps.creds.outputs.ready == 'true'
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Resolve ECR repository & log into ECR / ECR Public
+        id: ecr
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          TARGET_ENV: ${{ github.event.inputs.environment || 'production' }}
+          SLUG: ${{ matrix.target.slug }}
+        run: |
+          FN_NAME="kissan-mithar-${SLUG}-${TARGET_ENV}"
+          echo "fn_name=${FN_NAME}" >> "$GITHUB_OUTPUT"
+
+          IMAGE_URI=$(aws lambda get-function --function-name "$FN_NAME" --region "${{ env.AWS_REGION }}" --query "Code.ImageUri" --output text || true)
+          if [ -z "$IMAGE_URI" ] || [ "$IMAGE_URI" = "None" ]; then
+            echo "Function $FN_NAME does not exist yet in AWS. Trigger workflow_dispatch with deploy_mode=full-sam first."
+            exit 1
+          fi
+
+          REPO_BASE="${IMAGE_URI%@*}"
+          REPO_BASE="${REPO_BASE%:*}"
+          REGISTRY="${REPO_BASE%%/*}"
+          NEW_TAG="${GITHUB_SHA::12}"
+          echo "image_tag=${REPO_BASE}:${NEW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Updating $FN_NAME -> ${REPO_BASE}:${NEW_TAG}"
+
+          aws ecr get-login-password --region "${{ env.AWS_REGION }}" | docker login --username AWS --password-stdin "$REGISTRY"
+          aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
+
+      - name: Build & push ARM64 image for ${{ matrix.target.name }}
+        if: steps.creds.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.target.context }}
+          file: ${{ matrix.target.context }}/Dockerfile.lambda
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.image_tag }}
+          cache-from: type=gha,scope=${{ matrix.target.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target.name }}
+
+      - name: Update AWS Lambda function & probe health
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          FN_NAME="${{ steps.ecr.outputs.fn_name }}"
+          NEW_IMG="${{ steps.ecr.outputs.image_tag }}"
+          aws lambda update-function-code --function-name "$FN_NAME" --image-uri "$NEW_IMG" --region "${{ env.AWS_REGION }}"
+          aws lambda wait function-updated --function-name "$FN_NAME" --region "${{ env.AWS_REGION }}"
+          FN_URL=$(aws lambda get-function-url-config --function-name "$FN_NAME" --region "${{ env.AWS_REGION }}" --query "FunctionUrl" --output text 2>/dev/null || true)
+          if [ -n "$FN_URL" ] && [ "$FN_URL" != "None" ]; then
+            echo "Health probe -> ${FN_URL}health"
+            curl --fail --retry 4 --retry-delay 4 "${FN_URL}health"
+          fi
+
+  # ============================================================================
+  # 7B. Full SAM Stack CD — Runs ONLY when template.yaml changes or full-sam
+  # ============================================================================
+  deploy-full-stack:
+    name: CD — Full AWS SAM Stack Deploy
+    needs:
+      - detect-changes
+      - test-api-gateway
+      - test-km360-ml
+      - test-web
+      - validate-infra
+    if: |
+      always()
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && needs.detect-changes.outputs.needs_full_sam == 'true'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -197,8 +441,7 @@ jobs:
 
       - name: Skip deployment notice when secrets are not yet configured
         if: steps.creds.outputs.ready != 'true'
-        run: |
-          echo "AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY GitHub Secrets are not set yet. Configure secrets from docs/CI_CD_PIPELINE.md to enable automated AWS Lambda deployment."
+        run: echo "AWS secrets are not configured yet. Configure them per docs/CI_CD_PIPELINE.md."
 
       - uses: docker/setup-qemu-action@v3
         if: steps.creds.outputs.ready == 'true'
@@ -224,7 +467,7 @@ jobs:
           docker pull --platform linux/arm64 public.ecr.aws/docker/library/nginx:1.27-alpine
           docker pull --platform linux/arm64 public.ecr.aws/awsguru/aws-lambda-adapter:0.8.4
 
-      - name: Build 10 ARM64 Lambda container images (9 backend services + Web SPA)
+      - name: Build ARM64 Lambda container images (Full SAM)
         if: steps.creds.outputs.ready == 'true'
         run: sam build --parallel -t template.yaml
 
@@ -253,7 +496,6 @@ jobs:
           missing = [k.replace("SEC_", "") for k in required if not os.environ.get(k, "").strip()]
           if missing:
               print(f"ERROR: Missing required GitHub Secrets: {', '.join(missing)}")
-              print("Please add them in GitHub Repo -> Settings -> Secrets and variables -> Actions.")
               sys.exit(1)
 
           mapping = [
@@ -306,25 +548,3 @@ jobs:
           echo "Web App URL: $WEB_URL"
           curl --fail --retry 5 --retry-delay 5 "${GW_URL}/health"
           curl --fail --retry 5 --retry-delay 5 "${WEB_URL}health"
-
-  # ============================================================================
-  # 8. CD — Optional React Frontend Deployment to Vercel (when token enabled)
-  # ============================================================================
-  deploy-web-vercel:
-    name: CD — Deploy Web Portal to Vercel
-    runs-on: ubuntu-latest
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.ENABLE_VERCEL_CD == 'true'
-    needs:
-      - test-web
-      - deploy-aws-lambda
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Deploy web/ to Vercel Production
-        working-directory: web
-        run: |
-          npx vercel --yes --prod --token="${{ secrets.VERCEL_TOKEN }}"
