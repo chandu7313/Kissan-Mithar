@@ -1,8 +1,11 @@
 import { rateLimit } from 'express-rate-limit';
 
+const isDev = process.env.NODE_ENV !== 'production';
+
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // Limit each IP to 300 requests per windowMs
+  max: isDev ? 5000 : 600,
+  skip: () => isDev,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -48,6 +51,7 @@ export const otpVerifyLimiter = rateLimit({
 export const authLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
   max: 20, // 20 auth requests per 10 minutes
+  skip: () => isDev,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
