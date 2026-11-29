@@ -1298,26 +1298,28 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
             </form>
           )}
 
-          {/* OR Divider */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              margin: '1.5rem 0',
-              color: '#94a3b8',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-            }}
-          >
-            <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
-            <span style={{ padding: '0 0.85rem' }}>OR</span>
-            <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
-          </div>
+          {isDev && !isForgotPassword && (
+            <>
+              {/* OR Divider */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  margin: '1.5rem 0',
+                  color: '#94a3b8',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                }}
+              >
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                <span style={{ padding: '0 0.85rem' }}>OR</span>
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+              </div>
 
-          {/* ============================================================ */}
-          {/* DEVELOPER QUICK LOGIN SECTION (MATCHING SCREENSHOT)           */}
-          {/* ============================================================ */}
-          <div className="login-quick-wrapper">
+              {/* ============================================================ */}
+              {/* DEVELOPER QUICK LOGIN SECTION (DEVELOPMENT ONLY)             */}
+              {/* ============================================================ */}
+              <div className="login-quick-wrapper">
             {/* Quick Login Header with Chevron */}
             <div
               onClick={() => setQuickLoginOpen(!quickLoginOpen)}
@@ -1496,6 +1498,8 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
               </div>
             )}
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>
