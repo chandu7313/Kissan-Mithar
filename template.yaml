@@ -372,7 +372,7 @@ Resources:
         AuthType: NONE
       Environment:
         Variables:
-          VITE_API_URL: !Sub https://${PlatformHttpApi}.execute-api.${AWS::Region}.amazonaws.com${ApiPrefix}
+          VITE_API_URL: https://api.kissanmithar.com/api
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./web
