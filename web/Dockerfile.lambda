@@ -1,3 +1,4 @@
+FROM public.ecr.aws/awsguru/aws-lambda-adapter:0.8.4 AS lambda-adapter
 FROM public.ecr.aws/docker/library/node:20-bookworm-slim AS builder
 WORKDIR /app
 COPY package.json package-lock.json* ./
@@ -8,7 +9,7 @@ COPY src ./src
 RUN npm run build
 
 FROM public.ecr.aws/docker/library/nginx:1.27-alpine AS runner
-COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.8.4 /lambda-adapter /opt/extensions/lambda-adapter
+COPY --from=lambda-adapter /lambda-adapter /opt/extensions/lambda-adapter
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.lambda.conf /etc/nginx/nginx.conf
 ENV PORT=8080

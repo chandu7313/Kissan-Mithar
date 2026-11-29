@@ -7,7 +7,7 @@ Description: >
 Globals:
   Function:
     Architectures:
-      - arm64
+      - x86_64
     MemorySize: 512
     Timeout: 29
     Tracing: Active
