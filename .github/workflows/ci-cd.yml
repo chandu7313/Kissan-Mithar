@@ -215,6 +215,14 @@ jobs:
       - uses: aws-actions/setup-sam@v2
         if: steps.creds.outputs.ready == 'true'
 
+      - name: Authenticate Docker with Amazon ECR Public & pre-pull ARM64 base images
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
+          docker pull --platform linux/arm64 public.ecr.aws/docker/library/node:20-bookworm-slim
+          docker pull --platform linux/arm64 public.ecr.aws/docker/library/python:3.11-slim
+          docker pull --platform linux/arm64 public.ecr.aws/awsguru/aws-lambda-adapter:0.8.4
+
       - name: Build 9 ARM64 Lambda container images
         if: steps.creds.outputs.ready == 'true'
         run: sam build --parallel -t template.yaml
