@@ -360,7 +360,28 @@ Resources:
       DockerContext: ./services/api-gateway
       DockerTag: latest
 
+  # 10. Web Frontend Portal & Admin Dashboard (React SPA on Nginx Lambda)
+  WebAppFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      FunctionName: !Sub kissan-mithar-web-${Environment}
+      MemorySize: 256
+      Timeout: 15
+      FunctionUrlConfig:
+        AuthType: NONE
+      Environment:
+        Variables:
+          VITE_API_URL: !Sub https://${PlatformHttpApi}.execute-api.${AWS::Region}.amazonaws.com${ApiPrefix}
+    Metadata:
+      Dockerfile: Dockerfile.lambda
+      DockerContext: ./web
+      DockerTag: latest
+
 Outputs:
+  WebAppUrl:
+    Description: Live HTTPS URL for React Web Portal & Admin Dashboard
+    Value: !GetAtt WebAppFunctionUrl.FunctionUrl
   HttpApiGatewayUrl:
     Description: Base HTTPS URL for Kissan Mithar API Gateway
     Value: !Sub https://${PlatformHttpApi}.execute-api.${AWS::Region}.amazonaws.com

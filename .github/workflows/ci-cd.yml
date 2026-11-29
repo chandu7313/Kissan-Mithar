@@ -221,9 +221,10 @@ jobs:
           aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
           docker pull --platform linux/arm64 public.ecr.aws/docker/library/node:20-bookworm-slim
           docker pull --platform linux/arm64 public.ecr.aws/docker/library/python:3.11-slim
+          docker pull --platform linux/arm64 public.ecr.aws/docker/library/nginx:1.27-alpine
           docker pull --platform linux/arm64 public.ecr.aws/awsguru/aws-lambda-adapter:0.8.4
 
-      - name: Build 9 ARM64 Lambda container images
+      - name: Build 10 ARM64 Lambda container images (9 backend services + Web SPA)
         if: steps.creds.outputs.ready == 'true'
         run: sam build --parallel -t template.yaml
 
@@ -288,7 +289,7 @@ jobs:
           subprocess.check_call(cmd)
           PY
 
-      - name: Post-Deploy Gateway Health Probe
+      - name: Post-Deploy Gateway & Web App Health Probes
         if: steps.creds.outputs.ready == 'true'
         run: |
           GW_URL=$(aws cloudformation describe-stacks \
@@ -296,8 +297,15 @@ jobs:
             --region ${{ env.AWS_REGION }} \
             --query "Stacks[0].Outputs[?OutputKey=='HttpApiGatewayUrl'].OutputValue" \
             --output text)
+          WEB_URL=$(aws cloudformation describe-stacks \
+            --stack-name kissan-mithar-backend \
+            --region ${{ env.AWS_REGION }} \
+            --query "Stacks[0].Outputs[?OutputKey=='WebAppUrl'].OutputValue" \
+            --output text)
           echo "Gateway URL: $GW_URL"
+          echo "Web App URL: $WEB_URL"
           curl --fail --retry 5 --retry-delay 5 "${GW_URL}/health"
+          curl --fail --retry 5 --retry-delay 5 "${WEB_URL}health"
 
   # ============================================================================
   # 8. CD — Optional React Frontend Deployment to Vercel (when token enabled)

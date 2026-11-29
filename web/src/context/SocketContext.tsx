@@ -35,7 +35,11 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children }) => {
     if (!session?.token) return;
 
     // Determine the Socket.IO server URL (same as API base, minus the /api path)
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+    const runtimeApiUrl =
+      typeof window !== 'undefined' && (window as any).__KM_API_URL__
+        ? String((window as any).__KM_API_URL__).trim()
+        : '';
+    const apiUrl = runtimeApiUrl || import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
     const serverUrl = apiUrl.replace(/\/api\/?$/, '');
 
     const socket = io(serverUrl, {
