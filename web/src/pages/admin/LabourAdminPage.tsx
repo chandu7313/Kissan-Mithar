@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Users,
   Calendar,
@@ -135,6 +136,7 @@ interface Props {
 }
 
 export const LabourAdminPage: React.FC<Props> = ({ onNavigateToMachinery }) => {
+  const { can } = useAccess();
   const [activeTab, setActiveTab] = useState<'groups' | 'requests' | 'workers' | 'wages'>('groups');
   const [labourGroups, setLabourGroups] = useState<LabourGroup[]>(INITIAL_LABOUR_GROUPS);
   const [selectedGroup, setSelectedGroup] = useState<LabourGroup | null>(null);
@@ -429,6 +431,7 @@ export const LabourAdminPage: React.FC<Props> = ({ onNavigateToMachinery }) => {
           </p>
         </div>
 
+        {can('field_services.create') && (
         <button
           onClick={() => setIsAddGroupOpen(true)}
           style={{
@@ -452,6 +455,7 @@ export const LabourAdminPage: React.FC<Props> = ({ onNavigateToMachinery }) => {
           <Plus size={16} strokeWidth={2.5} />
           <span>Add Labour Group</span>
         </button>
+        )}
       </div>
 
       {/* 2. SUB-NAVIGATION TABS */}

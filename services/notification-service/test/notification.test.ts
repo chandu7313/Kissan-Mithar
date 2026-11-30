@@ -54,8 +54,19 @@ async function runNotificationTests() {
     });
     assert(rbacRes.status === 403, 'GET /api/notifications/admin-stats rejects FARMER with 403');
 
-    // 4. Broadcast schema validation for ADMIN token
-    const adminToken = jwt.sign({ userId: 'admin-1', role: 'ADMIN' }, env.JWT_SECRET, {
+    // 4. RBAC: broadcasting requires marketing.publish — a System Admin cannot publish
+    const sysAdminToken = jwt.sign({ userId: 'admin-0', role: 'ADMIN', staffRole: 'SYSTEM_ADMIN' }, env.JWT_SECRET, {
+      expiresIn: '1h',
+    });
+    const sysAdminBroadcast = await fetch(`${baseUrl}/api/notifications/admin-broadcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sysAdminToken}` },
+      body: JSON.stringify({ targetType: 'ALL', title: 'A', body: 'hi' }),
+    });
+    assert(sysAdminBroadcast.status === 403, 'POST /api/notifications/admin-broadcast rejects SYSTEM_ADMIN (no marketing.publish) with 403');
+
+    // 4b. Broadcast schema validation for a Marketing & Communications token
+    const adminToken = jwt.sign({ userId: 'admin-1', role: 'ADMIN', staffRole: 'MARKETING_MANAGER' }, env.JWT_SECRET, {
       expiresIn: '1h',
     });
     const invalidBroadcast = await fetch(`${baseUrl}/api/notifications/admin-broadcast`, {

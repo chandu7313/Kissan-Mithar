@@ -207,7 +207,10 @@ jobs:
             (cd "$svc" && npm install)
           done
 
-      - name: Build and run Gateway integration suite
+      - name: Verify RBAC catalog copies are in sync with shared/rbac/catalog.ts
+        run: node scripts/sync-rbac.mjs --check
+
+      - name: Build and run Gateway integration + RBAC authorization suites
         working-directory: services/api-gateway
         run: |
           npm run build

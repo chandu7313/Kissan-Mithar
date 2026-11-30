@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { defaultPermissionsForRole } from '../rbac/catalog.js';
 import { env } from '../config/env.js';
 
 export interface NotificationUser {
@@ -9,6 +10,7 @@ export interface NotificationUser {
   staffRole?: string;
   farmerId?: string;
   email?: string;
+  permissions?: string[];
 }
 
 export interface NotificationRequest extends Request {
@@ -90,6 +92,11 @@ export const requireAuth = (
         typeof req.headers['x-user-email'] === 'string'
           ? req.headers['x-user-email']
           : undefined,
+      // DB-resolved effective permissions from the gateway (HMAC-verified caller only)
+      permissions:
+        typeof req.headers['x-user-permissions'] === 'string'
+          ? req.headers['x-user-permissions'].split(',').filter(Boolean)
+          : undefined,
     };
     return next();
   }
@@ -111,6 +118,16 @@ export const requireAuth = (
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET) as any;
+    delete decoded.permissions; // permissions are only trusted from signed gateway headers
+    const staffMustUseGateway =
+      (process.env.ENFORCE_GATEWAY_FOR_STAFF ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true';
+    if ((decoded.role === 'ADMIN' || decoded.role === 'EXPERT') && staffMustUseGateway) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Staff requests must be routed through the API gateway.', statusCode: 403, requestId: req.requestId },
+      });
+      return;
+    }
     req.user = decoded;
     next();
   } catch {
@@ -134,6 +151,32 @@ export const requireRole = (...allowedRoles: string[]) => {
         error: {
           message: 'Forbidden: insufficient permissions',
           statusCode: 403,
+          requestId: req.requestId,
+          timestamp: new Date().toISOString(),
+        },
+      });
+      return;
+    }
+    next();
+  };
+};
+
+/** Defense-in-depth permission guard (any-of); the gateway is the primary enforcement point. */
+export const requirePermission = (...anyOf: string[]) => {
+  return (req: NotificationRequest, res: Response, next: NextFunction): void => {
+    const user: any = req.user;
+    let granted: string[] = [];
+    if (user && (user.role === 'ADMIN' || user.role === 'EXPERT')) {
+      granted = Array.isArray(user.permissions)
+        ? user.permissions
+        : defaultPermissionsForRole(user.staffRole || (user.role === 'ADMIN' ? 'SYSTEM_ADMIN' : 'AGRONOMY_EXPERT'));
+    }
+    if (!anyOf.some((p) => granted.includes(p))) {
+      res.status(user ? 403 : 401).json({
+        success: false,
+        error: {
+          message: user ? 'Forbidden: insufficient permissions' : 'Authentication required',
+          statusCode: user ? 403 : 401,
           requestId: req.requestId,
           timestamp: new Date().toISOString(),
         },

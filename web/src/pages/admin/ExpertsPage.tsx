@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import { Plus, Search, Users, ShieldCheck, Mail, Phone, Briefcase, Star, X } from 'lucide-react';
 import { ExpertApi, Expert } from '../../api/expert.api.js';
 
 export const ExpertsPage: React.FC = () => {
+  const { can } = useAccess();
   const [experts, setExperts] = useState<Expert[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export const ExpertsPage: React.FC = () => {
               Create and manage horticultural experts in your organization.
             </p>
           </div>
+          {can('experts.create') && (
           <button
             onClick={() => setIsModalOpen(true)}
             className="btn-primary"
@@ -100,6 +103,7 @@ export const ExpertsPage: React.FC = () => {
             <Plus size={18} />
             Add New Expert
           </button>
+          )}
         </div>
 
         {/* Toolbar */}

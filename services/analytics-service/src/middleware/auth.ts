@@ -69,8 +69,32 @@ const hydrateUserFromGateway = (req: Request): AuthUserPayload | null => {
       typeof req.headers['x-user-email'] === 'string'
         ? req.headers['x-user-email']
         : undefined,
+    // DB-resolved effective permissions, set by the gateway (HMAC-verified caller only)
+    permissions:
+      typeof req.headers['x-user-permissions'] === 'string'
+        ? req.headers['x-user-permissions'].split(',').filter(Boolean)
+        : undefined,
   };
 };
+
+/**
+ * Staff (ADMIN / EXPERT) requests must arrive through the API gateway, which
+ * resolves their role & permissions from the database and enforces the
+ * central route policy. Direct staff calls to a service URL are rejected in
+ * production (override with ENFORCE_GATEWAY_FOR_STAFF=false|true).
+ */
+const staffMustUseGateway = (): boolean =>
+  (process.env.ENFORCE_GATEWAY_FOR_STAFF ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true';
+
+const checkDirectToken = (decoded: AuthUserPayload): AppError | null => {
+  // Permissions are only ever trusted from the HMAC-signed gateway headers
+  delete (decoded as any).permissions;
+  if ((decoded.role === 'ADMIN' || decoded.role === 'EXPERT') && staffMustUseGateway()) {
+    return new AppError('Staff requests must be routed through the API gateway.', 403);
+  }
+  return null;
+};
+
 
 export const requestIdMiddleware = (
   req: AnalyticsRequest,
@@ -106,6 +130,8 @@ export const requireAuth = (req: AnalyticsRequest, _res: Response, next: NextFun
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET) as AuthUserPayload;
+    const rejection = checkDirectToken(decoded);
+    if (rejection) return next(rejection);
     req.user = decoded;
     next();
   } catch (error: any) {

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FertilizerController } from '../controllers/fertilizer.controller.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 import { cacheMiddleware } from '../middleware/cache.js';
 
@@ -94,7 +94,7 @@ router.get('/:id', requireAuth, FertilizerController.getById);
 router.patch(
   '/:id/status',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('service_requests.update_status', 'agriculture.edit'),
   validateRequest(updateStatusSchema),
   FertilizerController.updateStatus
 );
@@ -102,7 +102,7 @@ router.patch(
 router.post(
   '/:id/assign',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('service_requests.assign'),
   validateRequest(assignExpertSchema),
   FertilizerController.assignExpert
 );
@@ -110,7 +110,7 @@ router.post(
 router.post(
   '/:id/plan',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('agriculture.create'),
   validateRequest(createPlanSchema),
   FertilizerController.createPlan
 );
