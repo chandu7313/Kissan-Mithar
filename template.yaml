@@ -119,6 +119,10 @@ Resources:
           - Authorization
           - X-Request-Id
           - Idempotency-Key
+          # Sent by the staff portal on every request to pick the PRODUCTION / DEMO data view.
+          # API Gateway answers CORS preflight itself, so a header missing here is blocked
+          # by the browser before the request ever reaches the api-gateway service.
+          - X-Data-Environment
 
   # 1. Media Service
   MediaServiceFunction:
