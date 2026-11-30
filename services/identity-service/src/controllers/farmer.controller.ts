@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import { staffDataView } from '../middleware/dataView.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { FarmerService } from '../services/farmer.service.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -50,9 +51,16 @@ export class FarmerController {
         primaryCrop,
         sortBy,
         sortOrder,
+        districtId,
+        mandalId,
+        villageId,
       } = req.query as any;
 
       const result = await FarmerService.listAll({
+        ...staffDataView(req),
+        districtId: districtId || undefined,
+        mandalId: mandalId || undefined,
+        villageId: villageId || undefined,
         page: page ? parseInt(page, 10) : 1,
         limit: limit ? parseInt(limit, 10) : 20,
         search,
@@ -77,7 +85,7 @@ export class FarmerController {
   static async getById(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const dossier = await FarmerService.getFarmerDossier(id);
+      const dossier = await FarmerService.getFarmerDossier(id, staffDataView(req));
 
       res.status(200).json({
         success: true,
@@ -104,6 +112,27 @@ export class FarmerController {
         message: 'Farmer profile updated by administrator',
         data: updated,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async createByStaff(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const farmer = await FarmerService.createFarmerByStaff(req.body, {
+        userId: req.user?.userId,
+        email: req.user?.email,
+        ip: req.ip,
+      });
+      res.status(201).json({ success: true, message: 'Farmer registered', data: farmer });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async facets(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      res.status(200).json({ success: true, data: await FarmerService.facets() });
     } catch (error) {
       next(error);
     }

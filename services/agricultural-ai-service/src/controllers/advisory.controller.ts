@@ -27,7 +27,8 @@ export class AdvisoryController {
 
   static async create(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
-      const expertId = req.user?.expertId || req.user?.userId;
+      // crop_advisories.expertId references experts(id): only link when the author IS an expert
+      const expertId = req.user?.role === 'EXPERT' ? req.user?.expertId || req.user?.userId : undefined;
       const advisory = await CropAdvisoryService.createAdvisory({
         ...req.body,
         expertId,

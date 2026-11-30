@@ -52,3 +52,45 @@ export class AnalyticsApi {
     return response.data?.data;
   }
 }
+
+export interface TrendPoint {
+  month: string;
+  label: string;
+  farmers: number;
+  serviceRequests: number;
+  consultations: number;
+  bazaar: number;
+}
+
+export interface TrendDelta {
+  current: number;
+  previous: number;
+  changePct: number | null;
+}
+
+export interface TrendsResponse {
+  months: number;
+  series: TrendPoint[];
+  deltas: { farmers: TrendDelta; serviceRequests: TrendDelta; consultations: TrendDelta; bazaar: TrendDelta };
+  generatedAt: string;
+}
+
+export interface WeatherSnapshot {
+  current: { tempC: number; feelsLikeC: number; humidity: number; conditionText: string; windKph: number; precipitationMm: number };
+  forecast: Array<{ date: string; dayName: string; maxTempC: number; minTempC: number; rainProbability: number; conditionText: string }>;
+  agricultureAlerts: Array<{ id: string; severity: string; title: string; message: string }>;
+  source?: 'live' | 'simulated';
+}
+
+export class InsightsApi {
+  /** Monthly series and 30-day deltas computed from live tables. */
+  static async getTrends(months = 6): Promise<TrendsResponse> {
+    const response = await apiClient.get(`/analytics/trends?months=${months}`);
+    return response.data?.data;
+  }
+
+  static async getWeather(lat: number, lon: number): Promise<WeatherSnapshot> {
+    const response = await apiClient.get(`/weather?lat=${lat}&lon=${lon}`);
+    return response.data?.data;
+  }
+}

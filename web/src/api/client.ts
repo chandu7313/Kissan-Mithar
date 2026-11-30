@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { AuthStore } from '../services/authStore.js';
+import { getDataEnvironment } from '../context/DataEnvironmentContext.js';
 
 const runtimeApiUrl =
   typeof window !== 'undefined' && (window as any).__KM_API_URL__
@@ -19,6 +20,8 @@ apiClient.interceptors.request.use((config) => {
   if (session?.token) {
     config.headers.Authorization = `Bearer ${session.token}`;
   }
+  // Which data environment staff are viewing (PRODUCTION / DEMO) — never mixed server-side
+  config.headers['x-data-environment'] = getDataEnvironment();
   return config;
 });
 

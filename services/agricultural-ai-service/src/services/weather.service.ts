@@ -299,10 +299,12 @@ export class WeatherService {
         rainfallHistory,
         agricultureAlerts: alerts,
         cachedAt: new Date().toISOString(),
+        source: 'live',
       };
     } catch (err) {
       console.warn('[WeatherService] Live API failed, falling back to simulated data:', err);
-      weatherData = this.generateSimulatedWeather(lat, lng);
+      // Mark simulated data so clients never present it as a live forecast
+      weatherData = { ...this.generateSimulatedWeather(lat, lng), source: 'simulated' };
     }
 
     // Cache the response

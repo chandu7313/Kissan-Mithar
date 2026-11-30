@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import { prisma } from '../config/db.js';
 import { z } from 'zod';
 import { NotificationRequest } from '../middleware/auth.js';
 import { NotificationService } from '../services/notification.service.js';
@@ -117,6 +118,12 @@ export class NotificationController {
   ): Promise<void> {
     try {
       const parsed = sendInternalSchema.parse(req.body);
+      // Hard stop: synthetic demo / test farmers never get notifications, push or SMS
+      const target = await prisma.farmer.findUnique({ where: { id: parsed.farmerId }, select: { dataEnvironment: true } });
+      if (target && target.dataEnvironment !== 'PRODUCTION') {
+        res.status(202).json({ success: true, data: null, suppressed: 'non-production record' });
+        return;
+      }
       const idempotencyKey =
         typeof req.headers['idempotency-key'] === 'string'
           ? req.headers['idempotency-key']

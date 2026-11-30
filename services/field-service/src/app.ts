@@ -9,7 +9,11 @@ import expertRoutes from './routes/expert.routes.js';
 import consultationRoutes from './routes/consultation.routes.js';
 import labourRoutes from './routes/labour.routes.js';
 import collaborationRoutes from './routes/collaboration.routes.js';
+import { machineryRouter, labourGroupRouter } from './routes/fieldAssets.routes.js';
 import adminCollaborationRoutes from './routes/adminCollaboration.routes.js';
+import { geoRouter } from './modules/districtOps/geo.routes.js';
+import { districtsRouter } from './modules/districtOps/districts.routes.js';
+import { opsRouter } from './modules/districtOps/ops.routes.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -70,22 +74,53 @@ export const createApp = (): Express => {
   api.use('/collaborations', collaborationRoutes);
   api.use('/partnerships', collaborationRoutes);
   api.use('/admin/collaborations', adminCollaborationRoutes);
+  api.use('/machinery', machineryRouter);
+  api.use('/labour-groups', labourGroupRouter);
+  api.use('/geo', geoRouter);
+  api.use('/districts', districtsRouter);
+  api.use('/district-ops', opsRouter);
   app.use(env.API_PREFIX, api);
 
   // Internal machinery availability inquiry endpoint for Agricultural AI Service
-  app.get('/internal/machinery/availability', requireInternalService, (req: Request, res: Response) => {
-    const machineryType = String(req.query.machineryType || 'Tractor');
-    const village = String(req.query.village || 'Gadwal');
-    res.status(200).json({
-      success: true,
-      data: {
-        machineryType,
-        hourlyRate: machineryType === 'Drone Sprayer' ? 450 : 800,
-        rateUnit: machineryType === 'Drone Sprayer' ? 'per acre' : 'per hour',
-        operatorLocation: `${village} Mandal (within 6 km)`,
-        status: 'AVAILABLE',
-      },
-    });
+  // Internal machinery availability inquiry for the Agricultural AI Service (KM 360 assistant).
+  // Answers from the real fleet registry; never invents availability.
+  app.get('/internal/machinery/availability', requireInternalService, async (req: Request, res: Response, next) => {
+    try {
+      const machineryType = String(req.query.machineryType || 'Tractor');
+      const village = req.query.village ? String(req.query.village) : undefined;
+      const district = req.query.district ? String(req.query.district) : undefined;
+      const candidates = await prisma.machineryAsset.findMany({
+        where: {
+          status: 'AVAILABLE',
+          category: { equals: machineryType, mode: 'insensitive' },
+          ...(district ? { district: { equals: district, mode: 'insensitive' } } : {}),
+        },
+        orderBy: [{ rating: 'desc' }, { rate: 'asc' }],
+        take: 5,
+      });
+      const best = candidates[0];
+      res.status(200).json({
+        success: true,
+        data: best
+          ? {
+              machineryType,
+              hourlyRate: best.rate,
+              rateUnit: best.rateUnit.toLowerCase(),
+              operatorLocation: [best.village, best.district].filter(Boolean).join(', '),
+              status: 'AVAILABLE',
+              availableUnits: candidates.length,
+              options: candidates.map((c) => ({ code: c.code, name: c.name, rate: c.rate, rateUnit: c.rateUnit, district: c.district })),
+            }
+          : {
+              machineryType,
+              status: 'UNAVAILABLE',
+              availableUnits: 0,
+              message: `No ${machineryType} is currently listed as available${village ? ` near ${village}` : ''}. Our field team will follow up.`,
+            },
+      });
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.use('*', (req: FieldRequest, res: Response) => {

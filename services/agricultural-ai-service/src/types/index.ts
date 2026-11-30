@@ -85,4 +85,6 @@ export interface WeatherResponseDto {
   }>;
   agricultureAlerts: AgricultureAlert[];
   cachedAt?: string;
+  /** "live" from Open-Meteo, or "simulated" when the live provider failed */
+  source?: "live" | "simulated";
 }

@@ -23,6 +23,7 @@ export class MemoryRbacRepository implements RbacRepository {
   rolePermissions = new Map<string, string[]>();
   audit: AuditRecord[] = [];
   assignments = new Map<string, string | null>(); // `${type}:${id}` → expertId
+  districtAssignments = new Map<string, string[]>(); // staffId → districtIds
   transactions = new Map<string, PaymentTransactionRecord>();
   reconciliations = new Map<string, ReconciliationRecord>();
 
@@ -39,6 +40,9 @@ export class MemoryRbacRepository implements RbacRepository {
   async findStaff(id: string) {
     const s = this.staff.get(id);
     return s ? { ...s } : null;
+  }
+  async getStaffDistrictIds(staffId: string) {
+    return [...(this.districtAssignments.get(staffId) ?? [])].sort();
   }
   async getRolePermissions(roleKey: string) {
     return this.rolePermissions.has(roleKey) ? [...this.rolePermissions.get(roleKey)!] : null;

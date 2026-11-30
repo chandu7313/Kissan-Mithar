@@ -128,7 +128,7 @@ router.get('/devices/broadcast-targets', async (req: Request, res: Response, nex
     const targetType = String(req.query.targetType || 'ALL').toUpperCase();
     const targetValue = req.query.targetValue ? String(req.query.targetValue) : undefined;
 
-    const whereClause: any = {};
+    const whereClause: any = { dataEnvironment: 'PRODUCTION' }; // broadcasts never reach demo / test records
     if (targetType === 'DISTRICT' && targetValue) {
       whereClause.district = { contains: targetValue.trim(), mode: 'insensitive' };
     } else if (targetType === 'CROP' && targetValue) {

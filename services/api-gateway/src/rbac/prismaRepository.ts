@@ -272,6 +272,11 @@ export class PrismaRbacRepository implements RbacRepository {
     }
   }
 
+  async getStaffDistrictIds(staffId: string): Promise<string[]> {
+    const rows = await prisma.districtStaffAssignment.findMany({ where: { staffId }, select: { districtId: true } });
+    return [...new Set(rows.map((r) => r.districtId))].sort();
+  }
+
   async getAssignedExpertId(type: ScopedResourceType, id: string) {
     const select = { id: true, expertId: true } as const;
     let row: { id: string; expertId: string | null } | null = null;
@@ -292,9 +297,10 @@ export class PrismaRbacRepository implements RbacRepository {
     return { exists: Boolean(row), expertId: row?.expertId ?? null };
   }
 
-  async financeSummary(): Promise<FinanceSummary> {
+  async financeSummary(env = 'PRODUCTION'): Promise<FinanceSummary> {
     const groups = await prisma.paymentTransaction.groupBy({
       by: ['status'],
+      where: { order: { dataEnvironment: env } },
       _count: { _all: true },
       _sum: { amount: true },
     });
@@ -315,11 +321,12 @@ export class PrismaRbacRepository implements RbacRepository {
     return { totalTransactions: total, byStatus, openReconciliations };
   }
 
-  async listPaymentTransactions(limit: number): Promise<PaymentTransactionRecord[]> {
+  async listPaymentTransactions(limit: number, env = 'PRODUCTION'): Promise<PaymentTransactionRecord[]> {
     const rows = await prisma.paymentTransaction.findMany({
+      where: { order: { dataEnvironment: env } },
       orderBy: { createdAt: 'desc' },
       take: limit,
-      include: { order: { select: { orderNumber: true } } },
+      include: { order: { select: { orderNumber: true, dataEnvironment: true } } },
     });
     return rows.map((r) => ({
       id: r.id,
@@ -331,16 +338,18 @@ export class PrismaRbacRepository implements RbacRepository {
       transactionRef: r.transactionRef,
       rawResponse: r.rawResponse,
       createdAt: r.createdAt,
+      dataEnvironment: r.order?.dataEnvironment ?? 'PRODUCTION',
     }));
   }
 
   async getPaymentTransaction(id: string): Promise<PaymentTransactionRecord | null> {
     const r = await prisma.paymentTransaction.findUnique({
       where: { id },
-      include: { order: { select: { orderNumber: true } } },
+      include: { order: { select: { orderNumber: true, dataEnvironment: true } } },
     });
     if (!r) return null;
     return {
+      dataEnvironment: r.order?.dataEnvironment ?? 'PRODUCTION',
       id: r.id,
       orderId: r.orderId,
       orderNumber: r.order?.orderNumber ?? null,

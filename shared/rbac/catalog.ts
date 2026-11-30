@@ -59,6 +59,7 @@ export interface ModuleDefinition {
 
 export const RBAC_MODULES: ModuleDefinition[] = [
   { key: 'dashboard', label: 'Dashboard', group: 'Business', description: 'Executive and operational dashboards' },
+  { key: 'districts', label: 'Districts', group: 'Operations', description: 'District master data, rollout status, service switches and district staff' },
   { key: 'farmers', label: 'Farmers', group: 'Business', description: 'Farmer directory, profiles and dossiers' },
   { key: 'service_requests', label: 'Service Requests', group: 'Operations', description: 'Services desk: fertilizer, disease, orchard and support requests' },
   { key: 'agriculture', label: 'Agriculture', group: 'Operations', description: 'Crop planning, soil analysis, fertilizer & disease prescriptions, advisories' },
@@ -71,6 +72,8 @@ export const RBAC_MODULES: ModuleDefinition[] = [
   { key: 'orders', label: 'Orders', group: 'Business', description: 'Commerce orders and fulfilment' },
   { key: 'pricing', label: 'Pricing', group: 'Business', description: 'Mandi prices and pricing data' },
   { key: 'field_services', label: 'Field Services', group: 'Operations', description: 'Labour and machinery requests, assignments and availability' },
+  { key: 'field_visits', label: 'Field Visits', group: 'Operations', description: 'Planned and completed farm visits by field staff and experts' },
+  { key: 'support', label: 'Farmer Support', group: 'Operations', description: 'Farmer support tickets, escalations and communication history' },
   { key: 'collaborations', label: 'Partnerships', group: 'Business', description: 'B2B collaboration and partnership requests' },
   { key: 'finance', label: 'Finance & Compliance', group: 'Business', description: 'Revenue, payments, transactions, reconciliation and compliance' },
   { key: 'marketing', label: 'Marketing', group: 'Business', description: 'Campaigns, broadcasts, announcements and content' },
@@ -99,6 +102,9 @@ const P = (
 
 export const RBAC_PERMISSIONS: PermissionDefinition[] = [
   P('dashboard.view', 'View dashboard', 'Open the dashboard and KPI overview'),
+
+  P('districts.view', 'View districts', 'View districts, mandals, villages, service switches and rollout progress'),
+  P('districts.manage', 'Manage districts', 'Add / edit / activate districts, configure services and assign district staff', { founderOnly: true }),
 
   P('farmers.view', 'View farmers', 'Browse farmer directory and profiles'),
   P('farmers.create', 'Create farmers', 'Register farmers on their behalf'),
@@ -163,6 +169,16 @@ export const RBAC_PERMISSIONS: PermissionDefinition[] = [
   P('field_services.assign', 'Assign field resources', 'Assign labour teams and machinery'),
   P('field_services.update_status', 'Update field status', 'Move field requests through their workflow'),
   P('field_services.delete', 'Delete field requests', 'Delete labour / machinery requests and allocations'),
+
+  P('field_visits.view', 'View field visits', 'View the field visit schedule and visit reports'),
+  P('field_visits.create', 'Plan field visits', 'Schedule visits to farms'),
+  P('field_visits.edit', 'Update field visits', 'Record observations, reschedule and complete visits'),
+  P('field_visits.assign', 'Assign field visits', 'Assign staff and experts to visits'),
+
+  P('support.view', 'View support tickets', 'View farmer support tickets and communication history'),
+  P('support.create', 'Create support tickets', 'Log farmer inquiries and complaints'),
+  P('support.edit', 'Work support tickets', 'Update, resolve and close support tickets'),
+  P('support.assign', 'Assign / escalate tickets', 'Assign tickets to staff and escalate them'),
 
   P('collaborations.view', 'View partnerships', 'View collaboration requests'),
   P('collaborations.edit', 'Edit partnerships', 'Verify, annotate and progress collaboration requests'),
@@ -319,6 +335,7 @@ export const RBAC_ROLES: RoleDefinition[] = [
     rank: 70,
     defaultPermissions: [
       'dashboard.view',
+      'districts.view',
       'farmers.view',
       'farmers.create',
       'farmers.edit',
@@ -326,6 +343,14 @@ export const RBAC_ROLES: RoleDefinition[] = [
       'pii.contact.view',
       'pii.location.view',
       ...ops.serviceDesk,
+      'field_visits.view',
+      'field_visits.create',
+      'field_visits.edit',
+      'field_visits.assign',
+      'support.view',
+      'support.create',
+      'support.edit',
+      'support.assign',
       'agriculture.view',
       'consultations.view',
       'consultations.create',
@@ -376,6 +401,10 @@ export const RBAC_ROLES: RoleDefinition[] = [
       'consultations.view',
       'consultations.edit',
       'experts.view',
+      'districts.view',
+      'field_visits.view',
+      'field_visits.create',
+      'field_visits.edit',
       'km360.view',
       'km360.conversations.view',
       'km360.recommendations.review',
@@ -391,6 +420,7 @@ export const RBAC_ROLES: RoleDefinition[] = [
     rank: 60,
     defaultPermissions: [
       'dashboard.view',
+      'districts.view',
       'farmers.view',
       'pii.contact.view',
       'agri_bazaar.view',
@@ -437,6 +467,12 @@ export const RBAC_ROLES: RoleDefinition[] = [
       'consultations.create',
       'field_services.view',
       'field_services.create',
+      'districts.view',
+      'field_visits.view',
+      'support.view',
+      'support.create',
+      'support.edit',
+      'support.assign',
       'procurement.view',
       'agri_bazaar.view',
       'km360.view',
@@ -458,6 +494,11 @@ export const RBAC_ROLES: RoleDefinition[] = [
       'pii.location.view',
       ...ops.fieldManage,
       'service_requests.view',
+      'districts.view',
+      'field_visits.view',
+      'field_visits.create',
+      'field_visits.edit',
+      'field_visits.assign',
       'analytics.view',
       'reports.view',
       'notifications.view',
@@ -472,6 +513,7 @@ export const RBAC_ROLES: RoleDefinition[] = [
     rank: 65,
     defaultPermissions: [
       'dashboard.view',
+      'districts.view',
       'finance.view',
       'finance.create',
       'finance.edit',
@@ -520,10 +562,13 @@ export const RBAC_ROLES: RoleDefinition[] = [
       'reports.view',
       'reports.export',
       'farmers.view',
+      'districts.view',
       'service_requests.view',
       'agriculture.view',
       'consultations.view',
       'field_services.view',
+      'field_visits.view',
+      'support.view',
       'procurement.view',
       'agri_bazaar.view',
       'orders.view',
@@ -720,6 +765,12 @@ export interface NavDefinition {
 export const PORTAL_NAVIGATION: NavDefinition[] = [
   { id: 'dashboard', label: 'Dashboard', anyOf: ['dashboard.view'], section: 'Workspace' },
   { id: 'farmers', label: 'Farmers', anyOf: ['farmers.view'], section: 'Workspace' },
+  {
+    id: 'district-ops',
+    label: 'District Operations',
+    anyOf: ['farmers.view', 'agriculture.view', 'field_visits.view', 'support.view', 'field_services.view'],
+    section: 'Workspace',
+  },
   { id: 'services', label: 'Services Desk', anyOf: ['service_requests.view'], section: 'Workspace' },
   { id: 'requests', label: 'Orchard Surveys', anyOf: ['agriculture.view'], section: 'Workspace' },
   { id: 'consultations', label: 'Expert Consultations', anyOf: ['consultations.view'], section: 'Workspace' },
@@ -731,6 +782,7 @@ export const PORTAL_NAVIGATION: NavDefinition[] = [
   { id: 'notifications', label: 'Marketing & Broadcast', anyOf: ['marketing.view'], section: 'Workspace' },
   { id: 'reports', label: 'Analytics & Reports', anyOf: ['reports.view', 'analytics.view'], section: 'Workspace' },
   { id: 'experts', label: 'Experts Directory', anyOf: ['experts.view'], section: 'Workspace' },
+  { id: 'districts', label: 'Districts & Rollout', anyOf: ['districts.manage', 'districts.view'], section: 'Administration' },
   { id: 'access-control', label: 'Users, Roles & Access', anyOf: ['users.view', 'roles.view'], section: 'Administration' },
   { id: 'staff', label: 'Admin Accounts', anyOf: ['users.assign_role'], section: 'Administration' },
   { id: 'system', label: 'System & Audits', anyOf: ['system.health.view', 'audit_logs.view'], section: 'Administration' },
@@ -774,6 +826,7 @@ export const ROLE_DATA_SCOPES: Partial<Record<RoleKey, Partial<Record<string, Da
     agriculture: 'assigned',
     service_requests: 'assigned',
     consultations: 'assigned',
+    field_visits: 'assigned',
   },
 };
 
@@ -788,3 +841,55 @@ export function dataScopeFor(roleKey: string | null | undefined, module: string)
 
 export const APPROVAL_STATUSES = ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'COMPLETED'] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+
+// ---------------------------------------------------------------------------
+// 8. District scope (geographical data partitioning)
+// ---------------------------------------------------------------------------
+
+/**
+ * Roles with company-wide district access. Every other staff account only
+ * sees records of the districts it is assigned to (district_staff_assignments),
+ * plus legacy records that are not attributed to any district. Resolved by the
+ * API gateway from the database and forwarded to services as `x-user-districts`.
+ */
+export const COMPANY_WIDE_ROLES: RoleKey[] = ['SUPER_ADMIN'];
+
+/** '*' = all districts; otherwise the explicit list of district ids. */
+export type DistrictScope = '*' | string[];
+
+export const isCompanyWideRole = (roleKey: string | null | undefined): boolean =>
+  !!roleKey && (COMPANY_WIDE_ROLES as string[]).includes(roleKey);
+
+/** '-' encodes "no districts" so the header is never empty (an empty header could be dropped in transit). */
+export function serializeDistrictScope(scope: DistrictScope): string {
+  if (scope === '*') return '*';
+  return scope.length ? scope.join(',') : '-';
+}
+
+/** Missing / malformed header → no districts (fail closed). */
+export function parseDistrictScope(header: string | null | undefined): DistrictScope {
+  if (header === '*') return '*';
+  if (!header || header === '-') return [];
+  return header.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+export function canAccessDistrict(scope: DistrictScope, districtId: string | null | undefined): boolean {
+  if (scope === '*') return true;
+  if (!districtId) return true; // legacy / company-level record with no district attribution
+  return scope.includes(districtId);
+}
+
+// ---------------------------------------------------------------------------
+// 9. Data environments (demo / test / production separation)
+// ---------------------------------------------------------------------------
+
+export const DATA_ENVIRONMENTS = ['PRODUCTION', 'DEMO', 'TEST'] as const;
+export type DataEnvironment = (typeof DATA_ENVIRONMENTS)[number];
+
+/** Header the portal sends to choose which environment a read shows. Never mixes environments. */
+export const DATA_ENVIRONMENT_HEADER = 'x-data-environment';
+
+export function parseDataEnvironment(value: unknown): DataEnvironment {
+  const v = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return (DATA_ENVIRONMENTS as readonly string[]).includes(v) ? (v as DataEnvironment) : 'PRODUCTION';
+}

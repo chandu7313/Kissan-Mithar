@@ -8,16 +8,16 @@
 
 | Code | Role key | Name | Account table | Landing workspace | # perms |
 |---|---|---|---|---|---|
-| FDR | `SUPER_ADMIN` | Founder / Super Admin | `admins` | `dashboard` | 89 |
+| FDR | `SUPER_ADMIN` | Founder / Super Admin | `admins` | `dashboard` | 99 |
 | SYS | `SYSTEM_ADMIN` | System Admin | `admins` | `system` | 14 |
-| OPS | `OPERATIONS_MANAGER` | Operations Manager | `admins` | `services` | 43 |
-| AGR | `AGRONOMY_EXPERT` | Agriculture Expert | `experts` | `consultations` | 17 |
-| PRC | `PROCUREMENT_MANAGER` | Procurement Manager | `admins` | `agri-bazaar` | 25 |
-| SUP | `FARMER_SUPPORT` | Farmer Support | `admins` | `farmers` | 17 |
-| FLD | `FIELD_COORDINATOR` | Field Services Manager | `admins` | `labour` | 13 |
-| FIN | `FINANCE_COMPLIANCE` | Finance & Compliance | `admins` | `finance` | 15 |
+| OPS | `OPERATIONS_MANAGER` | Operations Manager | `admins` | `services` | 52 |
+| AGR | `AGRONOMY_EXPERT` | Agriculture Expert | `experts` | `consultations` | 21 |
+| PRC | `PROCUREMENT_MANAGER` | Procurement Manager | `admins` | `agri-bazaar` | 26 |
+| SUP | `FARMER_SUPPORT` | Farmer Support | `admins` | `farmers` | 23 |
+| FLD | `FIELD_COORDINATOR` | Field Services Manager | `admins` | `labour` | 18 |
+| FIN | `FINANCE_COMPLIANCE` | Finance & Compliance | `admins` | `finance` | 16 |
 | MKT | `MARKETING_MANAGER` | Marketing & Communications | `admins` | `notifications` | 7 |
-| BA | `BUSINESS_ANALYST` | Business Analyst | `admins` | `reports` | 18 |
+| BA | `BUSINESS_ANALYST` | Business Analyst | `admins` | `reports` | 21 |
 
 Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ sensitive data
 
@@ -27,6 +27,9 @@ Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ 
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **Dashboard** | | | | | | | | | | |
 | `dashboard.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Districts** | | | | | | | | | | |
+| `districts.view` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
+| `districts.manage` 🔒 | ✓ | — | — | — | — | — | — | — | — | — |
 | **Farmers** | | | | | | | | | | |
 | `farmers.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ |
 | `farmers.create` | ✓ | — | ✓ | — | — | ✓ | — | — | — | — |
@@ -91,6 +94,16 @@ Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ 
 | `field_services.assign` | ✓ | — | ✓ | — | — | — | ✓ | — | — | — |
 | `field_services.update_status` | ✓ | — | ✓ | — | — | — | ✓ | — | — | — |
 | `field_services.delete` | ✓ | — | — | — | — | — | — | — | — | — |
+| **Field Visits** | | | | | | | | | | |
+| `field_visits.view` | ✓ | — | ✓ | ✓ | — | ✓ | ✓ | — | — | ✓ |
+| `field_visits.create` | ✓ | — | ✓ | ✓ | — | — | ✓ | — | — | — |
+| `field_visits.edit` | ✓ | — | ✓ | ✓ | — | — | ✓ | — | — | — |
+| `field_visits.assign` | ✓ | — | ✓ | — | — | — | ✓ | — | — | — |
+| **Farmer Support** | | | | | | | | | | |
+| `support.view` | ✓ | — | ✓ | — | — | ✓ | — | — | — | ✓ |
+| `support.create` | ✓ | — | ✓ | — | — | ✓ | — | — | — | — |
+| `support.edit` | ✓ | — | ✓ | — | — | ✓ | — | — | — | — |
+| `support.assign` | ✓ | — | ✓ | — | — | ✓ | — | — | — | — |
 | **Partnerships** | | | | | | | | | | |
 | `collaborations.view` | ✓ | — | ✓ | — | — | — | — | — | — | ✓ |
 | `collaborations.edit` | ✓ | — | ✓ | — | — | — | — | — | — | — |
@@ -146,16 +159,16 @@ Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ 
 
 | Role | Sidebar workspaces |
 |---|---|
-| Founder / Super Admin | Dashboard, Farmers, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Finance & Compliance, Marketing & Broadcast, Analytics & Reports, Experts Directory, Users, Roles & Access, Admin Accounts, System & Audits |
-| System Admin | Dashboard, Farmers, Experts Directory, Users, Roles & Access, System & Audits |
-| Operations Manager | Dashboard, Farmers, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Experts Directory |
-| Agriculture Expert | Dashboard, Farmers, Services Desk, Orchard Surveys, Expert Consultations, Experts Directory |
-| Procurement Manager | Dashboard, Farmers, Agri Bazaar & Procurement, Analytics & Reports |
-| Farmer Support | Dashboard, Farmers, Services Desk, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement |
-| Field Services Manager | Dashboard, Farmers, Services Desk, Farm Labour, Farm Machinery, Analytics & Reports |
-| Finance & Compliance | Dashboard, Finance & Compliance, Analytics & Reports |
+| Founder / Super Admin | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Finance & Compliance, Marketing & Broadcast, Analytics & Reports, Experts Directory, Districts & Rollout, Users, Roles & Access, Admin Accounts, System & Audits |
+| System Admin | Dashboard, Farmers, District Operations, Experts Directory, Users, Roles & Access, System & Audits |
+| Operations Manager | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Experts Directory, Districts & Rollout |
+| Agriculture Expert | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Experts Directory, Districts & Rollout |
+| Procurement Manager | Dashboard, Farmers, District Operations, Agri Bazaar & Procurement, Analytics & Reports, Districts & Rollout |
+| Farmer Support | Dashboard, Farmers, District Operations, Services Desk, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Districts & Rollout |
+| Field Services Manager | Dashboard, Farmers, District Operations, Services Desk, Farm Labour, Farm Machinery, Analytics & Reports, Districts & Rollout |
+| Finance & Compliance | Dashboard, Finance & Compliance, Analytics & Reports, Districts & Rollout |
 | Marketing & Communications | Dashboard, Marketing & Broadcast, Analytics & Reports |
-| Business Analyst | Dashboard, Farmers, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports |
+| Business Analyst | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Districts & Rollout |
 
 ## Record-level data scopes
 
@@ -164,6 +177,7 @@ Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ 
 | AGRONOMY_EXPERT | agriculture | `assigned` — only records assigned to the user, or unassigned |
 | AGRONOMY_EXPERT | service_requests | `assigned` — only records assigned to the user, or unassigned |
 | AGRONOMY_EXPERT | consultations | `assigned` — only records assigned to the user, or unassigned |
+| AGRONOMY_EXPERT | field_visits | `assigned` — only records assigned to the user, or unassigned |
 
 All other role/module combinations use scope `all` (still subject to permissions).
 

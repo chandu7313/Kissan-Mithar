@@ -1,0 +1,2 @@
+state_code,state_name,district_code,district_name,revenue_division,mandal_name,mandal_aliases,village_official_code,village_name,village_aliases,source_url,verified_at
+TG,Telangana,TG-XXX,<District name>,<Revenue division>,<Mandal name>,<alias1|alias2>,<official code>,<Village name>,<alias1|alias2>,<https://official.source/url>,<YYYY-MM-DD>

@@ -13,12 +13,18 @@
     "prisma:migrate": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
     "seed:dev-staff": "tsx scripts/provision-dev-staff.ts",
-    "test": "tsx test/rbac.test.ts && tsx test/gateway.test.ts",
+    "test": "tsx test/rbac.test.ts && tsx test/gateway.test.ts && tsx test/district.test.ts",
     "test:gateway": "tsx test/gateway.test.ts",
     "test:rbac": "tsx test/rbac.test.ts",
     "rbac:seed": "tsx scripts/rbac-seed.ts",
     "rbac:bootstrap-founder": "tsx scripts/rbac-bootstrap-founder.ts",
-    "rbac:check-sync": "node ../../scripts/sync-rbac.mjs --check"
+    "rbac:check-sync": "node ../../scripts/sync-rbac.mjs --check",
+    "seed:local-demo": "tsx scripts/seed-local-demo.ts",
+    "geo:import": "tsx scripts/import-geo-master.ts",
+    "db:seed:demo": "tsx scripts/seed-gadwal-demo.ts",
+    "db:seed:demo:cleanup": "tsx scripts/seed-gadwal-demo.ts --cleanup",
+    "test:district": "tsx test/district.test.ts",
+    "test:district:integration": "tsx test/district.integration.ts"
   },
   "keywords": [
     "kissan-mithar",

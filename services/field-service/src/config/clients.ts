@@ -64,6 +64,13 @@ export const NotificationClient = {
     deepLink?: string;
     data?: Record<string, string>;
   }): Promise<void> {
+    // Synthetic demo / test farmers never receive push, SMS or any external message
+    const { prisma } = await import('./db.js');
+    const farmer = await prisma.farmer.findUnique({ where: { id: params.farmerId }, select: { dataEnvironment: true } });
+    if (farmer && farmer.dataEnvironment !== 'PRODUCTION') {
+      logger.info({ farmerId: params.farmerId, environment: farmer.dataEnvironment }, 'Notification suppressed for non-production record');
+      return;
+    }
     await postInternal(env.NOTIFICATION_SERVICE_URL, '/internal/notifications/send', params, 3500);
   },
 };

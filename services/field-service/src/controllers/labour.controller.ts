@@ -10,7 +10,10 @@ export class LabourController {
    */
   static async create(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
-      let farmerId = req.user?.farmerId || req.user?.userId || req.body.farmerId;
+      const isStaff = req.user?.role === 'ADMIN' || req.user?.role === 'EXPERT';
+      // Staff raise requests on behalf of a farmer: the farmer comes from the body, never the staff member's own id
+      if (isStaff && !req.body.farmerId) throw new AppError('Choose the farmer this request is for (farmerId).', 400);
+      let farmerId = isStaff ? req.body.farmerId : req.user?.farmerId || req.user?.userId || req.body.farmerId;
 
       // If farmerId is not directly found, attempt lookup by phone or fallback to first farmer
       if (!farmerId) {

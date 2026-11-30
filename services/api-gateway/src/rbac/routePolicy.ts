@@ -59,6 +59,10 @@ export const ROUTE_RULES: RouteRule[] = [
 
   { id: 'farmers.me', methods: ['GET', 'PATCH'], pattern: r('/farmers/me'), anon: false, farmer: true, staff: false },
   { id: 'farmers.list', methods: ['GET'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.view'] },
+  {
+    id: 'farmers.create', methods: ['POST'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.create'],
+    audit: { action: 'FARMER_CREATED', module: 'farmers', resourceType: 'farmer' },
+  },
   { id: 'farmers.get', methods: ['GET'], pattern: r(`/farmers/${ID}`), anon: false, farmer: false, staff: ['farmers.view'] },
   {
     id: 'farmers.edit', methods: ['PATCH', 'PUT'], pattern: r(`/farmers/${ID}`), anon: false, farmer: false, staff: ['farmers.edit'],
@@ -125,6 +129,205 @@ export const ROUTE_RULES: RouteRule[] = [
   {
     id: 'labour.delete', methods: ['DELETE'], pattern: r(`${LAB}/${ID}`), anon: false, farmer: true, staff: ['field_services.delete'],
     audit: { action: 'FIELD_REQUEST_DELETED', module: 'field_services', resourceType: 'labour_request', idGroup: 1 },
+  },
+
+  // ---------------------------------------------------------------- field assets (machinery fleet & labour groups)
+  { id: 'machinery.list', methods: ['GET'], pattern: r('/machinery'), anon: false, farmer: false, staff: ['field_services.view'] },
+  {
+    id: 'machinery.create', methods: ['POST'], pattern: r('/machinery'), anon: false, farmer: false, staff: ['field_services.create'],
+    audit: { action: 'MACHINERY_CREATED', module: 'field_services', resourceType: 'machinery_asset' },
+  },
+  {
+    id: 'machinery.update', methods: ['PATCH'], pattern: r(`/machinery/${ID}`), anon: false, farmer: false,
+    staff: ['field_services.edit', 'field_services.update_status'],
+    escalate: (b) =>
+      b && Object.keys(b).some((k) => k !== 'status')
+        ? { anyOf: ['field_services.edit'], reason: 'Editing machinery details' }
+        : null,
+    audit: { action: 'MACHINERY_UPDATED', module: 'field_services', resourceType: 'machinery_asset', idGroup: 1 },
+  },
+  {
+    id: 'machinery.delete', methods: ['DELETE'], pattern: r(`/machinery/${ID}`), anon: false, farmer: false, staff: ['field_services.delete'],
+    audit: { action: 'MACHINERY_DELETED', module: 'field_services', resourceType: 'machinery_asset', idGroup: 1 },
+  },
+  { id: 'labour-groups.list', methods: ['GET'], pattern: r('/labour-groups'), anon: false, farmer: false, staff: ['field_services.view'] },
+  {
+    id: 'labour-groups.create', methods: ['POST'], pattern: r('/labour-groups'), anon: false, farmer: false, staff: ['field_services.create'],
+    audit: { action: 'LABOUR_GROUP_CREATED', module: 'field_services', resourceType: 'labour_group' },
+  },
+  {
+    id: 'labour-groups.update', methods: ['PATCH'], pattern: r(`/labour-groups/${ID}`), anon: false, farmer: false,
+    staff: ['field_services.edit', 'field_services.update_status'],
+    escalate: (b) =>
+      b && Object.keys(b).some((k) => k !== 'status')
+        ? { anyOf: ['field_services.edit'], reason: 'Editing labour groups details' }
+        : null,
+    audit: { action: 'LABOUR_GROUP_UPDATED', module: 'field_services', resourceType: 'labour_group', idGroup: 1 },
+  },
+  {
+    id: 'labour-groups.delete', methods: ['DELETE'], pattern: r(`/labour-groups/${ID}`), anon: false, farmer: false, staff: ['field_services.delete'],
+    audit: { action: 'LABOUR_GROUP_DELETED', module: 'field_services', resourceType: 'labour_group', idGroup: 1 },
+  },
+
+  // ---------------------------------------------------------------- geography master data (read-only, non-sensitive)
+  { id: 'geo.read', methods: ['GET'], pattern: /^\/geo(\/|$)/, anon: false, farmer: true, staff: 'any' },
+
+  // ---------------------------------------------------------------- district administration
+  { id: 'districts.read', methods: ['GET'], pattern: new RegExp(`^/districts(/[^/]+(/(staff|stats))?)?/?$`), anon: false, farmer: false, staff: ['districts.view', 'districts.manage'] },
+  {
+    id: 'districts.create', methods: ['POST'], pattern: r('/districts'), anon: false, farmer: false, staff: ['districts.manage'],
+    audit: { action: 'DISTRICT_CREATED', module: 'districts', resourceType: 'district' },
+  },
+  {
+    id: 'districts.edit', methods: ['PATCH'], pattern: r(`/districts/${ID}`), anon: false, farmer: false, staff: ['districts.manage'],
+    audit: { action: 'DISTRICT_UPDATED', module: 'districts', resourceType: 'district', idGroup: 1 },
+  },
+  {
+    id: 'districts.status', methods: ['PATCH'], pattern: r(`/districts/${ID}/status`), anon: false, farmer: false, staff: ['districts.manage'],
+    audit: { action: 'DISTRICT_STATUS_CHANGED', module: 'districts', resourceType: 'district', idGroup: 1 },
+  },
+  {
+    id: 'districts.service', methods: ['PUT'], pattern: r(`/districts/${ID}/services/${ID}`), anon: false, farmer: false, staff: ['districts.manage'],
+    audit: { action: 'DISTRICT_SERVICE_CONFIGURED', module: 'districts', resourceType: 'district', idGroup: 1 },
+  },
+  {
+    id: 'districts.staff.assign', methods: ['POST'], pattern: r(`/districts/${ID}/staff`), anon: false, farmer: false, staff: ['districts.manage'],
+    audit: { action: 'DISTRICT_STAFF_ASSIGNED', module: 'districts', resourceType: 'district', idGroup: 1 },
+  },
+  {
+    id: 'districts.staff.remove', methods: ['DELETE'], pattern: r(`/districts/${ID}/staff/${ID}`), anon: false, farmer: false, staff: ['districts.manage'],
+    audit: { action: 'DISTRICT_STAFF_REMOVED', module: 'districts', resourceType: 'district', idGroup: 1 },
+  },
+
+  // ---------------------------------------------------------------- district operations (district & assignment scope enforced in field-service)
+  { id: 'ops.farmer.overview', methods: ['GET'], pattern: r(`/district-ops/farmers/${ID}/overview`), anon: false, farmer: false, staff: ['farmers.view'] },
+  { id: 'ops.farmers', methods: ['GET'], pattern: r('/district-ops/farmers'), anon: false, farmer: false, staff: ['farmers.view'] },
+  { id: 'ops.farms.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/farms(/[^/]+)?/?$`), anon: false, farmer: false, staff: ['farmers.view', 'agriculture.view'] },
+  {
+    id: 'ops.farms.create', methods: ['POST'], pattern: r('/district-ops/farms'), anon: false, farmer: false, staff: ['farmers.edit', 'farmers.create'],
+    audit: { action: 'FARM_CREATED', module: 'farmers', resourceType: 'farm' },
+  },
+  {
+    id: 'ops.farms.edit', methods: ['PATCH'], pattern: r(`/district-ops/farms/${ID}`), anon: false, farmer: false, staff: ['farmers.edit'],
+    audit: { action: 'FARM_UPDATED', module: 'farmers', resourceType: 'farm', idGroup: 1 },
+  },
+  { id: 'ops.cycles.read', methods: ['GET'], pattern: r('/district-ops/crop-cycles'), anon: false, farmer: false, staff: ['farmers.view', 'agriculture.view'] },
+  {
+    id: 'ops.cycles.create', methods: ['POST'], pattern: r('/district-ops/crop-cycles'), anon: false, farmer: false, staff: ['farmers.edit', 'agriculture.edit'],
+    audit: { action: 'CROP_CYCLE_CREATED', module: 'agriculture', resourceType: 'crop_cycle' },
+  },
+  {
+    id: 'ops.cycles.edit', methods: ['PATCH'], pattern: r(`/district-ops/crop-cycles/${ID}`), anon: false, farmer: false, staff: ['farmers.edit', 'agriculture.edit'],
+    audit: { action: 'CROP_CYCLE_UPDATED', module: 'agriculture', resourceType: 'crop_cycle', idGroup: 1 },
+  },
+  { id: 'ops.soil.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/soil-tests(/[^/]+)?/?$`), anon: false, farmer: false, staff: ['agriculture.view'] },
+  {
+    id: 'ops.soil.create', methods: ['POST'], pattern: r('/district-ops/soil-tests'), anon: false, farmer: false, staff: ['agriculture.create'],
+    audit: { action: 'SOIL_TEST_RECORDED', module: 'agriculture', resourceType: 'soil_test' },
+  },
+  {
+    id: 'ops.soil.review', methods: ['PATCH'], pattern: r(`/district-ops/soil-tests/${ID}/review`), anon: false, farmer: false, staff: ['agriculture.approve'],
+    audit: { action: 'SOIL_TEST_REVIEWED', module: 'agriculture', resourceType: 'soil_test', idGroup: 1 },
+  },
+  { id: 'ops.advisory.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/advisory-cases(/[^/]+)?/?$`), anon: false, farmer: false, staff: ['agriculture.view', 'service_requests.view'] },
+  {
+    id: 'ops.advisory.create', methods: ['POST'], pattern: r('/district-ops/advisory-cases'), anon: false, farmer: false, staff: ['service_requests.create'],
+    audit: { action: 'ADVISORY_CASE_CREATED', module: 'service_requests', resourceType: 'advisory_case' },
+  },
+  {
+    id: 'ops.advisory.assign', methods: ['PATCH'], pattern: r(`/district-ops/advisory-cases/${ID}/assign`), anon: false, farmer: false, staff: ['service_requests.assign'],
+    audit: { action: 'ADVISORY_CASE_ASSIGNED', module: 'service_requests', resourceType: 'advisory_case', idGroup: 1 },
+  },
+  {
+    id: 'ops.advisory.status', methods: ['PATCH'], pattern: r(`/district-ops/advisory-cases/${ID}/status`), anon: false, farmer: false,
+    staff: ['service_requests.update_status', 'agriculture.edit'],
+    audit: { action: 'ADVISORY_CASE_STATUS_CHANGED', module: 'service_requests', resourceType: 'advisory_case', idGroup: 1 },
+  },
+  {
+    id: 'ops.advisory.review', methods: ['PATCH'], pattern: r(`/district-ops/advisory-cases/${ID}/review`), anon: false, farmer: false, staff: ['agriculture.create'],
+    escalate: (b) => (b && b.diagnosisStatus === 'EXPERT_CONFIRMED' ? { anyOf: ['agriculture.approve'], reason: 'Confirming a diagnosis' } : null),
+    audit: { action: 'ADVISORY_CASE_REVIEWED', module: 'agriculture', resourceType: 'advisory_case', idGroup: 1 },
+  },
+  { id: 'ops.reco.read', methods: ['GET'], pattern: r('/district-ops/recommendations'), anon: false, farmer: false, staff: ['agriculture.view'] },
+  {
+    id: 'ops.reco.create', methods: ['POST'], pattern: r('/district-ops/recommendations'), anon: false, farmer: false, staff: ['agriculture.create'],
+    audit: { action: 'RECOMMENDATION_DRAFTED', module: 'agriculture', resourceType: 'recommendation' },
+  },
+  {
+    id: 'ops.reco.approval', methods: ['PATCH'], pattern: r(`/district-ops/recommendations/${ID}/approval`), anon: false, farmer: false,
+    staff: ['agriculture.create', 'agriculture.approve'],
+    escalate: (b) =>
+      statusIn(b, 'approvalStatus', ['APPROVED', 'REJECTED']) ? { anyOf: ['agriculture.approve'], reason: 'Approving / rejecting a recommendation' } : null,
+    audit: { action: 'RECOMMENDATION_APPROVAL_CHANGED', module: 'agriculture', resourceType: 'recommendation', idGroup: 1 },
+  },
+  { id: 'ops.visits.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/field-visits(/[^/]+)?/?$`), anon: false, farmer: false, staff: ['field_visits.view'] },
+  {
+    id: 'ops.visits.create', methods: ['POST'], pattern: r('/district-ops/field-visits'), anon: false, farmer: false, staff: ['field_visits.create'],
+    audit: { action: 'FIELD_VISIT_SCHEDULED', module: 'field_visits', resourceType: 'field_visit' },
+  },
+  {
+    id: 'ops.visits.assign', methods: ['PATCH'], pattern: r(`/district-ops/field-visits/${ID}/assign`), anon: false, farmer: false, staff: ['field_visits.assign'],
+    audit: { action: 'FIELD_VISIT_ASSIGNED', module: 'field_visits', resourceType: 'field_visit', idGroup: 1 },
+  },
+  {
+    id: 'ops.visits.update', methods: ['PATCH'], pattern: r(`/district-ops/field-visits/${ID}(?:/status)?`), anon: false, farmer: false, staff: ['field_visits.edit'],
+    audit: { action: 'FIELD_VISIT_UPDATED', module: 'field_visits', resourceType: 'field_visit', idGroup: 1 },
+  },
+  { id: 'ops.tickets.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/support-tickets(/[^/]+)?/?$`), anon: false, farmer: false, staff: ['support.view'] },
+  {
+    id: 'ops.tickets.create', methods: ['POST'], pattern: r('/district-ops/support-tickets'), anon: false, farmer: false, staff: ['support.create'],
+    audit: { action: 'SUPPORT_TICKET_CREATED', module: 'support', resourceType: 'support_ticket' },
+  },
+  {
+    id: 'ops.tickets.assign', methods: ['PATCH'], pattern: r(`/district-ops/support-tickets/${ID}/assign`), anon: false, farmer: false, staff: ['support.assign'],
+    audit: { action: 'SUPPORT_TICKET_ASSIGNED', module: 'support', resourceType: 'support_ticket', idGroup: 1 },
+  },
+  {
+    id: 'ops.tickets.status', methods: ['PATCH'], pattern: r(`/district-ops/support-tickets/${ID}/status`), anon: false, farmer: false, staff: ['support.edit'],
+    escalate: (b) => (statusIn(b, 'status', ['ESCALATED']) ? { anyOf: ['support.assign'], reason: 'Escalating a ticket' } : null),
+    audit: { action: 'SUPPORT_TICKET_STATUS_CHANGED', module: 'support', resourceType: 'support_ticket', idGroup: 1 },
+  },
+  { id: 'ops.tickets.note', methods: ['POST'], pattern: r(`/district-ops/support-tickets/${ID}/notes`), anon: false, farmer: false, staff: ['support.edit'] },
+  { id: 'ops.labour.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/(labour-requests|labour-teams)/?$`), anon: false, farmer: false, staff: ['field_services.view'] },
+  {
+    id: 'ops.labour.assign-team', methods: ['PATCH'], pattern: r(`/district-ops/labour-requests/${ID}/assign-team`), anon: false, farmer: false, staff: ['field_services.assign'],
+    audit: { action: 'LABOUR_TEAM_ASSIGNED', module: 'field_services', resourceType: 'labour_request', idGroup: 1 },
+  },
+  {
+    id: 'ops.labour.status', methods: ['PATCH'], pattern: r(`/district-ops/labour-requests/${ID}/status`), anon: false, farmer: false, staff: ['field_services.update_status'],
+    audit: { action: 'FIELD_REQUEST_STATUS_CHANGED', module: 'field_services', resourceType: 'labour_request', idGroup: 1 },
+  },
+  { id: 'ops.machinery.read', methods: ['GET'], pattern: new RegExp(`^/district-ops/(machinery-bookings|machinery)/?$`), anon: false, farmer: false, staff: ['field_services.view'] },
+  {
+    id: 'ops.bookings.create', methods: ['POST'], pattern: r('/district-ops/machinery-bookings'), anon: false, farmer: false, staff: ['field_services.create'],
+    audit: { action: 'MACHINERY_BOOKING_CREATED', module: 'field_services', resourceType: 'machinery_booking' },
+  },
+  {
+    id: 'ops.bookings.assign', methods: ['PATCH'], pattern: r(`/district-ops/machinery-bookings/${ID}/assign`), anon: false, farmer: false, staff: ['field_services.assign'],
+    audit: { action: 'MACHINERY_BOOKING_ASSIGNED', module: 'field_services', resourceType: 'machinery_booking', idGroup: 1 },
+  },
+  {
+    id: 'ops.bookings.status', methods: ['PATCH'], pattern: r(`/district-ops/machinery-bookings/${ID}/status`), anon: false, farmer: false, staff: ['field_services.update_status'],
+    audit: { action: 'MACHINERY_BOOKING_STATUS_CHANGED', module: 'field_services', resourceType: 'machinery_booking', idGroup: 1 },
+  },
+  { id: 'ops.providers', methods: ['GET'], pattern: r('/district-ops/providers'), anon: false, farmer: false, staff: ['field_services.view', 'procurement.view', 'experts.view'] },
+  {
+    id: 'ops.experts', methods: ['GET'], pattern: r('/district-ops/experts'), anon: false, farmer: false,
+    staff: ['experts.view', 'service_requests.assign', 'field_visits.assign'],
+  },
+  { id: 'ops.products', methods: ['GET'], pattern: r('/district-ops/products'), anon: false, farmer: false, staff: ['products.view', 'agriculture.view'] },
+  { id: 'ops.procurement.read', methods: ['GET'], pattern: r('/district-ops/procurement'), anon: false, farmer: false, staff: ['procurement.view', 'agri_bazaar.view'] },
+  {
+    id: 'ops.procurement.stage', methods: ['PATCH'], pattern: r(`/district-ops/procurement/listings/${ID}/stage`), anon: false, farmer: false, staff: ['procurement.edit'],
+    escalate: (b) =>
+      statusIn(b, 'stage', ['CONFIRMED', 'COMPLETED', 'CANCELLED'])
+        ? { anyOf: ['procurement.approve'], reason: 'Confirming, completing or cancelling procurement' }
+        : null,
+    audit: { action: 'PROCUREMENT_STAGE_CHANGED', module: 'procurement', resourceType: 'procurement_listing', idGroup: 1 },
+  },
+  {
+    id: 'ops.activity', methods: ['GET'], pattern: r('/district-ops/activity'), anon: false, farmer: false,
+    staff: ['farmers.view', 'agriculture.view', 'field_visits.view', 'support.view', 'field_services.view', 'procurement.view'],
   },
 
   // ---------------------------------------------------------------- partnerships

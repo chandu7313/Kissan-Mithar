@@ -1,0 +1,1252 @@
+{
+ "verifiedAt": "2026-11-30",
+ "retrievedBy": "automated HTML table extraction (no manual edits)",
+ "country": {
+  "code": "IN",
+  "name": "India"
+ },
+ "state": {
+  "code": "TG",
+  "name": "Telangana"
+ },
+ "district": {
+  "code": "TG-JGW",
+  "name": "Jogulamba Gadwal",
+  "headquarters": "Gadwal",
+  "areaSqKm": 2575.5,
+  "publishedRevenueDivisions": 1,
+  "publishedRevenueMandals": 13,
+  "publishedGramPanchayats": 255,
+  "publishedFiguresSource": "https://gadwal.telangana.gov.in/demography/"
+ },
+ "revenueDivisions": [
+  {
+   "code": "TG-JGW-RD-GADWAL",
+   "name": "Gadwal",
+   "source": "https://gadwal.telangana.gov.in/demography/"
+  }
+ ],
+ "sources": {
+  "villages": "https://gadwal.telangana.gov.in/mandals-villages/",
+  "villagePanchayatsPage": "https://gadwal.telangana.gov.in/village-panchayats/",
+  "mandalMaps": "https://gadwal.telangana.gov.in/map-of-district/",
+  "demography": "https://gadwal.telangana.gov.in/demography/",
+  "districtPanchayatOffice": "https://gadwal.telangana.gov.in/district-panchayat-office/"
+ },
+ "discrepancies": [
+  {
+   "id": "GEO-D1",
+   "summary": "Mandal count: demography and map pages list 13 revenue mandals; the District Panchayat Office page tables show 12.",
+   "resolution": "13 mandals used (latest listing incl. Yerravalli). District Panchayat Office figure recorded, not applied."
+  },
+  {
+   "id": "GEO-D2",
+   "summary": "Village table on /mandals-villages/ (identical to /village-panchayats/) covers 12 mandals and 203 villages; Yerravalli has no village table.",
+   "resolution": "Yerravalli created with villageListStatus=NOT_PUBLISHED_ON_PORTAL and zero villages. Villages remain under the mandal the portal lists them in; none were reassigned to Yerravalli without an official notification."
+  },
+  {
+   "id": "GEO-D3",
+   "summary": "255 is published as the Gram Panchayat count, not a village count. The District Panchayat Office page also mentions \"296 Villages\" in a programme context.",
+   "resolution": "Neither 255 nor 296 is used as a village count; only the 203 listed revenue villages are imported."
+  },
+  {
+   "id": "GEO-D4",
+   "summary": "Mandal spellings differ between pages (Dharur/Dharoor, Aiza/Ieeza, Waddepalle/Waddepally, Undavelli/Undavelly, Kaloor_Timmanadoddi/Kaloor Thimmanon Doddi).",
+   "resolution": "Canonical names stored once; every published spelling stored as an alias with its source."
+  },
+  {
+   "id": "GEO-D5",
+   "summary": "The 6-digit village codes on the portal appear to be Census 2011 village codes; this was not cross-checked against the Census/LGD directory.",
+   "resolution": "Stored as officialCode with codeScheme=DISTRICT_PORTAL_PUBLISHED."
+  }
+ ],
+ "mandals": [
+  {
+   "code": "TG-JGW-ALAMPUR",
+   "name": "Alampur",
+   "slug": "alampur",
+   "portalListCode": 12,
+   "aliases": [],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576430",
+     "name": "Kyatur",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576431",
+     "name": "Yapaladevipadu",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576432",
+     "name": "Utkur",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576433",
+     "name": "Bheemawaram",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576434",
+     "name": "Bukkapur",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576435",
+     "name": "Gundimalla",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576436",
+     "name": "Uppalapadu",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576437",
+     "name": "Kudavelli",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576438",
+     "name": "Chagatur",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576439",
+     "name": "Bairampalle",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576440",
+     "name": "Alampur (P)",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576441",
+     "name": "Imampur",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576442",
+     "name": "Koneru",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576443",
+     "name": "Linganavai",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576446",
+     "name": "Kasipur",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576447",
+     "name": "Singavaram",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576448",
+     "name": "Ryalampadu",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576449",
+     "name": "Sultanpur",
+     "portalSerial": 18
+    },
+    {
+     "officialCode": "576450",
+     "name": "Jillellapadu",
+     "portalSerial": 19
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-DHAROOR",
+   "name": "Dharoor",
+   "slug": "dharoor",
+   "portalListCode": 2,
+   "aliases": [
+    {
+     "alias": "Dharur",
+     "source": "district-portal-mandals-villages-table"
+    }
+   ],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "575940",
+     "name": "Neelahalli",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "575941",
+     "name": "Mirzapuram",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "575942",
+     "name": "Nettempadu",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "575943",
+     "name": "Nagardoddi",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "575944",
+     "name": "Gorlapadu",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "575945",
+     "name": "Upperu",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "575946",
+     "name": "Chintharevula",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "575947",
+     "name": "Palcherla",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "575948",
+     "name": "Mannapur",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "575949",
+     "name": "Dornala",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "575950",
+     "name": "Alwalpad",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "575961",
+     "name": "Kothulagidda",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "575962",
+     "name": "Marlabeedu",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "575963",
+     "name": "Ryalampad",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "575964",
+     "name": "Dharur",
+     "portalSerial": 15
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-GADWAL",
+   "name": "Gadwal",
+   "slug": "gadwal",
+   "portalListCode": 3,
+   "aliases": [],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576221",
+     "name": "Rekulapalle",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576222",
+     "name": "Kothapalle",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576223",
+     "name": "Yenkampeta",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576224",
+     "name": "Mulkalapalle",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576225",
+     "name": "Gadwal (Rural)",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576226",
+     "name": "Atmakur",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576227",
+     "name": "Ganpad",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576228",
+     "name": "Sangala",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576229",
+     "name": "Jilladabanda",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576230",
+     "name": "Kakulavaram",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576231",
+     "name": "Paramala",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576232",
+     "name": "Mellacheruvu",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576233",
+     "name": "Jammichedu",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576234",
+     "name": "Pudur",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576235",
+     "name": "Anantapur",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576236",
+     "name": "Beerole",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576237",
+     "name": "Basapur",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576238",
+     "name": "Gurramgadda",
+     "portalSerial": 18
+    },
+    {
+     "officialCode": "802925",
+     "name": "Gadwal",
+     "portalSerial": 19
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-GHATTU",
+   "name": "Ghattu",
+   "slug": "ghattu",
+   "portalListCode": 6,
+   "aliases": [],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576261",
+     "name": "Thummalacheruvu",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576262",
+     "name": "Aloor",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576265",
+     "name": "Rayapuram",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576266",
+     "name": "Penchikapadu",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576267",
+     "name": "Aragidda",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576268",
+     "name": "Thappetlomorsu",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576269",
+     "name": "Garlakandoddi",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576270",
+     "name": "Ghattu",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576271",
+     "name": "Yellamdoddi",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576273",
+     "name": "Macherla",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576274",
+     "name": "Muslimpalle",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576275",
+     "name": "Balgera",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576276",
+     "name": "Chamankhandoddi",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576277",
+     "name": "Mallampalle",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576278",
+     "name": "Induvasi",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576279",
+     "name": "Boyalagudem",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576280",
+     "name": "Chagadona",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576281",
+     "name": "Mittadoddi",
+     "portalSerial": 18
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-IEEZA",
+   "name": "Ieeza",
+   "slug": "ieeza",
+   "portalListCode": 7,
+   "aliases": [
+    {
+     "alias": "Aiza",
+     "source": "district-portal-mandals-villages-table"
+    }
+   ],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576282",
+     "name": "Uthanur",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576283",
+     "name": "B.Timmapur",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576284",
+     "name": "Eklaspur",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576285",
+     "name": "Devabonda",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576286",
+     "name": "Bingidoddi",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576287",
+     "name": "Thoomkunta",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576288",
+     "name": "Jadadoddi",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576289",
+     "name": "Yapadinne",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576290",
+     "name": "Venkatapur",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576291",
+     "name": "Aiza",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576292",
+     "name": "Medikonda",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576293",
+     "name": "Thothinonidoddi",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576294",
+     "name": "Sindhanoor",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576295",
+     "name": "Kudakanoor",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576296",
+     "name": "Pullikal",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576297",
+     "name": "Kesavapuram",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576298",
+     "name": "Venisampur",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576299",
+     "name": "Chinna Tandrapadu",
+     "portalSerial": 18
+    },
+    {
+     "officialCode": "576300",
+     "name": "Uppal",
+     "portalSerial": 19
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-ITIKYAL",
+   "name": "Itikyal",
+   "slug": "itikyal",
+   "portalListCode": 4,
+   "aliases": [
+    {
+     "alias": "Itikyala",
+     "source": "founder-supplied-spelling-variant"
+    }
+   ],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576301",
+     "name": "Gopaldinne",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576302",
+     "name": "Mogilravalcheruvu",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576303",
+     "name": "Kondair",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576304",
+     "name": "Thimmapur",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576305",
+     "name": "Sasnool",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576306",
+     "name": "Putandoddi",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576307",
+     "name": "Munagala",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576308",
+     "name": "Itikyal",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576309",
+     "name": "Peddadinne",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576310",
+     "name": "Udandapur",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576311",
+     "name": "Saterla",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576312",
+     "name": "Vavilala",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576313",
+     "name": "Shabad",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576314",
+     "name": "Chagapur",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576315",
+     "name": "Vemula",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576316",
+     "name": "Batladinne",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576317",
+     "name": "Vallur",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576318",
+     "name": "Dharmavaram",
+     "portalSerial": 18
+    },
+    {
+     "officialCode": "576319",
+     "name": "Bochuveerapur",
+     "portalSerial": 19
+    },
+    {
+     "officialCode": "576320",
+     "name": "Karpakula",
+     "portalSerial": 20
+    },
+    {
+     "officialCode": "576321",
+     "name": "Rajsrigarlapad",
+     "portalSerial": 21
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-KTDODDI",
+   "name": "Kaloor Thimmanon Doddi",
+   "slug": "kaloor-thimmanon-doddi",
+   "portalListCode": 1,
+   "aliases": [
+    {
+     "alias": "Kaloor Timmanadoddi",
+     "source": "district-portal-mandals-villages-table"
+    },
+    {
+     "alias": "Kaloor_Timmanadoddi",
+     "source": "district-portal-mandals-villages-table"
+    },
+    {
+     "alias": "KT Doddi",
+     "source": "founder-supplied-spelling-variant"
+    }
+   ],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "575951",
+     "name": "Ganganapalli",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "575952",
+     "name": "Puranapalem",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "575953",
+     "name": "Erlabanda",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "575954",
+     "name": "Pagunta",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "575955",
+     "name": "Musaldoddi",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "575956",
+     "name": "Venkatapuram",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "575957",
+     "name": "Irkichedu",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "575958",
+     "name": "Guvvaldinne",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "575959",
+     "name": "Kondapur",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "575960",
+     "name": "Umithyala",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576258",
+     "name": "Nandinne",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576259",
+     "name": "Esarlapad",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576260",
+     "name": "Kaloor Timmanadoddi",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576263",
+     "name": "Kuchinerla",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576264",
+     "name": "Chintalakunta",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576272",
+     "name": "Apkondanahalli",
+     "portalSerial": 16
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-MALDAKAL",
+   "name": "Maldakal",
+   "slug": "maldakal",
+   "portalListCode": 5,
+   "aliases": [],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576239",
+     "name": "Maddelabanda",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576240",
+     "name": "Nethivanipalle",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576241",
+     "name": "Adaviravalcheruvu",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576242",
+     "name": "Uligepalle",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576243",
+     "name": "Bijjawaram",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576244",
+     "name": "Burdipad",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576245",
+     "name": "Palwai",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576246",
+     "name": "D.Amaravai",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576247",
+     "name": "Yelkur",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576248",
+     "name": "Chelagarlapadu",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576249",
+     "name": "Yeddulagudem",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576250",
+     "name": "Saddalonipalle",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576251",
+     "name": "Maldakal",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576252",
+     "name": "Thatikunta",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576253",
+     "name": "Syasampalle",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576254",
+     "name": "Kurthiravalcheruvu",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576255",
+     "name": "Nagardoddi",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576256",
+     "name": "Vittalapuram",
+     "portalSerial": 18
+    },
+    {
+     "officialCode": "576257",
+     "name": "Mallemdoddi",
+     "portalSerial": 19
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-MANOPAD",
+   "name": "Manopad",
+   "slug": "manopad",
+   "portalListCode": 10,
+   "aliases": [],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576395",
+     "name": "Peddaamudyala Padu",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576396",
+     "name": "Narayanpur",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576397",
+     "name": "Chandapur",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576398",
+     "name": "Boravelle",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576399",
+     "name": "Mangampeta",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576400",
+     "name": "Pallepadu",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576401",
+     "name": "Chandur",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576402",
+     "name": "Jallapur",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576404",
+     "name": "Raimakulakunta",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576405",
+     "name": "Manopad",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576406",
+     "name": "Amaravai",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576408",
+     "name": "Maddur",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576409",
+     "name": "Kalkuntla",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576410",
+     "name": "Gokulapad",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576411",
+     "name": "Chinnipadu",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576412",
+     "name": "Posalpadu",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576413",
+     "name": "Peddapothulapadu",
+     "portalSerial": 17
+    },
+    {
+     "officialCode": "576418",
+     "name": "Chinnapothulapadu",
+     "portalSerial": 18
+    },
+    {
+     "officialCode": "576420",
+     "name": "Korvipadu",
+     "portalSerial": 19
+    },
+    {
+     "officialCode": "576424",
+     "name": "Buridipadu",
+     "portalSerial": 20
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-RAJOLI",
+   "name": "Rajoli",
+   "slug": "rajoli",
+   "portalListCode": 8,
+   "aliases": [],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576376",
+     "name": "Patcharla",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576377",
+     "name": "Mandoddi",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576378",
+     "name": "Nasnur",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576379",
+     "name": "Peddadhanwada",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576380",
+     "name": "Chinnadhanwada",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576381",
+     "name": "Thummella",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576382",
+     "name": "Pedda Thandrapadu",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576390",
+     "name": "Mundladinne",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576391",
+     "name": "Padamatigarlapadu",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576392",
+     "name": "Rajoli",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576393",
+     "name": "Turpugarlapadu",
+     "portalSerial": 11
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-WADDEPALLY",
+   "name": "Waddepally",
+   "slug": "waddepally",
+   "portalListCode": 9,
+   "aliases": [
+    {
+     "alias": "Waddepalle",
+     "source": "district-portal-mandals-villages-table"
+    }
+   ],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576375",
+     "name": "Tanagala",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576383",
+     "name": "Konkala",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576384",
+     "name": "Julakal",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576385",
+     "name": "Ramapuram",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576386",
+     "name": "Koildinne",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576387",
+     "name": "Paipadu",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576388",
+     "name": "Jilledudinne",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576389",
+     "name": "Waddepalle",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576394",
+     "name": "Budamarsu",
+     "portalSerial": 9
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-UNDAVELLI",
+   "name": "Undavelli",
+   "slug": "undavelli",
+   "portalListCode": 11,
+   "aliases": [
+    {
+     "alias": "Undavelly",
+     "source": "district-portal-map-of-district"
+    }
+   ],
+   "villageListStatus": "IMPORTED",
+   "villages": [
+    {
+     "officialCode": "576403",
+     "name": "Itkyalpadu",
+     "portalSerial": 1
+    },
+    {
+     "officialCode": "576407",
+     "name": "A.Burdipad",
+     "portalSerial": 2
+    },
+    {
+     "officialCode": "576414",
+     "name": "Khanapur",
+     "portalSerial": 3
+    },
+    {
+     "officialCode": "576415",
+     "name": "Kanchupadu",
+     "portalSerial": 4
+    },
+    {
+     "officialCode": "576416",
+     "name": "Chinnaamudyala Padu",
+     "portalSerial": 5
+    },
+    {
+     "officialCode": "576417",
+     "name": "Undavelli",
+     "portalSerial": 6
+    },
+    {
+     "officialCode": "576419",
+     "name": "Bonkur",
+     "portalSerial": 7
+    },
+    {
+     "officialCode": "576421",
+     "name": "Mennipadu",
+     "portalSerial": 8
+    },
+    {
+     "officialCode": "576422",
+     "name": "Kalgotla",
+     "portalSerial": 9
+    },
+    {
+     "officialCode": "576423",
+     "name": "Pullur",
+     "portalSerial": 10
+    },
+    {
+     "officialCode": "576425",
+     "name": "Thakkasila",
+     "portalSerial": 11
+    },
+    {
+     "officialCode": "576426",
+     "name": "Maramunagala",
+     "portalSerial": 12
+    },
+    {
+     "officialCode": "576427",
+     "name": "Pragatoor",
+     "portalSerial": 13
+    },
+    {
+     "officialCode": "576428",
+     "name": "Seripalle",
+     "portalSerial": 14
+    },
+    {
+     "officialCode": "576429",
+     "name": "Shalipur",
+     "portalSerial": 15
+    },
+    {
+     "officialCode": "576444",
+     "name": "Bhairapur",
+     "portalSerial": 16
+    },
+    {
+     "officialCode": "576445",
+     "name": "Baswapur",
+     "portalSerial": 17
+    }
+   ]
+  },
+  {
+   "code": "TG-JGW-YERRAVALLI",
+   "name": "Yerravalli",
+   "slug": "yerravalli",
+   "portalListCode": null,
+   "aliases": [
+    {
+     "alias": "Yarravally",
+     "source": "founder-supplied-spelling-variant"
+    }
+   ],
+   "villageListStatus": "NOT_PUBLISHED_ON_PORTAL",
+   "villages": []
+  }
+ ]
+}

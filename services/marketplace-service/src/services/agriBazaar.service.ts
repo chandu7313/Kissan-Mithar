@@ -433,6 +433,8 @@ export class AgriBazaarService {
       search?: string;
       page?: number;
       limit?: number;
+      dataEnvironment?: string;
+      districtScope?: '*' | string[];
     },
     userRole?: string,
     userId?: string
@@ -441,7 +443,11 @@ export class AgriBazaarService {
     const limit = filters.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    // Never mix demo / test rows into production views; farmers & public always see PRODUCTION
+    const where: any = { dataEnvironment: filters.dataEnvironment ?? 'PRODUCTION' };
+    if (filters.districtScope && filters.districtScope !== '*') {
+      where.AND = [{ OR: [{ districtId: { in: filters.districtScope } }, { districtId: null }] }];
+    }
 
     if (filters.status) {
       where.status = filters.status;
@@ -880,6 +886,8 @@ export class AgriBazaarService {
       search?: string;
       page?: number;
       limit?: number;
+      dataEnvironment?: string;
+      districtScope?: '*' | string[];
     },
     userRole?: string,
     userId?: string
@@ -888,7 +896,10 @@ export class AgriBazaarService {
     const limit = filters.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = { dataEnvironment: filters.dataEnvironment ?? 'PRODUCTION' };
+    if (filters.districtScope && filters.districtScope !== '*') {
+      where.AND = [{ OR: [{ districtId: { in: filters.districtScope } }, { districtId: null }] }];
+    }
 
     if (filters.status) {
       where.status = filters.status;
@@ -1227,6 +1238,7 @@ export class AgriBazaarService {
     const listings = await prisma.agriProductListing.findMany({
       where: {
         status: AgriBazaarListingStatus.ACTIVE,
+        dataEnvironment: request.dataEnvironment, // never match across demo / production
         productName: {
           contains: request.productName,
           mode: 'insensitive',
