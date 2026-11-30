@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { OrchardController } from '../controllers/orchard.controller.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 import { cacheMiddleware } from '../middleware/cache.js';
 
@@ -101,7 +101,7 @@ router.get('/:id', requireAuth, OrchardController.getById);
 router.patch(
   '/:id/status',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('agriculture.edit'),
   validateRequest(updateStatusSchema),
   OrchardController.updateStatus
 );
@@ -109,7 +109,7 @@ router.patch(
 router.patch(
   '/:id/details',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('agriculture.edit'),
   validateRequest(updateDetailsSchema),
   OrchardController.updateDetails
 );
@@ -117,7 +117,7 @@ router.patch(
 router.post(
   '/:id/report',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('agriculture.create'),
   validateRequest(createReportSchema),
   OrchardController.createReport
 );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   ShieldCheck,
   Briefcase,
@@ -20,6 +21,7 @@ import { DataTable, Column } from '../../components/common/DataTable.js';
 import { ConfirmationModal } from '../../components/common/ConfirmationModal.js';
 
 export const StaffPage: React.FC = () => {
+  const { can } = useAccess();
   const [activeTab, setActiveTab] = useState<'admins' | 'experts'>('admins');
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [experts, setExperts] = useState<Expert[]>([]);
@@ -304,6 +306,7 @@ export const StaffPage: React.FC = () => {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {activeTab === 'admins' ? (
+            can('users.assign_role') && (
             <button
               onClick={() => setIsAdminModalOpen(true)}
               style={{
@@ -323,7 +326,9 @@ export const StaffPage: React.FC = () => {
               <UserPlus size={16} />
               <span>Add Super Admin</span>
             </button>
+            )
           ) : (
+            can('experts.create') && (
             <button
               onClick={() => setIsExpertModalOpen(true)}
               style={{
@@ -343,6 +348,7 @@ export const StaffPage: React.FC = () => {
               <UserPlus size={16} />
               <span>Register Expert</span>
             </button>
+            )
           )}
         </div>
       </div>

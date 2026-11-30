@@ -2,7 +2,11 @@ import { Router } from 'express';
 import adminRoutes from './admin.routes.js';
 import { env } from '../config/env.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
-import { requireStaffRole } from '../middleware/rbac.js';
+import { attachPrincipal } from '../middleware/authorize.js';
+import { enforceRoutePolicy } from '../middleware/routePolicy.js';
+import accessRoutes from './access.routes.js';
+import rbacAdminRoutes from './rbacAdmin.routes.js';
+import financeRoutes from './finance.routes.js';
 import { createGatewayProxy } from '../gateway/gatewayProxy.js';
 
 const mediaProxy = createGatewayProxy({
@@ -49,6 +53,15 @@ const analyticsProxy = createGatewayProxy({
 
 const router = Router();
 
+// Resolve the caller's authorization identity (DB-backed) once per request.
+router.use(attachPrincipal);
+
+/**
+ * Central route policy (rbac/routePolicy.ts) — applied to every proxied
+ * mount below. Staff requests that match no policy rule are denied (403).
+ */
+const policy = enforceRoutePolicy;
+
 // Gateway Health Probe
 router.get('/health', async (_req, res) => {
   let dbStatus = 'disconnected';
@@ -89,50 +102,50 @@ router.get('/readiness', async (_req, res) => {
 });
 
 // 1. Identity & Farmer Service Routes (port 4015)
-router.use('/auth', optionalAuth, identityProxy);
-router.use('/farmers', optionalAuth, identityProxy);
-router.use('/devices', requireAuth, identityProxy);
+router.use('/auth', optionalAuth, policy, identityProxy);
+router.use('/farmers', optionalAuth, policy, identityProxy);
+router.use('/devices', requireAuth, policy, identityProxy);
 
 // 2. Media Service Routes (port 4010)
-router.use('/uploads', optionalAuth, mediaProxy);
+router.use('/uploads', optionalAuth, policy, mediaProxy);
 
 // 3. Notification Service Routes (port 4011)
-router.use('/notifications', requireAuth, notificationProxy);
+router.use('/notifications', requireAuth, policy, notificationProxy);
 
 // 4. Field Services & Booking Service Routes (port 4012)
-router.use('/experts', requireAuth, fieldProxy);
-router.use('/consultations', requireAuth, fieldProxy);
-router.use('/labour-requests', optionalAuth, fieldProxy);
-router.use('/labour-help', optionalAuth, fieldProxy);
-router.use('/collaborations', optionalAuth, fieldProxy);
-router.use('/partnerships', optionalAuth, fieldProxy);
-router.use(
-  '/admin/collaborations',
-  requireAuth,
-  requireStaffRole('SUPER_ADMIN', 'SYSTEM_ADMIN', 'OPERATIONS_MANAGER', 'BUSINESS_ANALYST'),
-  fieldProxy
-);
+router.use('/experts', requireAuth, policy, fieldProxy);
+router.use('/consultations', requireAuth, policy, fieldProxy);
+router.use('/labour-requests', optionalAuth, policy, fieldProxy);
+router.use('/labour-help', optionalAuth, policy, fieldProxy);
+router.use('/collaborations', optionalAuth, policy, fieldProxy);
+router.use('/partnerships', optionalAuth, policy, fieldProxy);
+router.use('/admin/collaborations', requireAuth, policy, fieldProxy);
 
 // 5. Marketplace Service Routes (port 4013)
-router.use('/mandi-prices', optionalAuth, marketplaceProxy);
-router.use('/agri-bazaar', optionalAuth, marketplaceProxy);
-router.use('/crop-buying-selling', optionalAuth, marketplaceProxy);
-router.use('/commerce', optionalAuth, marketplaceProxy);
+router.use('/mandi-prices', optionalAuth, policy, marketplaceProxy);
+router.use('/agri-bazaar', optionalAuth, policy, marketplaceProxy);
+router.use('/crop-buying-selling', optionalAuth, policy, marketplaceProxy);
+router.use('/commerce', optionalAuth, policy, marketplaceProxy);
 
 // 6. Agricultural AI Service Routes (port 4014)
-router.use('/ai', optionalAuth, aiProxy);
-router.use('/advisories', optionalAuth, aiProxy);
-router.use('/orchard-requests', requireAuth, aiProxy);
-router.use('/weather', optionalAuth, aiProxy);
-router.use('/fertilizer-requests', optionalAuth, aiProxy);
-router.use('/fertilizer-guide', optionalAuth, aiProxy);
-router.use('/disease-requests', optionalAuth, aiProxy);
-router.use('/disease-help', optionalAuth, aiProxy);
+router.use('/ai', optionalAuth, policy, aiProxy);
+router.use('/advisories', optionalAuth, policy, aiProxy);
+router.use('/orchard-requests', requireAuth, policy, aiProxy);
+router.use('/weather', optionalAuth, policy, aiProxy);
+router.use('/fertilizer-requests', optionalAuth, policy, aiProxy);
+router.use('/fertilizer-guide', optionalAuth, policy, aiProxy);
+router.use('/disease-requests', optionalAuth, policy, aiProxy);
+router.use('/disease-help', optionalAuth, policy, aiProxy);
 
 // 7. Analytics Service Routes (port 4016)
-router.use('/analytics', requireAuth, analyticsProxy);
+router.use('/analytics', requireAuth, policy, analyticsProxy);
 
-// 8. API Gateway Admin Orchestration Routes
+// 8. RBAC: current principal's access profile, role administration, finance workflow
+router.use('/access', accessRoutes);
+router.use('/admin/rbac', rbacAdminRoutes);
+router.use('/admin/finance', financeRoutes);
+
+// 9. API Gateway Admin Orchestration Routes
 router.use('/admin', adminRoutes);
 
 export default router;

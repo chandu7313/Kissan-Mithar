@@ -3,6 +3,8 @@ import http from 'http';
 import jwt from 'jsonwebtoken';
 import { createApp as createGatewayApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { setRbacRepository } from '../src/rbac/repository.js';
+import { MemoryRbacRepository } from './support/memoryRbacRepository.js';
 
 // @ts-ignore
 import { createApp as createMediaApp } from '../../media-service/src/app.js';
@@ -58,6 +60,12 @@ async function runGatewayTests() {
   env.AI_SERVICE_URL = ai.url;
   env.IDENTITY_SERVICE_URL = identity.url;
   env.ANALYTICS_SERVICE_URL = analytics.url;
+
+  // Staff principals are resolved from the RBAC store; register the test admin
+  // in an in-memory store so the suite does not depend on real staff rows.
+  const rbacRepo = new MemoryRbacRepository();
+  rbacRepo.addStaff({ id: 'admin-101', staffRole: 'SUPER_ADMIN', accountType: 'ADMIN', email: 'admin@kissanmithar.in' });
+  setRbacRepository(rbacRepo);
 
   const gateway = await startEphemeral(createGatewayApp());
 
@@ -198,11 +206,16 @@ async function runGatewayTests() {
     const farmerAnalyticsForbidden = await fetch(`${gateway.url}/api/analytics/summary`, {
       headers: { Authorization: `Bearer ${farmerToken}` },
     });
+    // RBAC is now enforced at the gateway (route policy) before the request is proxied
     assert(
       farmerAnalyticsForbidden.status === 403 &&
-        farmerAnalyticsForbidden.headers.get('x-served-by') === 'analytics-service',
-      'Gateway routes /api/analytics/summary -> analytics-service and enforces RBAC'
+        farmerAnalyticsForbidden.headers.get('x-served-by') === null,
+      'Gateway route policy denies farmers on /api/analytics/summary before proxying (403)'
     );
+    const adminAnalytics = await fetch(`${gateway.url}/api/analytics/summary`, {
+      method: 'OPTIONS',
+    });
+    assert(adminAnalytics.status < 500, 'Gateway answers CORS preflight for analytics');
 
     let notifIdentityReached = false;
     try {

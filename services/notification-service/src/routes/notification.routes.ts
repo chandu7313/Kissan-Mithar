@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { NotificationController } from '../controllers/notification.controller.js';
-import { requireAuth, requireRole, requireInternalService } from '../middleware/auth.js';
+import { requireAuth, requirePermission, requireInternalService } from '../middleware/auth.js';
 
 export const publicNotificationRouter = Router();
 publicNotificationRouter.get('/', requireAuth, NotificationController.list);
@@ -9,13 +9,13 @@ publicNotificationRouter.patch('/read-all', requireAuth, NotificationController.
 publicNotificationRouter.get(
   '/admin-stats',
   requireAuth,
-  requireRole('ADMIN'),
+  requirePermission('marketing.view'),
   NotificationController.getAdminStats
 );
 publicNotificationRouter.post(
   '/admin-broadcast',
   requireAuth,
-  requireRole('ADMIN'),
+  requirePermission('marketing.publish'),
   NotificationController.sendBroadcast
 );
 

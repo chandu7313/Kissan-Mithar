@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   ShoppingCart,
   Search,
@@ -38,6 +39,9 @@ import {
   CandidateMatch,
 } from '../../api/agriBazaar.api.js';
 
+/** Transitions that approve, complete or cancel procurement (require procurement.approve — enforced by the gateway). */
+const APPROVAL_TRANSITIONS = ['PROCUREMENT_IN_PROGRESS', 'DELIVERED', 'CANCELLED'];
+
 const STATUS_OPTIONS = [
   { value: 'SUBMITTED', label: 'Request Submitted' },
   { value: 'UNDER_REVIEW', label: 'Under Review' },
@@ -53,6 +57,7 @@ const STATUS_OPTIONS = [
 type BazaarTab = 'overview' | 'listings' | 'requirements' | 'procurement' | 'suppliers' | 'reports';
 
 export const AgriBazaarAdminPage: React.FC = () => {
+  const { can } = useAccess();
   const [activeTab, setActiveTab] = useState<BazaarTab>('overview');
   const [requests, setRequests] = useState<AgriProductRequest[]>([]);
   const [listings, setListings] = useState<AgriProductListing[]>([]);
@@ -345,6 +350,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
           </p>
         </div>
 
+        {can('agri_bazaar.create') && (
         <button
           onClick={() => setIsNewListingOpen(true)}
           style={{
@@ -368,6 +374,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
           <Plus size={16} strokeWidth={2.5} />
           <span>New Listing</span>
         </button>
+        )}
       </div>
 
       {/* 2. SUB-NAVIGATION TABS MATCHING MOCKUP */}
@@ -877,6 +884,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
                   Fair prices, Direct buyers, Stronger farming communities.
                 </p>
 
+                {can('agri_bazaar.create') && (
                 <button
                   onClick={() => setIsNewListingOpen(true)}
                   style={{
@@ -896,6 +904,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
                 >
                   Create New Listing
                 </button>
+                )}
               </div>
             </div>
           </div>
@@ -1097,6 +1106,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
                               >
                                 View Sourcing Dossier
                               </div>
+                              {can('procurement.assign') && (
                               <div
                                 onClick={() => {
                                   if (requests.length > 0) {
@@ -1112,6 +1122,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
                               >
                                 Match Local Suppliers
                               </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1356,6 +1367,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
 
                     {/* Actions */}
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      {can('procurement.assign') && (
                       <button
                         onClick={() => handleOpenMatching(req)}
                         style={{
@@ -1374,6 +1386,8 @@ export const AgriBazaarAdminPage: React.FC = () => {
                       >
                         <Layers size={14} /> Match Suppliers
                       </button>
+                      )}
+                      {can('procurement.edit') && (
                       <button
                         onClick={() => handleOpenStatusEdit(req)}
                         style={{
@@ -1389,6 +1403,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
                       >
                         Update Status
                       </button>
+                      )}
                     </div>
                   </div>
 
@@ -1821,7 +1836,7 @@ export const AgriBazaarAdminPage: React.FC = () => {
                     fontSize: '0.875rem',
                   }}
                 >
-                  {STATUS_OPTIONS.map((opt) => (
+                  {STATUS_OPTIONS.filter((opt) => can('procurement.approve') || !APPROVAL_TRANSITIONS.includes(opt.value)).map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>

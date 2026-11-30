@@ -27,23 +27,23 @@ import { ServiceDetailPage } from './pages/public/ServiceDetailPage.js';
 import { PartnershipsPage } from './pages/public/PartnershipsPage.js';
 import { AboutPage } from './pages/public/AboutPage.js';
 import { FarmerChatDrawer } from './components/chat/FarmerChatDrawer.js';
+import { AccessProvider, useAccess } from './context/AccessContext.js';
+import { AccessDenied, AccessLoading, PaneErrorBoundary } from './components/rbac/Can.js';
+import { canOpenTab } from './rbac/catalog.js';
+import { AccessControlPage } from './pages/admin/AccessControlPage.js';
+import { FinancePage } from './pages/admin/FinancePage.js';
 
-const ROLE_DEFAULT_TABS: Record<string, string> = {
-  SUPER_ADMIN: 'dashboard',
-  SYSTEM_ADMIN: 'system',
-  OPERATIONS_MANAGER: 'services',
-  AGRONOMY_EXPERT: 'consultations',
-  PROCUREMENT_MANAGER: 'agri-bazaar',
-  FARMER_SUPPORT: 'farmers',
-  FIELD_COORDINATOR: 'labour',
-  FINANCE_COMPLIANCE: 'reports',
-  MARKETING_MANAGER: 'notifications',
-  BUSINESS_ANALYST: 'reports',
+/** Reads the workspace tab from /admin/<tab> so direct URLs are guarded too. */
+const tabFromPath = (): string | null => {
+  const m = window.location.pathname.match(/^\/admin\/([a-z0-9-]+)\/?$/);
+  return m ? m[1] : null;
 };
 
 export const App: React.FC = () => {
   const [session, setSession] = useState<UserSession | null>(AuthStore.getSession());
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  // null → use the landing tab resolved from the server-side access profile
+  const [activeTab, setActiveTab] = useState<string | null>(tabFromPath());
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<OrchardRequest | null>(null);
   
   // Tracks if Report Builder is open and where it was opened from
@@ -93,17 +93,19 @@ export const App: React.FC = () => {
     } else if (view === 'app') {
       if (!session && window.location.pathname !== '/admin-login') {
         window.history.replaceState({}, '', '/admin-login');
-      } else if (session && window.location.pathname !== '/admin') {
-        window.history.replaceState({}, '', '/admin');
+      } else if (session) {
+        const target = activeTab ? `/admin/${activeTab}` : '/admin';
+        if (window.location.pathname !== target) window.history.replaceState({}, '', target);
       }
     }
-  }, [view, session, serviceSlug]);
+  }, [view, session, serviceSlug, activeTab]);
 
   // Sync state with browser back/forward buttons
   useEffect(() => {
     const handlePopState = () => {
       const newView = getInitialView();
       setView(newView);
+      if (newView === 'app') setActiveTab(tabFromPath());
       if (newView === 'service-detail') {
         setServiceSlug(window.location.pathname.split('/services/')[1] || '');
       }
@@ -181,11 +183,24 @@ export const App: React.FC = () => {
     navigateToHome();
     AuthStore.clearSession();
     setSession(null);
+    setActiveTab(null);
     setSelectedRequest(null);
     setReportBuilderSource(null);
     if (currentSession) {
       void AuthApi.logout(currentSession);
     }
+  };
+
+  /** Server says the session is no longer valid (expired, deactivated, deleted). */
+  const handleAccessRevoked = (reason: string) => {
+    AuthStore.clearSession();
+    setSession(null);
+    setActiveTab(null);
+    setSelectedRequest(null);
+    setReportBuilderSource(null);
+    setLoginNotice(reason);
+    setView('app');
+    window.history.replaceState({}, '', '/admin-login');
   };
 
   if (view === 'about') {
@@ -245,10 +260,12 @@ export const App: React.FC = () => {
   if (!session) {
     return (
       <LoginPage 
+        notice={loginNotice}
         onLoginSuccess={(s) => {
+          setLoginNotice(null);
           setSession(s);
-          const defaultTab = (s.staffRole && ROLE_DEFAULT_TABS[s.staffRole]) || (s.role === 'ADMIN' ? 'dashboard' : 'consultations');
-          setActiveTab(defaultTab);
+          // Landing tab is decided by the server-resolved access profile, not the client
+          setActiveTab(null);
           setView('app');
           window.history.pushState({}, '', '/admin');
         }} 
@@ -288,105 +305,170 @@ export const App: React.FC = () => {
     }
   };
 
+  return (
+    <AccessProvider sessionToken={session.token} onRevoked={handleAccessRevoked}>
+      <SocketProvider>
+        <PortalWorkspace
+          session={session}
+          activeTab={activeTab}
+          setActiveTab={(tab) => {
+            setActiveTab(tab);
+            setSelectedRequest(null);
+            setReportBuilderSource(null);
+          }}
+          onSessionChange={(s) => setSession(s)}
+          onLogout={handleLogout}
+          selectedRequest={selectedRequest}
+          reportBuilderSource={reportBuilderSource}
+          onSelectRequest={handleSelectRequest}
+          onOpenReportBuilderFromList={handleOpenReportBuilderFromList}
+          onOpenReportBuilderFromDetail={handleOpenReportBuilderFromDetail}
+          onBackToRequests={handleBackToRequests}
+          onReportBuilderBack={handleReportBuilderBack}
+        />
+      </SocketProvider>
+    </AccessProvider>
+  );
+};
+
+interface WorkspaceProps {
+  session: UserSession;
+  activeTab: string | null;
+  setActiveTab: (tab: string) => void;
+  onSessionChange: (s: UserSession) => void;
+  onLogout: () => void;
+  selectedRequest: OrchardRequest | null;
+  reportBuilderSource: 'list' | 'detail' | null;
+  onSelectRequest: (req: OrchardRequest) => void;
+  onOpenReportBuilderFromList: (req: OrchardRequest) => void;
+  onOpenReportBuilderFromDetail: (req: OrchardRequest) => void;
+  onBackToRequests: () => void;
+  onReportBuilderBack: () => void;
+}
+
+/**
+ * Authenticated portal shell. Every workspace is guarded by the permissions
+ * the API gateway resolved for this user. Workspaces the user may not open
+ * are never mounted (so they never fetch data), and a manually typed URL for
+ * a forbidden workspace renders Access Denied. Nothing renders until the
+ * access profile has loaded.
+ */
+const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
+  const { session, setActiveTab, selectedRequest, reportBuilderSource } = props;
+  const { access, loading, can, error: accessError, refresh } = useAccess();
+  const [visited, setVisited] = useState<Set<string>>(new Set());
+
+  const permissions = access?.permissions ?? [];
+  const activeTab = props.activeTab ?? access?.defaultTab ?? null;
+  const allowed = (tab: string) => canOpenTab(permissions, tab);
+
+  useEffect(() => {
+    if (activeTab && allowed(activeTab) && !visited.has(activeTab)) {
+      setVisited((prev) => new Set(prev).add(activeTab));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, access]);
+
+  // Reflect the server-resolved landing tab in the URL (/admin/<tab>)
+  useEffect(() => {
+    if (!props.activeTab && access?.defaultTab) setActiveTab(access.defaultTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [access?.defaultTab]);
+
+  const go = (tab: string) => {
+    if (allowed(tab)) setActiveTab(tab);
+  };
+
+  const pane = (tab: string, node: React.ReactNode) =>
+    allowed(tab) && visited.has(tab) ? (
+      <div key={tab} style={{ display: activeTab === tab ? 'block' : 'none', height: '100%' }}>
+        <PaneErrorBoundary>{node}</PaneErrorBoundary>
+      </div>
+    ) : null;
+
   const renderContent = () => {
+    if (loading) return <AccessLoading />;
+    if (!access) {
+      // Fail closed: without a verified profile nothing protected is rendered
+      return (
+        <AccessDenied
+          title="Unable to verify your access"
+          message={accessError || 'The access service could not be reached. Please retry in a moment.'}
+          onGoHome={() => void refresh()}
+        />
+      );
+    }
+    if (!activeTab) {
+      return <AccessDenied title="No workspace assigned" message="Your account has no portal permissions yet. Ask the Founder / Super Admin to assign a role." />;
+    }
+    if (!allowed(activeTab)) {
+      return (
+        <AccessDenied
+          onGoHome={access.defaultTab ? () => setActiveTab(access.defaultTab as string) : undefined}
+        />
+      );
+    }
+
     return (
       <>
-        <div style={{ display: activeTab === 'dashboard' ? 'block' : 'none', height: '100%' }}>
+        {pane(
+          'dashboard',
           <DashboardPage
-            onNavigateToRequests={() => setActiveTab('requests')}
-            onNavigateToConsultations={() => setActiveTab('consultations')}
-            onNavigateToFarmers={() => setActiveTab('farmers')}
-            onNavigateToServices={() => setActiveTab('services')}
-            onNavigateToBazaar={() => setActiveTab('agri-bazaar')}
+            onNavigateToRequests={() => go('requests')}
+            onNavigateToConsultations={() => go('consultations')}
+            onNavigateToFarmers={() => go('farmers')}
+            onNavigateToServices={() => go('services')}
+            onNavigateToBazaar={() => go('agri-bazaar')}
           />
-        </div>
-
-        <div style={{ display: activeTab === 'farmers' ? 'block' : 'none', height: '100%' }}>
-          <FarmersPage />
-        </div>
-
-        <div style={{ display: activeTab === 'services' ? 'block' : 'none', height: '100%' }}>
-          <ServicesPage onNavigateToOrchards={() => setActiveTab('requests')} />
-        </div>
-
-        <div style={{ display: activeTab === 'consultations' ? 'block' : 'none', height: '100%' }}>
-          <ConsultationsPage />
-        </div>
-
-        <div style={{ display: activeTab === 'labour' ? 'block' : 'none', height: '100%' }}>
-          <LabourAdminPage onNavigateToMachinery={() => setActiveTab('machinery')} />
-        </div>
-
-        <div style={{ display: activeTab === 'machinery' ? 'block' : 'none', height: '100%' }}>
-          <MachineryAdminPage onNavigateToLabour={() => setActiveTab('labour')} />
-        </div>
-
-        <div style={{ display: activeTab === 'requests' ? 'block' : 'none', height: '100%' }}>
-          {reportBuilderSource && selectedRequest ? (
-            <ReportBuilderPage
-              request={selectedRequest}
-              onBack={handleReportBuilderBack}
-            />
+        )}
+        {pane('farmers', <FarmersPage />)}
+        {pane('services', <ServicesPage onNavigateToOrchards={() => go('requests')} />)}
+        {pane('consultations', <ConsultationsPage />)}
+        {pane('labour', <LabourAdminPage onNavigateToMachinery={() => go('machinery')} />)}
+        {pane('machinery', <MachineryAdminPage onNavigateToLabour={() => go('labour')} />)}
+        {pane(
+          'requests',
+          reportBuilderSource && selectedRequest ? (
+            <ReportBuilderPage request={selectedRequest} onBack={props.onReportBuilderBack} />
           ) : selectedRequest ? (
             <RequestDetailPage
               request={selectedRequest}
-              onBack={handleBackToRequests}
-              onOpenReportBuilder={handleOpenReportBuilderFromDetail}
+              onBack={props.onBackToRequests}
+              onOpenReportBuilder={props.onOpenReportBuilderFromDetail}
             />
           ) : (
             <RequestsListPage
-              onSelectRequest={handleSelectRequest}
-              onOpenReportBuilder={handleOpenReportBuilderFromList}
+              onSelectRequest={props.onSelectRequest}
+              onOpenReportBuilder={props.onOpenReportBuilderFromList}
             />
-          )}
-        </div>
-
-        <div style={{ display: activeTab === 'notifications' ? 'block' : 'none', height: '100%' }}>
-          <NotificationsPage />
-        </div>
-
-        <div style={{ display: activeTab === 'reports' ? 'block' : 'none', height: '100%' }}>
-          <ReportsPage />
-        </div>
-
-        <div style={{ display: activeTab === 'staff' || activeTab === 'experts' ? 'block' : 'none', height: '100%' }}>
-          {session.role === 'ADMIN' ? <StaffPage /> : <ExpertsPage />}
-        </div>
-
-        {session.role === 'ADMIN' && (
-          <div style={{ display: activeTab === 'system' ? 'block' : 'none', height: '100%' }}>
-            <SystemHealthPage />
-          </div>
+          )
         )}
-
-        <div style={{ display: activeTab === 'agri-bazaar' ? 'block' : 'none', height: '100%' }}>
-          <AgriBazaarAdminPage />
-        </div>
-
-        <div style={{ display: activeTab === 'collaborations' ? 'block' : 'none', height: '100%' }}>
-          <CollaborationAdminPage session={session} />
-        </div>
+        {pane('notifications', <NotificationsPage />)}
+        {pane('reports', <ReportsPage />)}
+        {pane('experts', <ExpertsPage />)}
+        {pane('staff', <StaffPage />)}
+        {pane('system', <SystemHealthPage />)}
+        {pane('agri-bazaar', <AgriBazaarAdminPage />)}
+        {pane('collaborations', <CollaborationAdminPage session={session} />)}
+        {pane('finance', <FinancePage />)}
+        {pane('access-control', <AccessControlPage />)}
       </>
     );
   };
 
   return (
-    <SocketProvider>
+    <>
       <Layout
-        activeTab={activeTab}
-        setActiveTab={(tab) => {
-          setActiveTab(tab);
-          setSelectedRequest(null);
-          setReportBuilderSource(null);
-        }}
+        activeTab={activeTab ?? ''}
+        setActiveTab={setActiveTab}
         session={session}
-        onSessionChange={(s) => setSession(s)}
-        onLogout={handleLogout}
+        onSessionChange={props.onSessionChange}
+        onLogout={props.onLogout}
       >
         {renderContent()}
       </Layout>
-      <FarmerChatDrawer />
-    </SocketProvider>
+      {can('km360.view') && <FarmerChatDrawer />}
+    </>
   );
 };
 

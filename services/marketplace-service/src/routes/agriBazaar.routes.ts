@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AgriBazaarController } from '../controllers/agriBazaar.controller.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 
 const router = Router();
@@ -291,7 +291,7 @@ router.delete(
 router.patch(
   '/requests/:id/status',
   requireAuth,
-  requireRole('ADMIN', 'EXPERT'),
+  requirePermission('procurement.edit'),
   validateRequest(updateStatusSchema),
   AgriBazaarController.updateStatus
 );
@@ -300,7 +300,7 @@ router.patch(
 router.get(
   '/requests/:id/matches',
   requireAuth,
-  requireRole('ADMIN', 'EXPERT'),
+  requirePermission('procurement.view'),
   AgriBazaarController.findMatches
 );
 
@@ -308,7 +308,7 @@ router.get(
 router.post(
   '/requests/:id/match',
   requireAuth,
-  requireRole('ADMIN', 'EXPERT'),
+  requirePermission('procurement.assign'),
   validateRequest(matchSupplierSchema),
   AgriBazaarController.createMatch
 );
@@ -317,7 +317,7 @@ router.post(
 router.patch(
   '/matches/:matchId',
   requireAuth,
-  requireRole('ADMIN', 'EXPERT'),
+  requirePermission('procurement.assign'),
   AgriBazaarController.updateMatch
 );
 

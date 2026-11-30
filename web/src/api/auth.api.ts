@@ -22,11 +22,14 @@ export class AuthApi {
     email: string;
     password: string;
     role?: UserRole;
+    /** Role card picked on the login screen; the backend rejects a mismatch. Never grants a role. */
+    expectedRole?: string;
   }): Promise<{ token: string; user: any }> {
     const response = await apiClient.post('/auth/login-password', {
       email: params.email,
       password: params.password,
       role: params.role,
+      expectedRole: params.expectedRole,
     });
     return response.data.data;
   }

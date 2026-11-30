@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   FileText,
   Download,
@@ -16,6 +17,7 @@ import { ServiceOperationsApi } from '../../api/serviceOperations.api.js';
 import { AgriBazaarApi } from '../../api/agriBazaar.api.js';
 
 export const ReportsPage: React.FC = () => {
+  const { can } = useAccess();
   const [downloadingSection, setDownloadingSection] = useState<string | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
 
@@ -237,6 +239,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
 
+          {can('reports.export') && (
           <button
             onClick={handleExportFarmers}
             disabled={downloadingSection === 'farmers'}
@@ -258,6 +261,7 @@ export const ReportsPage: React.FC = () => {
             <Download size={16} />
             <span>{downloadingSection === 'farmers' ? 'Generating CSV...' : 'Download Farmers CSV'}</span>
           </button>
+          )}
         </div>
 
         {/* Soil & Fertilizer Dataset */}
@@ -288,6 +292,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
 
+          {can('reports.export') && (
           <button
             onClick={handleExportFertilizer}
             disabled={downloadingSection === 'fertilizer'}
@@ -309,6 +314,7 @@ export const ReportsPage: React.FC = () => {
             <Download size={16} />
             <span>{downloadingSection === 'fertilizer' ? 'Generating CSV...' : 'Download Fertilizer CSV'}</span>
           </button>
+          )}
         </div>
 
         {/* Crop Disease Dataset */}
@@ -339,6 +345,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
 
+          {can('reports.export') && (
           <button
             onClick={handleExportDisease}
             disabled={downloadingSection === 'disease'}
@@ -360,6 +367,7 @@ export const ReportsPage: React.FC = () => {
             <Download size={16} />
             <span>{downloadingSection === 'disease' ? 'Generating CSV...' : 'Download Pathology CSV'}</span>
           </button>
+          )}
         </div>
 
         {/* Labour Dataset */}
@@ -390,6 +398,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
 
+          {can('reports.export') && (
           <button
             onClick={handleExportLabour}
             disabled={downloadingSection === 'labour'}
@@ -411,6 +420,7 @@ export const ReportsPage: React.FC = () => {
             <Download size={16} />
             <span>{downloadingSection === 'labour' ? 'Generating CSV...' : 'Download Labour CSV'}</span>
           </button>
+          )}
         </div>
 
         {/* Agri Bazaar Dataset */}
@@ -441,6 +451,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
 
+          {can('reports.export') && (
           <button
             onClick={handleExportBazaar}
             disabled={downloadingSection === 'bazaar'}
@@ -462,6 +473,7 @@ export const ReportsPage: React.FC = () => {
             <Download size={16} />
             <span>{downloadingSection === 'bazaar' ? 'Generating CSV...' : 'Download Bazaar CSV'}</span>
           </button>
+          )}
         </div>
 
       </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Plus,
   Download,
@@ -41,6 +42,7 @@ interface NewFarmerForm {
 }
 
 export const FarmersPage: React.FC = () => {
+  const { can } = useAccess();
   const [farmers, setFarmers] = useState<FarmerListItem[]>([]);
   const [totalCount, setTotalCount] = useState<number>(12430);
   const [page, setPage] = useState<number>(1);
@@ -437,6 +439,7 @@ export const FarmersPage: React.FC = () => {
 
         {/* Action Buttons: Add Farmer & Export */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          {can('farmers.create') && (
           <button
             onClick={() => setIsAddModalOpen(true)}
             style={{
@@ -460,7 +463,9 @@ export const FarmersPage: React.FC = () => {
             <Plus size={16} strokeWidth={2.5} />
             <span>Add Farmer</span>
           </button>
+          )}
 
+          {can('farmers.export') && (
           <button
             onClick={handleExportCSV}
             style={{
@@ -490,6 +495,7 @@ export const FarmersPage: React.FC = () => {
             <Download size={15} />
             <span>Export</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -1138,6 +1144,7 @@ export const FarmersPage: React.FC = () => {
                             <Eye size={14} color="#059669" />
                             <span>View 360° Dossier</span>
                           </div>
+                          {can('farmers.edit') && (
                           <div
                             onClick={() => {
                               setSelectedFarmerId(f.id);
@@ -1159,6 +1166,7 @@ export const FarmersPage: React.FC = () => {
                             <Edit2 size={14} color="#2563eb" />
                             <span>Edit Profile</span>
                           </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1605,7 +1613,7 @@ export const FarmersPage: React.FC = () => {
                     <span>{isSaving ? 'Saving...' : 'Save Profile'}</span>
                   </button>
                 </>
-              ) : (
+              ) : can('farmers.edit') ? (
                 <button
                   onClick={() => setIsEditing(true)}
                   style={{
@@ -1625,7 +1633,7 @@ export const FarmersPage: React.FC = () => {
                   <Edit2 size={15} />
                   <span>Edit Profile</span>
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
         }
