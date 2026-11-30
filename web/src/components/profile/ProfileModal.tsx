@@ -45,16 +45,10 @@ export const ProfileModal: React.FC<Props> = ({ session, isOpen, onClose, onLogo
     }
   };
 
-  const handleLogoutClick = async () => {
+  const handleLogoutClick = () => {
     setIsLoggingOut(true);
-    try {
-      await AuthApi.logout(session);
-    } catch (err) {
-      console.error('Logout error:', err);
-    } finally {
-      setIsLoggingOut(false);
-      onLogout();
-    }
+    onClose();
+    onLogout();
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {

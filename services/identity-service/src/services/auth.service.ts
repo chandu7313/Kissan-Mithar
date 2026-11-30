@@ -11,8 +11,10 @@ import { AppError } from '../middleware/errorHandler.js';
 
 // In-memory OTP store — ONLY used in development mode
 const memoryOtpStore = new Map<string, { otp: string; purpose: string; expiresAt: number; isUsed: boolean; attempts: number }>();
+let devAccountsCache: { data: any[]; expiresAt: number } | null = null;
 
 const isProduction = env.NODE_ENV === 'production';
+const isLambda = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 // Max OTP verification attempts before lockout
 const MAX_OTP_ATTEMPTS = 5;
@@ -533,8 +535,8 @@ export class AuthService {
 
     const token = this.generateJwt(payload);
 
-    // Record LOGIN event in database audit table
-    await this.recordAuthAudit({
+    // Record LOGIN event in database audit table (await on Lambda so context isn't frozen; async locally)
+    const auditPromise = this.recordAuthAudit({
       userId,
       userType: role,
       userName: payload.name,
@@ -547,7 +549,10 @@ export class AuthService {
         role,
         staffRole: authoritativeStaffRole,
       },
-    });
+    }).catch((err) => logger.warn({ err }, 'Async LOGIN audit failed'));
+    if (isLambda) {
+      await auditPromise;
+    }
 
     return {
       token,
@@ -565,7 +570,7 @@ export class AuthService {
    */
   static async recordLogout(dto: RecordLogoutDto) {
     const role: UserRole = dto.role || 'EXPERT';
-    await this.recordAuthAudit({
+    const auditPromise = this.recordAuthAudit({
       userId: dto.userId,
       userType: role,
       userName: dto.userName,
@@ -576,7 +581,10 @@ export class AuthService {
       metadata: {
         timestamp: new Date().toISOString(),
       },
-    });
+    }).catch((err) => logger.warn({ err }, 'Async LOGOUT audit failed'));
+    if (isLambda) {
+      await auditPromise;
+    }
 
     return {
       success: true,
@@ -792,8 +800,12 @@ export class AuthService {
    * NEVER returns passwords or password hashes.
    */
   static async getDevelopmentAccounts() {
-    if (isProduction) {
+    if (isProduction && !env.ALLOW_DEMO_LOGIN) {
       throw new AppError('Developer accounts discovery is strictly forbidden in production.', 403);
+    }
+
+    if (devAccountsCache && devAccountsCache.expiresAt > Date.now()) {
+      return devAccountsCache.data;
     }
 
     const ROLES_SPEC = [
@@ -904,7 +916,7 @@ export class AuthService {
       }),
     ]);
 
-    return ROLES_SPEC.map((spec) => {
+    const mapped = ROLES_SPEC.map((spec) => {
       let matchedRecord: any = null;
 
       if (spec.targetType === 'EXPERT') {
@@ -943,5 +955,8 @@ export class AuthService {
         defaultDevPasswordAvailable: false,
       };
     });
+
+    devAccountsCache = { data: mapped, expiresAt: Date.now() + 30_000 };
+    return mapped;
   }
 }

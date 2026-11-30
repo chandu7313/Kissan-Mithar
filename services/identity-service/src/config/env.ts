@@ -36,4 +36,5 @@ export const env = {
     : process.env.MOCK_FIREBASE_AUTH === 'true' || !process.env.FIREBASE_PRIVATE_KEY,
   SMS_PROVIDER: process.env.SMS_PROVIDER || 'mock',
   SMS_API_KEY: process.env.SMS_API_KEY || '',
+  ALLOW_DEMO_LOGIN: process.env.ALLOW_DEMO_LOGIN === 'true',
 };

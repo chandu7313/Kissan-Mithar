@@ -50,7 +50,7 @@ export const otpVerifyLimiter = rateLimit({
 // General auth limiter — for login-password, etc
 export const authLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 20, // 20 auth requests per 10 minutes
+  max: 60, // 60 auth requests per 10 minutes
   skip: () => isDev,
   standardHeaders: true,
   legacyHeaders: false,

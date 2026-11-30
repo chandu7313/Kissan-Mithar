@@ -145,11 +145,18 @@ const ROLE_UI_SPECS: Record<
 };
 
 export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => {
-  // Check if running in development environment
-  const isDev =
+  // Check if running in local dev or explicit demo explorer mode
+  const isLocalDev =
     import.meta.env.DEV ||
     window.location.hostname === 'localhost' ||
     window.location.hostname === '127.0.0.1';
+  const isDemoRuntime =
+    typeof window !== 'undefined' &&
+    String((window as any).__KM_DEMO_LOGIN__ || '').toLowerCase() === 'true';
+  const isDev =
+    isLocalDev ||
+    isDemoRuntime ||
+    import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 
   // State
   const [email, setEmail] = useState<string>(() => {
@@ -170,7 +177,15 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
 
   // Quick Login Collapsible State & Real DB Accounts
   const [quickLoginOpen, setQuickLoginOpen] = useState<boolean>(true);
-  const [devAccounts, setDevAccounts] = useState<DevAccountRole[]>([]);
+  const [devAccounts, setDevAccounts] = useState<DevAccountRole[]>(() => {
+    if (!isDev) return [];
+    try {
+      const cached = sessionStorage.getItem('km_dev_accounts_v1');
+      return cached ? (JSON.parse(cached) as DevAccountRole[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [loadingDevAccounts, setLoadingDevAccounts] = useState<boolean>(false);
   const [submittingRole, setSubmittingRole] = useState<string | null>(null);
 
@@ -193,10 +208,19 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
   // Load real development accounts from database in development mode
   useEffect(() => {
     if (isDev) {
-      setLoadingDevAccounts(true);
+      if (devAccounts.length === 0) {
+        setLoadingDevAccounts(true);
+      }
       AuthApi.getDevAccounts()
         .then((accounts) => {
           setDevAccounts(accounts);
+          try {
+            if (accounts.length > 0) {
+              sessionStorage.setItem('km_dev_accounts_v1', JSON.stringify(accounts));
+            }
+          } catch {
+            // Ignore storage quota errors
+          }
         })
         .catch((err) => {
           console.warn('[LoginPage] Dev accounts discovery skipped or unavailable:', err);
@@ -267,10 +291,7 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
       };
 
       AuthStore.setSession(session);
-
-      setTimeout(() => {
-        onLoginSuccess(session);
-      }, 400);
+      onLoginSuccess(session);
     } catch (err: any) {
       setErrorMessage(
         err.response?.data?.message ||
@@ -325,10 +346,7 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
       };
 
       AuthStore.setSession(session);
-
-      setTimeout(() => {
-        onLoginSuccess(session);
-      }, 400);
+      onLoginSuccess(session);
     } catch (err: any) {
       setErrorMessage(
         err.response?.data?.message ||
@@ -1355,10 +1373,14 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
                       lineHeight: 1.2,
                     }}
                   >
-                    Developer Quick Login — Development Only
+                    {isLocalDev
+                      ? 'Developer Quick Login — Development Only'
+                      : 'Interactive Demo Access — Role Explorer'}
                   </div>
                   <div style={{ fontSize: '0.6875rem', color: '#64748b', marginTop: '0.1rem' }}>
-                    Use these accounts for faster access during development.
+                    {isLocalDev
+                      ? 'Use these accounts for faster access during development.'
+                      : 'Sign in to any admin or expert portal in one click to explore features.'}
                   </div>
                 </div>
               </div>
@@ -1387,11 +1409,18 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
                   }}
                 >
                   <Info size={14} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    These are real accounts from your development database.
-                    <br />
-                    Please do not use them in production.
-                  </div>
+                  {isLocalDev ? (
+                    <div>
+                      These are real accounts from your development database.
+                      <br />
+                      Please do not use them in production.
+                    </div>
+                  ) : (
+                    <div>
+                      Portfolio Demo Access: Select any role below to preview live dashboards,
+                      RBAC permissions, and operational workflows.
+                    </div>
+                  )}
                 </div>
 
                 {/* Responsive Grid of 10 Roles */}

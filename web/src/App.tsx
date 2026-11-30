@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { UserSession, OrchardRequest } from './types/index.js';
 import { AuthStore } from './services/authStore.js';
+import { AuthApi } from './api/auth.api.js';
 import { Layout } from './components/layout/Layout.js';
 import { LoginPage } from './pages/admin/LoginPage.js';
 import { DashboardPage } from './pages/admin/DashboardPage.js';
@@ -117,8 +118,9 @@ export const App: React.FC = () => {
   };
 
   const navigateToHome = () => {
-    setView('landing');
     window.history.pushState({}, '', '/');
+    setView('landing');
+    window.scrollTo({ top: 0 });
   };
 
   const navigateToPartnerships = () => {
@@ -175,11 +177,15 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = () => {
+    const currentSession = session;
+    navigateToHome();
     AuthStore.clearSession();
     setSession(null);
     setSelectedRequest(null);
     setReportBuilderSource(null);
-    navigateToHome();
+    if (currentSession) {
+      void AuthApi.logout(currentSession);
+    }
   };
 
   if (view === 'about') {

@@ -15,4 +15,4 @@ COPY nginx.lambda.conf /etc/nginx/nginx.conf
 ENV PORT=8080
 ENV AWS_LWA_PORT=8080
 ENV AWS_LWA_READINESS_CHECK_PATH=/health
-CMD ["sh", "-c", "mkdir -p /tmp/client_temp /tmp/proxy_temp /tmp/fastcgi_temp /tmp/uwsgi_temp /tmp/scgi_temp && printf 'window.__KM_API_URL__ = \"%s\";\n' \"${VITE_API_URL:-}\" > /tmp/env-config.js && exec nginx -g 'daemon off;'"]
+CMD ["sh", "-c", "mkdir -p /tmp/client_temp /tmp/proxy_temp /tmp/fastcgi_temp /tmp/uwsgi_temp /tmp/scgi_temp && printf 'window.__KM_API_URL__ = \"%s\";\nwindow.__KM_DEMO_LOGIN__ = \"%s\";\n' \"${VITE_API_URL:-}\" \"${VITE_ENABLE_DEMO_LOGIN:-false}\" > /tmp/env-config.js && exec nginx -g 'daemon off;'"]
