@@ -1,1418 +1,841 @@
-import React, { useState, useEffect } from 'react';
-import { useAccess } from '../../context/AccessContext.js';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Users,
-  Calendar,
+  BarChart3,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  HardHat,
   IndianRupee,
   MapPin,
-  Eye,
-  CheckCircle,
-  Clock,
-  Briefcase,
-  AlertCircle,
+  MoreVertical,
+  Pencil,
   Phone,
   Plus,
-  Search,
-  Filter,
-  CheckCircle2,
-  ChevronDown,
-  X,
-  Link2,
+  RefreshCw,
+  Star,
+  Trash2,
+  Truck,
   UserCheck,
-  ShieldCheck,
-  Send,
-  ArrowRight,
-  Sprout,
-  Check,
+  Users,
+  Utensils,
+  X,
 } from 'lucide-react';
-import { ServiceOperationsApi, LabourRequestItem } from '../../api/serviceOperations.api.js';
-import { DataTable, Column } from '../../components/common/DataTable.js';
-import { Pagination } from '../../components/common/Pagination.js';
-import { Drawer } from '../../components/common/Drawer.js';
-import { ConfirmationModal } from '../../components/common/ConfirmationModal.js';
-
-interface LabourGroup {
-  id: string;
-  name: string;
-  image: string;
-  district: string;
-  state: string;
-  workersCount: number;
-  wageType: string;
-  crops: string;
-  status: 'Available' | 'Busy';
-  leaderName: string;
-  phone: string;
-  specialization: string;
-  experienceYears: number;
-  rating: number;
-}
-
-const INITIAL_LABOUR_GROUPS: LabourGroup[] = [
-  {
-    id: 'LG-2025-001',
-    name: 'Sri Laxmi Labour Group',
-    image: '/assets/labour_group_1.jpg',
-    district: 'Medak',
-    state: 'TS',
-    workersCount: 15,
-    wageType: 'Daily Wage',
-    crops: 'Paddy, Cotton, Maize',
-    status: 'Available',
-    leaderName: 'Mallesh Goud',
-    phone: '+91 98480 34211',
-    specialization: 'Transplanting, Harvesting, De-weeding',
-    experienceYears: 8,
-    rating: 4.9,
-  },
-  {
-    id: 'LG-2025-002',
-    name: 'Raju Farmers Team',
-    image: '/assets/labour_group_2.jpg',
-    district: 'Nizamabad',
-    state: 'TS',
-    workersCount: 8,
-    wageType: 'Daily Wage',
-    crops: 'Weeding, Harvesting, Planting',
-    status: 'Busy',
-    leaderName: 'Raju Yadav',
-    phone: '+91 94401 55678',
-    specialization: 'Vegetable Harvesting & Nursery Prep',
-    experienceYears: 6,
-    rating: 4.8,
-  },
-  {
-    id: 'LG-2025-003',
-    name: 'Shiv Shakti Group',
-    image: '/assets/labour_group_3.jpg',
-    district: 'Karimnagar',
-    state: 'TS',
-    workersCount: 12,
-    wageType: 'Daily Wage',
-    crops: 'All Crops',
-    status: 'Available',
-    leaderName: 'Shankar Nayak',
-    phone: '+91 99890 12345',
-    specialization: 'Paddy Reaping, Bagging & Farm Loading',
-    experienceYears: 10,
-    rating: 4.95,
-  },
-  {
-    id: 'LG-2025-004',
-    name: 'Sri Sai Labourers Crew',
-    image: '/assets/labour_group_1.jpg',
-    district: 'Warangal',
-    state: 'TS',
-    workersCount: 20,
-    wageType: 'Contract / Acre',
-    crops: 'Chilli, Turmeric Harvesting',
-    status: 'Available',
-    leaderName: 'Ramesh Reddy',
-    phone: '+91 98480 88990',
-    specialization: 'Commercial Crop Harvest & Drying',
-    experienceYears: 12,
-    rating: 4.85,
-  },
-  {
-    id: 'LG-2025-005',
-    name: 'Jai Kisan Women Farm Crew',
-    image: '/assets/labour_group_2.jpg',
-    district: 'Khammam',
-    state: 'TS',
-    workersCount: 10,
-    wageType: 'Daily Wage',
-    crops: 'Cotton Picking, Weeding',
-    status: 'Available',
-    leaderName: 'Laxmamma',
-    phone: '+91 97000 66778',
-    specialization: 'Delicate Crop Picking & Manual Sorting',
-    experienceYears: 9,
-    rating: 4.9,
-  },
-];
+import { LabourRequestItem, ServiceOperationsApi } from '../../api/serviceOperations.api.js';
+import { LabourGroup, LabourGroupApi, LabourGroupInput, LabourGroupMeta, LabourGroupStatus } from '../../api/fieldAssets.api.js';
+import { useAccess } from '../../context/AccessContext.js';
+import {
+  Badge,
+  BarList,
+  Button,
+  Card,
+  Chips,
+  DonutChart,
+  Dropdown,
+  EmptyState,
+  Field,
+  Input,
+  KpiCard,
+  Modal,
+  PageHeader,
+  SearchInput,
+  Select,
+  SideDrawer,
+  Skeleton,
+  StatusBadge,
+  Table,
+  Tabs,
+  Textarea,
+  errorMessage,
+  formatDate,
+  formatINR,
+  humanize,
+  timeAgo,
+  useConfirm,
+  useIntent,
+  useToast,
+} from '../../components/ui/index.js';
 
 interface Props {
   onNavigateToMachinery?: () => void;
 }
 
+type RequestStatus = LabourRequestItem['status'];
+const WORKFLOW: RequestStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'LABOURERS_ASSIGNED', 'IN_PROGRESS', 'COMPLETED'];
+const OPEN_STATUSES: RequestStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'LABOURERS_ASSIGNED', 'IN_PROGRESS'];
+const GROUP_STATUS: Record<LabourGroupStatus, string> = { AVAILABLE: 'Available', BUSY: 'Deployed', INACTIVE: 'Inactive' };
+const GROUP_IMAGES = ['/assets/labour_group_1.jpg', '/assets/labour_group_2.jpg', '/assets/labour_group_3.jpg'];
+
+const EMPTY_GROUP: LabourGroupInput = {
+  name: '',
+  district: '',
+  state: 'Telangana',
+  workersCount: 10,
+  wageType: 'Daily Wage',
+  dailyWage: 500,
+  crops: '',
+  specialization: '',
+  experienceYears: 3,
+  leaderName: '',
+  leaderPhone: '',
+  status: 'AVAILABLE',
+  village: '',
+  notes: '',
+};
+
+const urgencyTone = (u: string) => (u === 'CRITICAL' ? 'danger' : u === 'URGENT' ? 'warning' : u === 'LOW' ? 'neutral' : 'info');
+
 export const LabourAdminPage: React.FC<Props> = ({ onNavigateToMachinery }) => {
   const { can } = useAccess();
-  const [activeTab, setActiveTab] = useState<'groups' | 'requests' | 'workers' | 'wages'>('groups');
-  const [labourGroups, setLabourGroups] = useState<LabourGroup[]>(INITIAL_LABOUR_GROUPS);
-  const [selectedGroup, setSelectedGroup] = useState<LabourGroup | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [tab, setTab] = useState<'requests' | 'groups' | 'insights'>('requests');
 
-  // Filters
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('All Districts');
-  const [selectedMandal, setSelectedMandal] = useState<string>('All Mandals');
-  const [selectedVillage, setSelectedVillage] = useState<string>('All Villages');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  // bookings
+  const [requests, setRequests] = useState<LabourRequestItem[]>([]);
+  const [reqLoading, setReqLoading] = useState(true);
+  const [reqStatus, setReqStatus] = useState<'OPEN' | 'ALL' | RequestStatus>('OPEN');
+  const [reqSearch, setReqSearch] = useState('');
+  const [selected, setSelected] = useState<LabourRequestItem | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
 
-  // Modals & Notifications
-  const [isAddGroupOpen, setIsAddGroupOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // groups
+  const [groups, setGroups] = useState<LabourGroup[]>([]);
+  const [groupMeta, setGroupMeta] = useState<LabourGroupMeta | null>(null);
+  const [groupsLoading, setGroupsLoading] = useState(true);
+  const [groupSearch, setGroupSearch] = useState('');
+  const [groupStatus, setGroupStatus] = useState<'ALL' | LabourGroupStatus>('ALL');
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<LabourGroup | null>(null);
+  const [form, setForm] = useState<LabourGroupInput>(EMPTY_GROUP);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
-  // Add Group Form
-  const [newGroupForm, setNewGroupForm] = useState({
-    name: '',
-    leaderName: '',
-    phone: '',
-    district: 'Warangal',
-    workersCount: '',
-    wageType: 'Daily Wage',
-    crops: '',
-    specialization: '',
-  });
-  const [isSubmittingGroup, setIsSubmittingGroup] = useState<boolean>(false);
+  const loadRequests = useCallback(async () => {
+    setReqLoading(true);
+    try {
+      const res = await ServiceOperationsApi.listLabour({ limit: 200 });
+      setRequests(res.data);
+    } catch (err) {
+      toast.error('Could not load labour bookings', errorMessage(err));
+    } finally {
+      setReqLoading(false);
+    }
+  }, [toast]);
 
-  // Existing Live Labour Requests state (Backend DB integration)
-  const [list, setList] = useState<LabourRequestItem[]>([]);
-  const [total, setTotal] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
-  const [limit, setLimit] = useState<number>(10);
-  const [status, setStatus] = useState<string>('ALL');
-  const [requestSearch, setRequestSearch] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [selectedItem, setSelectedItem] = useState<LabourRequestItem | null>(null);
-  const [statusModalOpen, setStatusModalOpen] = useState<boolean>(false);
-  const [targetStatus, setTargetStatus] = useState<string>('');
-  const [isUpdating, setIsUpdating] = useState<boolean>(false);
-
-  const fetchLabour = () => {
-    setIsLoading(true);
-    ServiceOperationsApi.listLabour({
-      page,
-      limit,
-      status: status !== 'ALL' ? status : undefined,
-      search: requestSearch.trim() || undefined,
-    })
-      .then((res) => {
-        setList(res.data);
-        setTotal(res.total);
-      })
-      .catch((err) => console.error('[LabourAdminPage] Failed to fetch labour requests:', err))
-      .finally(() => setIsLoading(false));
-  };
+  const loadGroups = useCallback(async () => {
+    setGroupsLoading(true);
+    try {
+      const res = await LabourGroupApi.list();
+      setGroups(res.data);
+      setGroupMeta(res.meta);
+    } catch (err) {
+      toast.error('Could not load labour groups', errorMessage(err));
+    } finally {
+      setGroupsLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
-    fetchLabour();
-  }, [page, limit, status]);
+    void loadRequests();
+    void loadGroups();
+  }, [loadRequests, loadGroups]);
 
-  const handleStatusUpdateConfirm = async () => {
-    if (!selectedItem || !targetStatus) return;
-    setIsUpdating(true);
+  const openCreate = useCallback(() => {
+    setEditing(null);
+    setForm(EMPTY_GROUP);
+    setErrors({});
+    setFormOpen(true);
+    setTab('groups');
+  }, []);
+  useIntent('labour-groups:add', () => can('field_services.create') && openCreate());
+
+  const openRequest = async (r: LabourRequestItem) => {
+    setSelected(r);
+    setDetailLoading(true);
     try {
-      const updated = await ServiceOperationsApi.updateLabourStatus(selectedItem.id, targetStatus as any);
-      setSelectedItem({ ...selectedItem, status: updated.status });
-      fetchLabour();
-      setStatusModalOpen(false);
-      setToastMessage(`Booking status updated to ${targetStatus}`);
-      setTimeout(() => setToastMessage(null), 4000);
+      setSelected(await ServiceOperationsApi.getLabourRequestById(r.id));
     } catch (err) {
-      console.error('[LabourAdminPage] Failed to update labour status:', err);
+      toast.error('Could not load booking details', errorMessage(err));
     } finally {
-      setIsUpdating(false);
+      setDetailLoading(false);
     }
   };
 
-  const handleAddGroupSubmit = (e: React.FormEvent) => {
+  const changeStatus = async (next: RequestStatus) => {
+    if (!selected) return;
+    if (next === 'CANCELLED') {
+      const ok = await confirm({ title: 'Cancel this booking?', message: `The farmer ${selected.farmer?.name} will be notified that the labour request was cancelled.`, confirmLabel: 'Cancel booking' });
+      if (!ok) return;
+    }
+    setBusy(true);
+    try {
+      await ServiceOperationsApi.updateLabourStatus(selected.id, next);
+      const fresh = await ServiceOperationsApi.getLabourRequestById(selected.id);
+      setSelected(fresh);
+      setRequests((xs) => xs.map((x) => (x.id === fresh.id ? { ...x, status: fresh.status } : x)));
+      toast.success('Booking updated', `Status changed to ${humanize(next)}`);
+    } catch (err) {
+      toast.error('Status update failed', errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const assignGroup = async (g: LabourGroup) => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      await ServiceOperationsApi.addLabourAllocations(selected.id, [
+        {
+          labourerName: `${g.name} (${g.workersCount} workers)`,
+          labourerPhone: g.leaderPhone,
+          skillset: g.specialization || undefined,
+          dailyWage: g.dailyWage ?? undefined,
+          notes: `Labour group ${g.code} · leader ${g.leaderName}`,
+          isConfirmed: true,
+        },
+      ]);
+      if (['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(selected.status)) {
+        await ServiceOperationsApi.updateLabourStatus(selected.id, 'LABOURERS_ASSIGNED');
+      }
+      if (g.status === 'AVAILABLE' && (can('field_services.update_status') || can('field_services.edit'))) {
+        await LabourGroupApi.update(g.id, { status: 'BUSY' });
+      }
+      const fresh = await ServiceOperationsApi.getLabourRequestById(selected.id);
+      setSelected(fresh);
+      setRequests((xs) => xs.map((x) => (x.id === fresh.id ? { ...x, status: fresh.status } : x)));
+      setAssignOpen(false);
+      toast.success(`${g.name} assigned`, `${g.workersCount} workers allocated to ${selected.farmer?.name}`);
+      void loadGroups();
+    } catch (err) {
+      toast.error('Assignment failed', errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeAllocation = async (allocationId: string, label: string) => {
+    if (!selected) return;
+    const ok = await confirm({ title: 'Remove allocation?', message: `${label} will be unassigned from this booking.`, confirmLabel: 'Remove' });
+    if (!ok) return;
+    try {
+      await ServiceOperationsApi.removeLabourAllocation(selected.id, allocationId);
+      setSelected(await ServiceOperationsApi.getLabourRequestById(selected.id));
+      toast.success('Allocation removed');
+    } catch (err) {
+      toast.error('Could not remove allocation', errorMessage(err));
+    }
+  };
+
+  // ---------------------------------------------------------------- groups CRUD
+  const openEdit = (g: LabourGroup) => {
+    setEditing(g);
+    setForm({
+      name: g.name,
+      district: g.district,
+      state: g.state,
+      workersCount: g.workersCount,
+      wageType: g.wageType,
+      dailyWage: g.dailyWage,
+      crops: g.crops || '',
+      specialization: g.specialization || '',
+      experienceYears: g.experienceYears,
+      leaderName: g.leaderName,
+      leaderPhone: g.leaderPhone,
+      status: g.status,
+      village: g.village || '',
+      notes: g.notes || '',
+    });
+    setErrors({});
+    setFormOpen(true);
+  };
+
+  const submitGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGroupForm.name.trim() || !newGroupForm.phone.trim()) return;
-    setIsSubmittingGroup(true);
-    setTimeout(() => {
-      const created: LabourGroup = {
-        id: `LG-2025-${String(labourGroups.length + 1).padStart(3, '0')}`,
-        name: newGroupForm.name,
-        image: '/assets/labour_group_1.jpg',
-        district: newGroupForm.district,
-        state: 'TS',
-        workersCount: parseInt(newGroupForm.workersCount) || 12,
-        wageType: newGroupForm.wageType,
-        crops: newGroupForm.crops || 'Paddy, Cotton, Chilli',
-        status: 'Available',
-        leaderName: newGroupForm.leaderName || 'Group Leader',
-        phone: newGroupForm.phone,
-        specialization: newGroupForm.specialization || 'Field Cultivation & Harvesting',
-        experienceYears: 5,
-        rating: 5.0,
-      };
-      setLabourGroups([created, ...labourGroups]);
-      setIsSubmittingGroup(false);
-      setIsAddGroupOpen(false);
-      setToastMessage(`Labour group "${created.name}" registered successfully!`);
-      setNewGroupForm({
-        name: '',
-        leaderName: '',
-        phone: '',
-        district: 'Warangal',
-        workersCount: '',
-        wageType: 'Daily Wage',
-        crops: '',
-        specialization: '',
-      });
-      setTimeout(() => setToastMessage(null), 5000);
-    }, 500);
+    const errs: Record<string, string> = {};
+    if (form.name.trim().length < 2) errs.name = 'Enter the group name';
+    if (form.district.trim().length < 2) errs.district = 'District is required';
+    if (!(form.workersCount >= 1)) errs.workersCount = 'At least 1 worker';
+    if (form.leaderName.trim().length < 2) errs.leaderName = 'Leader name is required';
+    if (!/^(\+?91)?[6-9]\d{9}$/.test(form.leaderPhone.replace(/[\s-]/g, ''))) errs.leaderPhone = 'Enter a valid 10-digit mobile number';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setSaving(true);
+    const payload: LabourGroupInput = {
+      ...form,
+      crops: form.crops || null,
+      specialization: form.specialization || null,
+      village: form.village || null,
+      notes: form.notes || null,
+      dailyWage: form.dailyWage || null,
+    };
+    try {
+      if (editing) {
+        await LabourGroupApi.update(editing.id, payload);
+        toast.success('Labour group updated', form.name);
+      } else {
+        const created = await LabourGroupApi.create(payload);
+        toast.success('Labour group registered', `${created.name} · ${created.code}`);
+      }
+      setFormOpen(false);
+      void loadGroups();
+    } catch (err) {
+      toast.error(editing ? 'Update failed' : 'Could not register group', errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // Filtered labour groups
-  const filteredGroups = labourGroups.filter((g) => {
-    if (selectedDistrict !== 'All Districts' && g.district !== selectedDistrict) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        g.name.toLowerCase().includes(q) ||
-        g.district.toLowerCase().includes(q) ||
-        g.phone.includes(q) ||
-        g.leaderName.toLowerCase().includes(q) ||
-        g.crops.toLowerCase().includes(q)
-      );
+  const setGroupStatusFor = async (g: LabourGroup, s: LabourGroupStatus) => {
+    try {
+      await LabourGroupApi.update(g.id, { status: s });
+      toast.success(`${g.name} marked ${GROUP_STATUS[s].toLowerCase()}`);
+      void loadGroups();
+    } catch (err) {
+      toast.error('Status change failed', errorMessage(err));
     }
-    return true;
-  });
+  };
 
-  // Table columns for live requests
-  const columns: Column<LabourRequestItem>[] = [
-    {
-      key: 'farmer',
-      header: 'Farmer & Location',
-      render: (row) => (
-        <div>
-          <div style={{ fontWeight: 600, color: '#0f172a' }}>{row.farmer.name}</div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-            {row.farmer.phoneNumber} • {row.farmer.village || 'Telangana'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'task',
-      header: 'Task & Crew Required',
-      render: (row) => (
-        <div>
-          <div style={{ fontWeight: 600, color: '#0f172a' }}>{row.taskType}</div>
-          <div style={{ fontSize: '0.75rem', color: '#166534', fontWeight: 600 }}>
-            {row.labourersRequired} Workers • {row.durationDays ? `${row.durationDays} Days` : 'Single Day'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'wage',
-      header: 'Daily Wage Offered',
-      render: (row) => (
-        <div style={{ fontSize: '0.8125rem' }}>
-          <div style={{ fontWeight: 700, color: '#0f172a' }}>
-            {row.dailyWage ? `₹${row.dailyWage.toLocaleString()} / day` : 'Market standard'}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-            Start: {row.preferredStartDate ? new Date(row.preferredStartDate).toLocaleDateString() : 'Immediate'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (row) => (
-        <span
-          style={{
-            padding: '0.2rem 0.6rem',
-            borderRadius: '9999px',
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            backgroundColor:
-              row.status === 'COMPLETED'
-                ? '#dcfce7'
-                : row.status === 'SUBMITTED'
-                ? '#fef3c7'
-                : '#eff6ff',
-            color:
-              row.status === 'COMPLETED'
-                ? '#15803d'
-                : row.status === 'SUBMITTED'
-                ? '#b45309'
-                : '#1d4ed8',
-          }}
-        >
-          {row.status}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Action',
-      render: (row) => (
-        <button
-          onClick={() => setSelectedItem(row)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.375rem',
-            padding: '0.375rem 0.75rem',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#ffffff',
-            color: '#0f172a',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          <Eye size={14} />
-          <span>Review Booking</span>
-        </button>
-      ),
-    },
-  ];
+  const removeGroup = async (g: LabourGroup) => {
+    const ok = await confirm({ title: 'Remove labour group?', message: <><b>{g.name}</b> ({g.code}) will be permanently removed. Past booking allocations keep their record.</>, confirmLabel: 'Remove' });
+    if (!ok) return;
+    try {
+      await LabourGroupApi.remove(g.id);
+      toast.success('Labour group removed', g.name);
+      void loadGroups();
+    } catch (err) {
+      toast.error('Could not remove group', errorMessage(err));
+    }
+  };
+
+  // ---------------------------------------------------------------- derived
+  const visibleRequests = useMemo(() => {
+    const q = reqSearch.trim().toLowerCase();
+    return requests.filter(
+      (r) =>
+        (reqStatus === 'ALL' || (reqStatus === 'OPEN' ? OPEN_STATUSES.includes(r.status) : r.status === reqStatus)) &&
+        (!q || `${r.farmer?.name} ${r.farmer?.village} ${r.taskType} ${r.cropType}`.toLowerCase().includes(q))
+    );
+  }, [requests, reqStatus, reqSearch]);
+
+  const visibleGroups = useMemo(() => {
+    const q = groupSearch.trim().toLowerCase();
+    return groups.filter((g) => (groupStatus === 'ALL' || g.status === groupStatus) && (!q || `${g.name} ${g.leaderName} ${g.district} ${g.specialization} ${g.crops}`.toLowerCase().includes(q)));
+  }, [groups, groupSearch, groupStatus]);
+
+  const openRequests = requests.filter((r) => OPEN_STATUSES.includes(r.status));
+  const workersRequested = openRequests.reduce((a, r) => a + (r.labourersRequired || 0), 0);
+  const wages = requests.filter((r) => r.dailyWage);
+  const avgWage = wages.length ? Math.round(wages.reduce((a, r) => a + (r.dailyWage || 0), 0) / wages.length) : null;
+
+  const byTask = useMemo(() => {
+    const acc: Record<string, { n: number; wage: number; w: number }> = {};
+    requests.forEach((r) => {
+      const k = humanize(r.taskType);
+      acc[k] = acc[k] || { n: 0, wage: 0, w: 0 };
+      acc[k].n += 1;
+      if (r.dailyWage) {
+        acc[k].wage += r.dailyWage;
+        acc[k].w += 1;
+      }
+    });
+    return acc;
+  }, [requests]);
+
+  const statusCount = (s: RequestStatus) => requests.filter((r) => r.status === s).length;
+  const nextStatuses = (s: RequestStatus): RequestStatus[] => {
+    const i = WORKFLOW.indexOf(s);
+    return i >= 0 && i < WORKFLOW.length - 1 ? [WORKFLOW[i + 1]] : [];
+  };
+
+  const set = <K extends keyof LabourGroupInput>(k: K, v: LabourGroupInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const stepIndex = selected ? WORKFLOW.indexOf(selected.status) : -1;
+  const candidateGroups = useMemo(() => {
+    if (!selected) return [];
+    const d = selected.farmer?.district?.toLowerCase();
+    return [...groups]
+      .filter((g) => g.status !== 'INACTIVE')
+      .sort((a, b) => Number(b.district.toLowerCase() === d) - Number(a.district.toLowerCase() === d) || Number(a.status !== 'AVAILABLE') - Number(b.status !== 'AVAILABLE') || b.rating - a.rating);
+  }, [groups, selected]);
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Toast Notification Banner */}
-      {toastMessage && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.85rem 1.25rem',
-            backgroundColor: '#ecfdf5',
-            border: '1px solid #a7f3d0',
-            borderRadius: '10px',
-            color: '#065f46',
-            fontSize: '0.875rem',
-            fontWeight: 600,
-            boxShadow: '0 1px 3px rgba(16, 185, 129, 0.1)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <CheckCircle2 size={18} color="#059669" />
-            <span>{toastMessage}</span>
-          </div>
-          <button
-            onClick={() => setToastMessage(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#065f46',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0.2rem',
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
+    <div className="ui-page">
+      <PageHeader
+        icon={HardHat}
+        crumbs={['Field Operations', 'Farm Labour']}
+        title="Labour Hub"
+        subtitle="Match farmer labour bookings with verified labour groups and track every deployment."
+        actions={
+          <>
+            {onNavigateToMachinery && (
+              <Button variant="ghost" onClick={onNavigateToMachinery}>
+                Machinery fleet
+              </Button>
+            )}
+            <Button variant="secondary" icon={RefreshCw} onClick={() => { void loadRequests(); void loadGroups(); }}>
+              Refresh
+            </Button>
+            {can('field_services.create') && (
+              <Button variant="primary" icon={Plus} onClick={openCreate}>
+                Register group
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      {/* 1. TOP HEADER & ACTION BUTTON MATCHING MOCKUP */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              fontSize: '1.75rem',
-              fontWeight: 800,
-              color: '#0f172a',
-              margin: '0 0 0.25rem 0',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Labour Groups
-          </h1>
-          <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
-            Manage labour groups and worker deployments
-          </p>
-        </div>
-
-        {can('field_services.create') && (
-        <button
-          onClick={() => setIsAddGroupOpen(true)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '0.55rem 1.15rem',
-            borderRadius: '9px',
-            border: 'none',
-            backgroundColor: '#059669',
-            color: '#ffffff',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            boxShadow: '0 1px 3px rgba(5, 150, 105, 0.25)',
-            transition: 'background-color 0.15s ease',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#047857')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#059669')}
-        >
-          <Plus size={16} strokeWidth={2.5} />
-          <span>Add Labour Group</span>
-        </button>
-        )}
+      <div className="ui-grid ui-grid--kpi">
+        <KpiCard label="Open bookings" value={openRequests.length} icon={ClipboardList} color="#b45309" soft="#fff3d6" loading={reqLoading && !requests.length} onClick={() => { setTab('requests'); setReqStatus('OPEN'); }} />
+        <KpiCard label="Workers requested" value={workersRequested} icon={Users} color="#2563eb" soft="#e6effd" loading={reqLoading && !requests.length} changeNote="across open bookings" changePct={undefined} />
+        <KpiCard label="Group capacity" value={groupMeta ? `${groupMeta.byStatus.AVAILABLE?.workers ?? 0} / ${groupMeta.totalWorkers}` : '—'} icon={UserCheck} loading={!groupMeta} onClick={() => setTab('groups')} />
+        <KpiCard label="Avg. offered wage" value={avgWage ? formatINR(avgWage) : '—'} icon={IndianRupee} color="#7c3aed" soft="#efe8fd" loading={reqLoading && !requests.length} onClick={() => setTab('insights')} />
       </div>
 
-      {/* 2. SUB-NAVIGATION TABS */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          borderBottom: '1px solid #e2e8f0',
-          paddingBottom: '0.25rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        {[
-          { key: 'groups', label: `Labour Groups (${labourGroups.length})` },
-          { key: 'requests', label: `Booking Requests (${total || 14})` },
-          { key: 'workers', label: 'Worker Directory (1,842)' },
-          { key: 'wages', label: 'Wage Standards & Payouts' },
-        ].map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as any)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '0.48rem 1rem',
-                borderRadius: '8px',
-                border: isActive ? '1px solid #bbf7d0' : '1px solid transparent',
-                backgroundColor: isActive ? '#ecfdf5' : 'transparent',
-                color: isActive ? '#059669' : '#64748b',
-                fontWeight: isActive ? 700 : 500,
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 3. THREE STAT KPI CARDS MATCHING MOCKUP */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
-        {/* Card 1: Total Labour Groups */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>
-              Total Labour Groups
-            </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                backgroundColor: '#ecfdf5',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Link2 size={16} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>284</span>
-            <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>+12%</span>
-          </div>
-        </div>
-
-        {/* Card 2: Active Groups */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>
-              Active Groups
-            </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                backgroundColor: '#ecfdf5',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Users size={16} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>236</span>
-            <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>83%</span>
-          </div>
-        </div>
-
-        {/* Card 3: Total Workers */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>
-              Total Workers
-            </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                backgroundColor: '#eff6ff',
-                color: '#3b82f6',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <UserCheck size={16} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>1,842</span>
-            <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>+15%</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. HORIZONTAL FILTER BAR MATCHING MOCKUP */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr)) 1.8fr',
-          gap: '0.75rem',
-          backgroundColor: '#ffffff',
-          padding: '0.75rem 1rem',
-          borderRadius: '12px',
-          border: '1px solid #f1f5f9',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-        }}
-      >
-        <select
-          value={selectedDistrict}
-          onChange={(e) => setSelectedDistrict(e.target.value)}
-          style={{
-            padding: '0.55rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#ffffff',
-            fontSize: '0.84rem',
-            color: '#334155',
-            outline: 'none',
-          }}
-        >
-          <option value="All Districts">All Districts</option>
-          <option value="Medak">Medak</option>
-          <option value="Nizamabad">Nizamabad</option>
-          <option value="Karimnagar">Karimnagar</option>
-          <option value="Warangal">Warangal</option>
-          <option value="Khammam">Khammam</option>
-        </select>
-
-        <select
-          value={selectedMandal}
-          onChange={(e) => setSelectedMandal(e.target.value)}
-          style={{
-            padding: '0.55rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#ffffff',
-            fontSize: '0.84rem',
-            color: '#334155',
-            outline: 'none',
-          }}
-        >
-          <option value="All Mandals">All Mandals</option>
-          <option value="Siddipet Rural">Siddipet Rural</option>
-          <option value="Bodhan">Bodhan</option>
-          <option value="Huzurabad">Huzurabad</option>
-          <option value="Parkal">Parkal</option>
-        </select>
-
-        <select
-          value={selectedVillage}
-          onChange={(e) => setSelectedVillage(e.target.value)}
-          style={{
-            padding: '0.55rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#ffffff',
-            fontSize: '0.84rem',
-            color: '#334155',
-            outline: 'none',
-          }}
-        >
-          <option value="All Villages">All Villages</option>
-          <option value="Chinna Shivnoor">Chinna Shivnoor</option>
-          <option value="Kothapalli">Kothapalli</option>
-          <option value="Velgatoor">Velgatoor</option>
-        </select>
-
-        <div style={{ position: 'relative' }}>
-          <Search
-            size={16}
-            color="#94a3b8"
-            style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
-          />
-          <input
-            type="text"
-            placeholder="Search by name, village or phone..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.55rem 0.85rem 0.55rem 2.25rem',
-              borderRadius: '8px',
-              border: '1px solid #e2e8f0',
-              backgroundColor: '#ffffff',
-              fontSize: '0.84rem',
-              outline: 'none',
-              boxSizing: 'border-box',
-            }}
+      <Card>
+        <div style={{ padding: '0 1.25rem' }}>
+          <Tabs
+            ariaLabel="Labour views"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { key: 'requests', label: 'Booking requests', count: requests.length, icon: ClipboardList },
+              { key: 'groups', label: 'Labour groups', count: groups.length, icon: Users },
+              { key: 'insights', label: 'Wage & demand insights', icon: BarChart3 },
+            ]}
           />
         </div>
-      </div>
 
-      {/* 5. TAB VIEW: LABOUR GROUPS (CARD DIRECTORY MATCHING MOCKUP) */}
-      {activeTab === 'groups' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {filteredGroups.map((group) => (
-            <div
-              key={group.id}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '14px',
-                border: '1px solid #f1f5f9',
-                padding: '1.25rem',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '1.25rem',
-                transition: 'box-shadow 0.15s ease',
-              }}
-            >
-              {/* Left Column: Image + Info */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flex: 1, minWidth: '320px' }}>
-                <img
-                  src={group.image}
-                  alt={group.name}
-                  style={{
-                    width: '135px',
-                    height: '90px',
-                    borderRadius: '10px',
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                  }}
-                />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                      {group.name}
-                    </h3>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '0.35rem 1.5rem', fontSize: '0.8125rem', color: '#64748b' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <MapPin size={14} color="#64748b" />
-                      <span>{group.district}, {group.state}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Users size={14} color="#64748b" />
-                      <span>{group.workersCount} Workers</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <ShieldCheck size={14} color="#059669" />
-                      <span>{group.workersCount} Workers</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Calendar size={14} color="#64748b" />
-                      <span>{group.wageType}</span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#475569', marginTop: '0.1rem' }}>
-                    <Sprout size={13} color="#059669" />
-                    <span>{group.crops}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Status Badge + Action Buttons */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <span
-                  style={{
-                    padding: '0.3rem 0.85rem',
-                    borderRadius: '9999px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    backgroundColor: group.status === 'Available' ? '#ecfdf5' : '#fee2e2',
-                    color: group.status === 'Available' ? '#059669' : '#dc2626',
-                  }}
-                >
-                  {group.status}
-                </span>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', minWidth: '120px' }}>
-                  <a
-                    href={`tel:${group.phone}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem',
-                      padding: '0.45rem 1rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '0.8125rem',
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Phone size={13} />
-                    <span>Call</span>
-                  </a>
-
-                  <button
-                    onClick={() => setSelectedGroup(group)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '0.48rem 1rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: '#059669',
-                      color: '#ffffff',
-                      fontSize: '0.8125rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Profile
-                  </button>
-                </div>
-              </div>
+        {tab === 'requests' && (
+          <>
+            <div className="ui-toolbar" style={{ padding: '1rem 1.25rem 0.5rem' }}>
+              <SearchInput value={reqSearch} onChange={setReqSearch} placeholder="Search farmer, village, task or crop" />
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* 6. TAB VIEW: BOOKING REQUESTS (WITH LIVE BACKEND SUPABASE DATA) */}
-      {activeTab === 'requests' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-            <DataTable
-              columns={columns}
-              data={list}
-              isLoading={isLoading}
-              keyExtractor={(r) => r.id}
-              emptyMessage="No labour booking requests found."
+            <div style={{ padding: '0.25rem 1.25rem 0.75rem' }}>
+              <Chips
+                value={reqStatus}
+                onChange={setReqStatus}
+                options={[
+                  { key: 'OPEN', label: 'Open', count: openRequests.length },
+                  { key: 'ALL', label: 'All', count: requests.length },
+                  ...[...WORKFLOW, 'CANCELLED' as RequestStatus].map((s) => ({ key: s, label: humanize(s), count: statusCount(s) })),
+                ]}
+              />
+            </div>
+            <Table
+              rows={visibleRequests}
+              rowKey={(r) => r.id}
+              loading={reqLoading && requests.length === 0}
+              onRowClick={(r) => void openRequest(r)}
+              initialSort={{ key: 'submitted', dir: 'desc' }}
+              empty={{ title: 'No labour bookings match', text: 'Change the status filter or search term.', icon: ClipboardList }}
+              columns={[
+                {
+                  key: 'farmer',
+                  header: 'Farmer',
+                  sortValue: (r) => r.farmer?.name,
+                  render: (r) => (
+                    <div>
+                      <div className="ui-cell-primary">{r.farmer?.name}</div>
+                      <div className="ui-cell-sub">{[r.farmer?.village, r.farmer?.district].filter(Boolean).join(', ')}</div>
+                    </div>
+                  ),
+                },
+                { key: 'task', header: 'Task', sortValue: (r) => r.taskType, render: (r) => (<div><div>{humanize(r.taskType)}</div><div className="ui-cell-sub">{r.cropType || '—'} · {r.landAcres ?? '—'} ac</div></div>) },
+                { key: 'workers', header: 'Workers', align: 'right', sortValue: (r) => r.labourersRequired, render: (r) => r.labourersRequired },
+                { key: 'wage', header: 'Wage / day', align: 'right', sortValue: (r) => r.dailyWage ?? 0, render: (r) => formatINR(r.dailyWage) },
+                { key: 'start', header: 'Starts', sortValue: (r) => r.preferredStartDate ?? '', render: (r) => formatDate(r.preferredStartDate) },
+                { key: 'urgency', header: 'Urgency', sortValue: (r) => r.urgency, render: (r) => <Badge tone={urgencyTone(r.urgency) as any}>{humanize(r.urgency)}</Badge> },
+                { key: 'status', header: 'Status', sortValue: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
+                { key: 'submitted', header: 'Received', sortValue: (r) => r.submittedAt, render: (r) => <span className="ui-muted">{timeAgo(r.submittedAt)}</span> },
+              ]}
             />
-            <Pagination
-              currentPage={page}
-              totalItems={total}
-              pageSize={limit}
-              onPageChange={setPage}
-              onPageSizeChange={(newLimit) => {
-                setLimit(newLimit);
-                setPage(1);
-              }}
-            />
-          </div>
-        </div>
-      )}
+          </>
+        )}
 
-      {/* 7. TAB VIEW: WORKER DIRECTORY */}
-      {activeTab === 'workers' && (
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #f1f5f9', padding: '1.25rem' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-            Registered Agricultural Workers Directory
-          </h3>
-          <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 1rem 0' }}>
-            1,842 verified rural laborers registered across Medak, Warangal, Nizamabad, and Karimnagar mandals.
-          </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-            {[
-              { name: 'K. Ramulu', role: 'Team Leader / Mukkadam', village: 'Medak', experience: '15 Yrs', phone: '+91 98480 34211', skill: 'Paddy Harvesting, Machine Bunding' },
-              { name: 'S. Pochamma', role: 'Head Crew Specialist', village: 'Khammam', experience: '12 Yrs', phone: '+91 97000 66778', skill: 'Cotton Picking & Sorting' },
-              { name: 'M. Venkanna', role: 'Heavy Equipment Crew', village: 'Warangal', experience: '8 Yrs', phone: '+91 98480 88990', skill: 'Turmeric Boiler Operator' },
-              { name: 'B. Sathaiah', role: 'Transplanting Specialist', village: 'Karimnagar', experience: '10 Yrs', phone: '+91 99890 12345', skill: 'System of Rice Intensification (SRI)' },
-            ].map((worker, idx) => (
-              <div key={idx} style={{ padding: '1rem', backgroundColor: '#fafbfc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{worker.name}</div>
-                <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>{worker.role}</div>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.35rem' }}>📍 {worker.village} • ⏱️ {worker.experience} exp</div>
-                <div style={{ fontSize: '0.78rem', color: '#334155', marginTop: '0.2rem' }}>🌾 {worker.skill}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 8. TAB VIEW: WAGES */}
-      {activeTab === 'wages' && (
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #f1f5f9', padding: '1.25rem' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-            District Wage Standards & Minimum Benchmarks
-          </h3>
-          <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 1rem 0' }}>
-            Fair labor standards benchmarked with Telangana State Rural Employment guidelines.
-          </p>
-
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8125rem', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#fafbfc', borderBottom: '1px solid #f1f5f9', color: '#94a3b8', fontSize: '0.6875rem', textTransform: 'uppercase' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>Farm Operation</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Standard Working Hours</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Benchmark Daily Wage</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Piece-Rate Alternative</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { op: 'Paddy Manual Transplanting', hrs: '8 AM - 4 PM (8 hrs)', wage: '₹450 - ₹550 / day', piece: '₹3,500 - ₹4,200 / acre' },
-                { op: 'Cotton Picking (Manual)', hrs: '8 AM - 4 PM', wage: '₹400 - ₹500 / day', piece: '₹12 - ₹15 / kg picked' },
-                { op: 'Chilli Harvesting (Red Dry)', hrs: '8 AM - 5 PM', wage: '₹450 - ₹550 / day', piece: '₹14 - ₹18 / kg harvested' },
-                { op: 'Weeding & Intercultivation', hrs: '8 AM - 3 PM (7 hrs)', wage: '₹350 - ₹420 / day', piece: '₹1,800 - ₹2,200 / acre' },
-              ].map((w, idx) => (
-                <tr key={idx} style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#0f172a' }}>{w.op}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#64748b' }}>{w.hrs}</td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#059669' }}>{w.wage}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#475569' }}>{w.piece}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* DRAWER: LABOUR GROUP PROFILE */}
-      <Drawer
-        isOpen={Boolean(selectedGroup)}
-        onClose={() => setSelectedGroup(null)}
-        title={selectedGroup ? selectedGroup.name : ''}
-        subtitle={selectedGroup ? `Leader: ${selectedGroup.leaderName} (${selectedGroup.phone})` : undefined}
-        width="560px"
-      >
-        {selectedGroup && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <img
-              src={selectedGroup.image}
-              alt={selectedGroup.name}
-              style={{ width: '100%', height: '200px', objectFit: 'cover', borderRadius: '12px' }}
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: '#fafbfc', padding: '1rem', borderRadius: '10px' }}>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Group Strength:</span>
-                <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>{selectedGroup.workersCount} Workers</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Current Status:</span>
-                <div>
-                  <span style={{ padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: selectedGroup.status === 'Available' ? '#ecfdf5' : '#fee2e2', color: selectedGroup.status === 'Available' ? '#059669' : '#dc2626' }}>
-                    {selectedGroup.status}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Location:</span>
-                <div style={{ fontWeight: 600, color: '#0f172a' }}>{selectedGroup.district}, {selectedGroup.state}</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Payment Mode:</span>
-                <div style={{ fontWeight: 600, color: '#0f172a' }}>{selectedGroup.wageType}</div>
-              </div>
+        {tab === 'groups' && (
+          <>
+            <div className="ui-toolbar" style={{ padding: '1rem 1.25rem 0.5rem' }}>
+              <SearchInput value={groupSearch} onChange={setGroupSearch} placeholder="Search group, leader, skill or crop" />
+              <Chips
+                value={groupStatus}
+                onChange={setGroupStatus}
+                options={[
+                  { key: 'ALL', label: 'All', count: groups.length },
+                  ...(Object.keys(GROUP_STATUS) as LabourGroupStatus[]).map((s) => ({ key: s, label: GROUP_STATUS[s], count: groupMeta?.byStatus[s]?.groups ?? 0 })),
+                ]}
+              />
             </div>
+            {groupsLoading && groups.length === 0 ? (
+              <div className="ui-grid ui-grid--cards" style={{ padding: '0.5rem 1.25rem 1.25rem' }}>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} height={260} radius={16} />
+                ))}
+              </div>
+            ) : visibleGroups.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title={groups.length ? 'No groups match these filters' : 'No labour groups registered'}
+                text={groups.length ? undefined : 'Register verified labour teams so bookings can be fulfilled quickly.'}
+                action={!groups.length && can('field_services.create') ? <Button variant="primary" icon={Plus} onClick={openCreate}>Register group</Button> : undefined}
+              />
+            ) : (
+              <div className="ui-grid ui-grid--cards" style={{ padding: '0.5rem 1.25rem 1.25rem' }}>
+                {visibleGroups.map((g, i) => (
+                  <Card key={g.id} style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ height: 112, position: 'relative', background: `linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.55)), url(${GROUP_IMAGES[i % GROUP_IMAGES.length]}) center/cover` }}>
+                      <span style={{ position: 'absolute', top: 10, left: 10 }}>
+                        <Badge tone={g.status === 'AVAILABLE' ? 'success' : g.status === 'BUSY' ? 'info' : 'neutral'} dot>
+                          {GROUP_STATUS[g.status]}
+                        </Badge>
+                      </span>
+                      <span style={{ position: 'absolute', bottom: 8, left: 12, color: '#fff', fontWeight: 800, fontSize: '1.4rem', fontFamily: 'var(--font-heading)' }}>
+                        {g.workersCount} <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>workers</span>
+                      </span>
+                      <span style={{ position: 'absolute', top: 6, right: 6, background: '#fff', borderRadius: 10 }}>
+                        <Dropdown
+                          width={210}
+                          trigger={(p) => (
+                            <Button variant="ghost" size="sm" iconOnly icon={MoreVertical} {...p}>
+                              Actions for {g.name}
+                            </Button>
+                          )}
+                        >
+                          {(close) => (
+                            <>
+                              <a className="ui-menu-item" href={`tel:${g.leaderPhone}`} onClick={close}>
+                                <Phone size={15} /> Call leader
+                              </a>
+                              {can('field_services.edit') && (
+                                <button className="ui-menu-item" onClick={() => { close(); openEdit(g); }}>
+                                  <Pencil size={15} /> Edit group
+                                </button>
+                              )}
+                              {(can('field_services.update_status') || can('field_services.edit')) &&
+                                (Object.keys(GROUP_STATUS) as LabourGroupStatus[])
+                                  .filter((s) => s !== g.status)
+                                  .map((s) => (
+                                    <button key={s} className="ui-menu-item" onClick={() => { close(); void setGroupStatusFor(g, s); }}>
+                                      <CheckCircle2 size={15} /> Mark {GROUP_STATUS[s].toLowerCase()}
+                                    </button>
+                                  ))}
+                              {can('field_services.delete') && (
+                                <>
+                                  <div className="ui-menu-sep" />
+                                  <button className="ui-menu-item ui-menu-item--danger" onClick={() => { close(); void removeGroup(g); }}>
+                                    <Trash2 size={15} /> Remove group
+                                  </button>
+                                </>
+                              )}
+                            </>
+                          )}
+                        </Dropdown>
+                      </span>
+                    </div>
+                    <div style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', flex: 1 }}>
+                      <div className="ui-row ui-row--between">
+                        <div style={{ fontWeight: 750, color: 'var(--ui-text)' }}>{g.name}</div>
+                        {g.rating > 0 && (
+                          <span className="ui-row" style={{ gap: 3, fontSize: '0.78rem', fontWeight: 700, color: '#b45309' }}>
+                            <Star size={13} fill="#f59e0b" color="#f59e0b" /> {g.rating.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--ui-text-3)' }}>
+                        {g.code} · {g.experienceYears} yrs experience
+                      </div>
+                      {g.specialization && <div style={{ fontSize: '0.8rem', color: 'var(--ui-text-2)' }}>{g.specialization}</div>}
+                      {g.crops && (
+                        <div className="ui-row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                          {g.crops.split(',').map((c) => (
+                            <Badge key={c} tone="success">{c.trim()}</Badge>
+                          ))}
+                        </div>
+                      )}
+                      <div className="ui-row" style={{ gap: 5, fontSize: '0.78rem', color: 'var(--ui-text-3)' }}>
+                        <MapPin size={13} /> {[g.village, g.district].filter(Boolean).join(', ')}
+                      </div>
+                      <div className="ui-row ui-row--between" style={{ marginTop: 'auto', paddingTop: '0.6rem', borderTop: '1px solid var(--ui-border)' }}>
+                        <div>
+                          <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, color: 'var(--ui-text)' }}>{formatINR(g.dailyWage)}</span>
+                          <span style={{ fontSize: '0.74rem', color: 'var(--ui-text-3)' }}> {g.wageType === 'Daily Wage' ? '/ day' : `· ${g.wageType}`}</span>
+                        </div>
+                        <a className="ui-btn ui-btn--soft ui-btn--sm" href={`tel:${g.leaderPhone}`}>
+                          <Phone size={13} /> {g.leaderName.split(' ')[0]}
+                        </a>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </>
+        )}
 
-            <div>
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem 0' }}>Specialized Crop Operations</h4>
-              <p style={{ fontSize: '0.85rem', color: '#475569', margin: 0 }}>{selectedGroup.specialization}</p>
-            </div>
-
-            <div>
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem 0' }}>Experience & Client Rating</h4>
-              <p style={{ fontSize: '0.85rem', color: '#475569', margin: 0 }}>⭐ {selectedGroup.rating} / 5.0 (Across 80+ seasonal farm deployments) • {selectedGroup.experienceYears} Years active service</p>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
-              <a
-                href={`tel:${selectedGroup.phone}`}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  backgroundColor: '#059669',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  textDecoration: 'none',
-                }}
-              >
-                <Phone size={16} />
-                <span>Call {selectedGroup.leaderName}</span>
-              </a>
-            </div>
+        {tab === 'insights' && (
+          <div className="ui-grid ui-grid--3" style={{ padding: '1.25rem' }}>
+            <Card padded>
+              <h3 className="ui-card__title" style={{ marginBottom: '1rem' }}>Demand by task</h3>
+              {requests.length ? (
+                <DonutChart ariaLabel="Bookings by task" centerLabel="bookings" segments={Object.entries(byTask).map(([label, v]) => ({ label, value: v.n }))} />
+              ) : (
+                <EmptyState title="No bookings yet" />
+              )}
+            </Card>
+            <Card padded>
+              <h3 className="ui-card__title" style={{ marginBottom: '1rem' }}>Average offered wage by task</h3>
+              <BarList
+                ariaLabel="Average wage by task"
+                format={(v) => formatINR(v)}
+                items={Object.entries(byTask)
+                  .filter(([, v]) => v.w)
+                  .map(([label, v]) => ({ label, value: Math.round(v.wage / v.w) }))
+                  .sort((a, b) => b.value - a.value)}
+              />
+            </Card>
+            <Card padded>
+              <h3 className="ui-card__title" style={{ marginBottom: '1rem' }}>Pipeline</h3>
+              <BarList ariaLabel="Bookings by status" items={[...WORKFLOW, 'CANCELLED' as RequestStatus].map((s) => ({ label: humanize(s), value: statusCount(s) }))} />
+            </Card>
           </div>
         )}
-      </Drawer>
+      </Card>
 
-      {/* DRAWER: LIVE BOOKING REQUEST INSPECTION */}
-      <Drawer
-        isOpen={Boolean(selectedItem)}
-        onClose={() => setSelectedItem(null)}
-        title={selectedItem ? `Labour Booking: ${selectedItem.taskType}` : ''}
-        subtitle={selectedItem ? `Farmer: ${selectedItem.farmer.name} (${selectedItem.farmer.phoneNumber})` : undefined}
-        width="600px"
+      {/* Booking detail drawer */}
+      <SideDrawer
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected ? `${humanize(selected.taskType)} · ${selected.farmer?.name}` : ''}
+        subtitle={selected ? `Booking received ${timeAgo(selected.submittedAt)}` : undefined}
+        width={560}
         footer={
-          selectedItem && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>Update Status:</span>
-                <select
-                  value={selectedItem.status}
-                  onChange={(e) => {
-                    setTargetStatus(e.target.value);
-                    setStatusModalOpen(true);
-                  }}
-                  style={{
-                    padding: '0.4rem 0.6rem',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.8125rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  <option value="SUBMITTED">Submitted</option>
-                  <option value="UNDER_REVIEW">Under Review</option>
-                  <option value="LABOURERS_ASSIGNED">Labourers Assigned</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </select>
-              </div>
-              <button
-                onClick={() => setSelectedItem(null)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  backgroundColor: '#ffffff',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Close Dossier
-              </button>
-            </div>
+          selected && (
+            <>
+              {can('field_services.update_status') && OPEN_STATUSES.includes(selected.status) && (
+                <Button variant="ghost" onClick={() => void changeStatus('CANCELLED')} disabled={busy} style={{ marginRight: 'auto', color: 'var(--ui-danger)' }}>
+                  Cancel booking
+                </Button>
+              )}
+              {can('field_services.assign') && OPEN_STATUSES.includes(selected.status) && (
+                <Button variant="secondary" icon={Users} onClick={() => setAssignOpen(true)} disabled={busy}>
+                  Assign group
+                </Button>
+              )}
+              {can('field_services.update_status') &&
+                nextStatuses(selected.status).map((s) => (
+                  <Button key={s} variant="primary" onClick={() => void changeStatus(s)} loading={busy}>
+                    Move to {humanize(s)}
+                  </Button>
+                ))}
+            </>
           )
         }
       >
-        {selectedItem && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div style={{ backgroundColor: '#fafbfc', padding: '1rem', borderRadius: '8px' }}>
-              <div style={{ fontWeight: 700, color: '#0f172a' }}>{selectedItem.taskType}</div>
-              <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '0.25rem' }}>
-                Required: {selectedItem.labourersRequired} Workers • Start: {selectedItem.preferredStartDate ? new Date(selectedItem.preferredStartDate).toLocaleDateString() : 'Immediate'}
+        {selected && (
+          <div className="ui-stack" style={{ gap: '1.1rem' }}>
+            {/* Workflow stepper */}
+            <div>
+              <div className="ui-row" style={{ gap: 4 }}>
+                {WORKFLOW.map((s, i) => (
+                  <div key={s} style={{ flex: 1 }} title={humanize(s)}>
+                    <div style={{ height: 6, borderRadius: 999, background: selected.status === 'CANCELLED' ? '#fecaca' : i <= stepIndex ? 'var(--ui-brand)' : 'var(--ui-surface-3)' }} />
+                  </div>
+                ))}
               </div>
+              <div className="ui-row ui-row--between" style={{ marginTop: 6, fontSize: '0.74rem', color: 'var(--ui-text-3)' }}>
+                <span>Submitted</span>
+                <StatusBadge status={selected.status} />
+                <span>Completed</span>
+              </div>
+            </div>
+
+            <Card padded style={{ background: 'var(--ui-surface-2)' }}>
+              <div className="ui-row ui-row--between">
+                <div>
+                  <div className="ui-cell-primary">{selected.farmer?.name}</div>
+                  <div className="ui-cell-sub">{[selected.farmer?.village, selected.farmer?.district].filter(Boolean).join(', ')}</div>
+                </div>
+                {selected.farmer?.phoneNumber && !selected.farmer.phoneNumber.includes('•') && (
+                  <a className="ui-btn ui-btn--soft ui-btn--sm" href={`tel:${selected.farmer.phoneNumber}`}>
+                    <Phone size={13} /> Call farmer
+                  </a>
+                )}
+              </div>
+            </Card>
+
+            <dl className="ui-dl">
+              <dt>Task</dt>
+              <dd>{humanize(selected.taskType)}</dd>
+              <dt>Crop / land</dt>
+              <dd>{selected.cropType || '—'} · {selected.landAcres ?? '—'} acres</dd>
+              <dt>Workers needed</dt>
+              <dd>{selected.labourersRequired}</dd>
+              <dt>Dates</dt>
+              <dd className="ui-row" style={{ gap: 5 }}>
+                <CalendarDays size={14} /> {formatDate(selected.preferredStartDate)} {selected.durationDays ? `· ${selected.durationDays} days` : ''}
+              </dd>
+              <dt>Offered wage</dt>
+              <dd>{formatINR(selected.dailyWage)} / day {selected.totalBudget ? `· budget ${formatINR(selected.totalBudget)}` : ''}</dd>
+              <dt>Urgency</dt>
+              <dd><Badge tone={urgencyTone(selected.urgency) as any}>{humanize(selected.urgency)}</Badge></dd>
+            </dl>
+
+            <div className="ui-row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+              <Badge tone={selected.mealsProvided ? 'success' : 'neutral'}><Utensils size={11} /> Meals {selected.mealsProvided ? 'provided' : 'not provided'}</Badge>
+              <Badge tone={selected.transportProvided ? 'success' : 'neutral'}><Truck size={11} /> Transport {selected.transportProvided ? 'provided' : 'not provided'}</Badge>
+            </div>
+
+            {(selected.taskDescription || selected.specialRequirements || selected.voiceText) && (
+              <div>
+                <div className="ui-field__label" style={{ marginBottom: 4 }}>Farmer's notes</div>
+                <div style={{ fontSize: '0.86rem', color: 'var(--ui-text-2)', lineHeight: 1.55 }}>
+                  {selected.taskDescription}
+                  {selected.specialRequirements && <div style={{ marginTop: 6 }}><b>Requirements:</b> {selected.specialRequirements}</div>}
+                  {selected.voiceText && <div style={{ marginTop: 6, fontStyle: 'italic' }}>“{selected.voiceText}”</div>}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="ui-row ui-row--between" style={{ marginBottom: 6 }}>
+                <div className="ui-field__label">Allocated labour</div>
+                {detailLoading && <span className="ui-muted" style={{ fontSize: '0.74rem' }}>Loading…</span>}
+              </div>
+              {selected.allocations && selected.allocations.length > 0 ? (
+                <div className="ui-stack" style={{ gap: '0.5rem' }}>
+                  {selected.allocations.map((a) => (
+                    <div key={a.id} className="ui-row" style={{ padding: '0.6rem 0.75rem', border: '1px solid var(--ui-border)', borderRadius: 10 }}>
+                      <UserCheck size={16} color="var(--ui-brand)" />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 650, fontSize: '0.84rem' }}>{a.labourerName}</div>
+                        <div className="ui-cell-sub">{[a.skillset, a.dailyWage ? `${formatINR(a.dailyWage)}/day` : null, a.notes].filter(Boolean).join(' · ')}</div>
+                      </div>
+                      {can('field_services.assign') && (
+                        <Button variant="ghost" size="sm" iconOnly icon={X} onClick={() => void removeAllocation(a.id, a.labourerName)}>
+                          Remove allocation
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="ui-muted" style={{ fontSize: '0.82rem' }}>No labour assigned yet.</div>
+              )}
             </div>
           </div>
         )}
-      </Drawer>
+      </SideDrawer>
 
-      {/* CONFIRMATION MODAL FOR STATUS UPDATES */}
-      <ConfirmationModal
-        isOpen={statusModalOpen}
-        onClose={() => setStatusModalOpen(false)}
-        onConfirm={handleStatusUpdateConfirm}
-        title="Update Labour Booking Status"
-        message={`Are you sure you want to change the status of this booking to "${targetStatus}"?`}
-        confirmText="Confirm Status Update"
-        isLoading={isUpdating}
-      />
-
-      {/* ADD LABOUR GROUP MODAL */}
-      {isAddGroupOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
-            backdropFilter: 'blur(4px)',
-            padding: '1rem',
-          }}
-          onClick={() => setIsAddGroupOpen(false)}
-        >
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
-              width: '100%',
-              maxWidth: '600px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '1.25rem 1.5rem',
-                borderBottom: '1px solid #e2e8f0',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '10px',
-                    backgroundColor: '#ecfdf5',
-                    color: '#059669',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Users size={20} />
+      {/* Assign group */}
+      <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="Assign a labour group" description={selected ? `${selected.labourersRequired} workers needed in ${selected.farmer?.district || 'the farmer’s district'}` : undefined} size="lg">
+        {candidateGroups.length === 0 ? (
+          <EmptyState icon={Users} title="No labour groups available" text="Register a labour group first." />
+        ) : (
+          <div className="ui-stack" style={{ gap: '0.6rem' }}>
+            {candidateGroups.map((g) => {
+              const local = g.district.toLowerCase() === selected?.farmer?.district?.toLowerCase();
+              const enough = selected ? g.workersCount >= selected.labourersRequired : true;
+              return (
+                <div key={g.id} className="ui-row" style={{ padding: '0.75rem 0.9rem', border: '1px solid var(--ui-border)', borderRadius: 12, gap: '0.8rem' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="ui-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <b style={{ color: 'var(--ui-text)' }}>{g.name}</b>
+                      {local && <Badge tone="success">Same district</Badge>}
+                      {g.status === 'BUSY' && <Badge tone="info">Currently deployed</Badge>}
+                      {!enough && <Badge tone="warning">Only {g.workersCount} workers</Badge>}
+                    </div>
+                    <div className="ui-cell-sub">
+                      {g.district} · {g.workersCount} workers · {formatINR(g.dailyWage)}/day · {g.specialization || 'General farm work'}
+                    </div>
+                  </div>
+                  <Button variant={g.status === 'AVAILABLE' ? 'primary' : 'secondary'} size="sm" onClick={() => void assignGroup(g)} loading={busy}>
+                    Assign
+                  </Button>
                 </div>
-                <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                    Register New Labour Group
-                  </h3>
-                  <p style={{ fontSize: '0.8rem', color: '#64748b', margin: 0 }}>
-                    Add a verified agricultural labour crew to the rural network
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsAddGroupOpen(false)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#94a3b8',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '6px',
-                }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddGroupSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Labour Group Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Sri Venkateshwara Labour Team"
-                  value={newGroupForm.name}
-                  onChange={(e) => setNewGroupForm({ ...newGroupForm, name: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.875rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Group Leader / Mukkadam Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Chandraiah"
-                    value={newGroupForm.leaderName}
-                    onChange={(e) => setNewGroupForm({ ...newGroupForm, leaderName: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Leader Phone Number *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="e.g. 98480 55667"
-                    value={newGroupForm.phone}
-                    onChange={(e) => setNewGroupForm({ ...newGroupForm, phone: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Crew Strength (Workers Count) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="e.g. 15"
-                    value={newGroupForm.workersCount}
-                    onChange={(e) => setNewGroupForm({ ...newGroupForm, workersCount: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    District
-                  </label>
-                  <select
-                    value={newGroupForm.district}
-                    onChange={(e) => setNewGroupForm({ ...newGroupForm, district: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      backgroundColor: '#ffffff',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <option value="Warangal">Warangal</option>
-                    <option value="Medak">Medak</option>
-                    <option value="Nizamabad">Nizamabad</option>
-                    <option value="Karimnagar">Karimnagar</option>
-                    <option value="Khammam">Khammam</option>
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Preferred Wage Type
-                  </label>
-                  <select
-                    value={newGroupForm.wageType}
-                    onChange={(e) => setNewGroupForm({ ...newGroupForm, wageType: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      backgroundColor: '#ffffff',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <option value="Daily Wage">Daily Wage</option>
-                    <option value="Contract / Acre">Contract / Acre Basis</option>
-                    <option value="Piece-Rate">Piece-Rate (per kg / bag)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Primary Crops
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Paddy, Cotton, Chilli"
-                    value={newGroupForm.crops}
-                    onChange={(e) => setNewGroupForm({ ...newGroupForm, crops: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Specialized Operations & Notes
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="e.g. Skilled in paddy transplanting, mechanical harvesting accompaniment, sorting..."
-                  value={newGroupForm.specialization}
-                  onChange={(e) => setNewGroupForm({ ...newGroupForm, specialization: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.875rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                    fontFamily: 'inherit',
-                  }}
-                />
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: '0.75rem',
-                  paddingTop: '0.5rem',
-                  borderTop: '1px solid #f1f5f9',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsAddGroupOpen(false)}
-                  style={{
-                    padding: '0.55rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    color: '#475569',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingGroup}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#059669',
-                    color: '#ffffff',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: isSubmittingGroup ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 3px rgba(5, 150, 105, 0.3)',
-                    opacity: isSubmittingGroup ? 0.7 : 1,
-                  }}
-                >
-                  <Send size={15} />
-                  <span>{isSubmittingGroup ? 'Saving...' : 'Register Group'}</span>
-                </button>
-              </div>
-            </form>
+              );
+            })}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      {/* Group form */}
+      <Modal
+        open={formOpen}
+        onClose={() => !saving && setFormOpen(false)}
+        size="lg"
+        title={editing ? `Edit ${editing.name}` : 'Register a labour group'}
+        description={editing ? editing.code : 'Verified teams can be assigned to farmer labour bookings.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form="group-form" loading={saving}>
+              {editing ? 'Save changes' : 'Register group'}
+            </Button>
+          </>
+        }
+      >
+        <form id="group-form" onSubmit={submitGroup} className="ui-form-grid" noValidate>
+          <Field label="Group name" required error={errors.name} className="span-2" htmlFor="g-name">
+            <Input id="g-name" data-autofocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Sri Laxmi Labour Group" aria-invalid={Boolean(errors.name)} />
+          </Field>
+          <Field label="Leader name" required error={errors.leaderName} htmlFor="g-leader">
+            <Input id="g-leader" value={form.leaderName} onChange={(e) => set('leaderName', e.target.value)} aria-invalid={Boolean(errors.leaderName)} />
+          </Field>
+          <Field label="Leader mobile" required error={errors.leaderPhone} htmlFor="g-phone">
+            <Input id="g-phone" inputMode="tel" value={form.leaderPhone} onChange={(e) => set('leaderPhone', e.target.value)} placeholder="98480 34211" aria-invalid={Boolean(errors.leaderPhone)} />
+          </Field>
+          <Field label="Number of workers" required error={errors.workersCount} htmlFor="g-workers">
+            <Input id="g-workers" type="number" min={1} value={form.workersCount} onChange={(e) => set('workersCount', Number(e.target.value))} />
+          </Field>
+          <Field label="Experience (years)" htmlFor="g-exp">
+            <Input id="g-exp" type="number" min={0} value={form.experienceYears} onChange={(e) => set('experienceYears', Number(e.target.value))} />
+          </Field>
+          <Field label="Wage type" htmlFor="g-wtype">
+            <Select id="g-wtype" value={form.wageType} onChange={(e) => set('wageType', e.target.value as LabourGroupInput['wageType'])}>
+              <option>Daily Wage</option>
+              <option>Piece Rate</option>
+              <option>Contract</option>
+            </Select>
+          </Field>
+          <Field label="Wage per worker (₹/day)" htmlFor="g-wage">
+            <Input id="g-wage" type="number" min={0} step={10} value={form.dailyWage ?? ''} onChange={(e) => set('dailyWage', Number(e.target.value))} />
+          </Field>
+          <Field label="Village / mandal" htmlFor="g-village">
+            <Input id="g-village" value={form.village ?? ''} onChange={(e) => set('village', e.target.value)} />
+          </Field>
+          <Field label="District" required error={errors.district} htmlFor="g-district">
+            <Input id="g-district" list="g-districts" value={form.district} onChange={(e) => set('district', e.target.value)} aria-invalid={Boolean(errors.district)} />
+            <datalist id="g-districts">
+              {groupMeta?.districts.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Specialisation" hint="e.g. Transplanting, Harvesting, Spraying" className="span-2" htmlFor="g-spec">
+            <Input id="g-spec" value={form.specialization ?? ''} onChange={(e) => set('specialization', e.target.value)} />
+          </Field>
+          <Field label="Crops handled" hint="Comma separated" className="span-2" htmlFor="g-crops">
+            <Input id="g-crops" value={form.crops ?? ''} onChange={(e) => set('crops', e.target.value)} placeholder="Paddy, Cotton, Maize" />
+          </Field>
+          <Field label="Status" htmlFor="g-status">
+            <Select id="g-status" value={form.status} onChange={(e) => set('status', e.target.value as LabourGroupStatus)}>
+              {(Object.keys(GROUP_STATUS) as LabourGroupStatus[]).map((s) => (
+                <option key={s} value={s}>
+                  {GROUP_STATUS[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Internal notes" className="span-2" htmlFor="g-notes">
+            <Textarea id="g-notes" value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} rows={3} />
+          </Field>
+        </form>
+      </Modal>
     </div>
   );
 };
+
+export default LabourAdminPage;

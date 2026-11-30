@@ -1,4 +1,5 @@
 import { Response, NextFunction } from 'express';
+import { staffDataView } from '../middleware/dataView.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { AgriBazaarService } from '../services/agriBazaar.service.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -65,6 +66,7 @@ export class AgriBazaarController {
           search: search as string,
           page: page ? parseInt(page as string, 10) : 1,
           limit: limit ? parseInt(limit as string, 10) : 20,
+          ...staffDataView(req),
         },
         req.user?.role,
         req.user?.farmerId || req.user?.userId
@@ -206,6 +208,7 @@ export class AgriBazaarController {
           search: search as string,
           page: page ? parseInt(page as string, 10) : 1,
           limit: limit ? parseInt(limit as string, 10) : 20,
+          ...staffDataView(req),
         },
         req.user?.role,
         req.user?.farmerId || req.user?.userId

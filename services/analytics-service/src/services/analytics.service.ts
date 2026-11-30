@@ -294,4 +294,90 @@ export class AnalyticsService {
       recentEvents,
     };
   }
+
+  /**
+   * Monthly time series + period-over-period deltas for the executive dashboard.
+   * All figures are computed from live tables (no synthetic data).
+   */
+  static async getTrends(months = 6) {
+    const span = Math.min(Math.max(Math.floor(months), 3), 24);
+    const start = new Date();
+    start.setUTCDate(1);
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCMonth(start.getUTCMonth() - (span - 1));
+
+    const monthly = async (table: string, column: string) => {
+      const rows = await prisma.$queryRawUnsafe<Array<{ m: Date; c: bigint }>>(
+        `SELECT date_trunc('month', "${column}") AS m, COUNT(*)::bigint AS c FROM "${table}" WHERE "${column}" >= $1 GROUP BY 1`,
+        start
+      );
+      return new Map(rows.map((r) => [new Date(r.m).toISOString().slice(0, 7), Number(r.c)]));
+    };
+
+    // Sequential to keep a single pooled connection (matches the rest of this service)
+    const farmers = await monthly('farmers', 'createdAt');
+    const orchards = await monthly('orchard_requests', 'submittedAt');
+    const fertilizers = await monthly('fertilizer_requests', 'submittedAt');
+    const diseases = await monthly('disease_requests', 'submittedAt');
+    const labour = await monthly('labour_requests', 'submittedAt');
+    const consultations = await monthly('consultations', 'createdAt');
+    const listings = await monthly('agri_product_listings', 'createdAt');
+    const procurement = await monthly('agri_product_requests', 'createdAt');
+
+    const series = [];
+    for (let i = 0; i < span; i++) {
+      const d = new Date(start);
+      d.setUTCMonth(start.getUTCMonth() + i);
+      const key = d.toISOString().slice(0, 7);
+      const services =
+        (orchards.get(key) ?? 0) + (fertilizers.get(key) ?? 0) + (diseases.get(key) ?? 0) + (labour.get(key) ?? 0);
+      series.push({
+        month: key,
+        label: d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }),
+        farmers: farmers.get(key) ?? 0,
+        serviceRequests: services,
+        consultations: consultations.get(key) ?? 0,
+        bazaar: (listings.get(key) ?? 0) + (procurement.get(key) ?? 0),
+      });
+    }
+
+    // 30-day vs previous 30-day deltas
+    const now = Date.now();
+    const d30 = new Date(now - 30 * 86_400_000);
+    const d60 = new Date(now - 60 * 86_400_000);
+    const windowCount = async (table: string, column: string) => {
+      const rows = await prisma.$queryRawUnsafe<Array<{ cur: bigint; prev: bigint }>>(
+        `SELECT COUNT(*) FILTER (WHERE "${column}" >= $1)::bigint AS cur,
+                COUNT(*) FILTER (WHERE "${column}" >= $2 AND "${column}" < $1)::bigint AS prev
+         FROM "${table}" WHERE "${column}" >= $2`,
+        d30,
+        d60
+      );
+      return { current: Number(rows[0]?.cur ?? 0), previous: Number(rows[0]?.prev ?? 0) };
+    };
+    const sum = (...xs: Array<{ current: number; previous: number }>) => ({
+      current: xs.reduce((a, x) => a + x.current, 0),
+      previous: xs.reduce((a, x) => a + x.previous, 0),
+    });
+    const withPct = (x: { current: number; previous: number }) => ({
+      ...x,
+      changePct: x.previous === 0 ? (x.current > 0 ? null : 0) : Math.round(((x.current - x.previous) / x.previous) * 100),
+    });
+
+    const deltas = {
+      farmers: withPct(await windowCount('farmers', 'createdAt')),
+      serviceRequests: withPct(
+        sum(
+          await windowCount('orchard_requests', 'submittedAt'),
+          await windowCount('fertilizer_requests', 'submittedAt'),
+          await windowCount('disease_requests', 'submittedAt'),
+          await windowCount('labour_requests', 'submittedAt')
+        )
+      ),
+      consultations: withPct(await windowCount('consultations', 'createdAt')),
+      bazaar: withPct(sum(await windowCount('agri_product_listings', 'createdAt'), await windowCount('agri_product_requests', 'createdAt'))),
+    };
+
+    return { months: span, series, deltas, generatedAt: new Date().toISOString() };
+  }
 }

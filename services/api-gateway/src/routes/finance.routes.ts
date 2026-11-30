@@ -1,4 +1,5 @@
 import { NextFunction, Response, Router } from 'express';
+import { DATA_ENVIRONMENT_HEADER, parseDataEnvironment } from '../rbac/catalog.js';
 import { authenticate, authorizeResource, requirePermission, requireStaff } from '../middleware/authorize.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { AuthenticatedRequest } from '../types/index.js';
@@ -20,6 +21,8 @@ import { applyFieldPolicies } from '../rbac/fieldPolicy.js';
  * in the repository's conditional update, and by a DB CHECK constraint).
  */
 const router = Router();
+/** Environment the portal is viewing; finance never mixes demo and production. */
+const envOf = (req: any) => parseDataEnvironment(req.headers[DATA_ENVIRONMENT_HEADER]);
 router.use(authenticate, requireStaff);
 
 const h = (fn: (req: AuthenticatedRequest, res: Response) => Promise<unknown>) =>
@@ -30,9 +33,9 @@ const PROPOSED = ['SUCCESS', 'FAILED', 'REFUNDED'];
 router.get(
   '/summary',
   requirePermission('finance.view'),
-  h(async (_req, res) => {
+  h(async (req, res) => {
     const repo = await getRbacRepository();
-    res.json({ success: true, data: await repo.financeSummary() });
+    res.json({ success: true, data: await repo.financeSummary(envOf(req)) });
   })
 );
 
@@ -42,7 +45,7 @@ router.get(
   h(async (req, res) => {
     const repo = await getRbacRepository();
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-    const rows = await repo.listPaymentTransactions(limit);
+    const rows = await repo.listPaymentTransactions(limit, envOf(req));
     // rawResponse (payment-gateway payload) is removed unless pii.financial.view
     res.json({ success: true, data: applyFieldPolicies(rows, req.principal!.permissions) });
   })
@@ -53,7 +56,7 @@ router.get(
   requirePermission('finance.export'),
   h(async (req, res) => {
     const repo = await getRbacRepository();
-    const rows = await repo.listPaymentTransactions(1000);
+    const rows = await repo.listPaymentTransactions(1000, envOf(req));
     const header = 'id,orderNumber,amount,gateway,status,transactionRef,createdAt';
     const csv = [header]
       .concat(
@@ -90,7 +93,9 @@ router.post(
   h(async (req, res) => {
     const repo = await getRbacRepository();
     const tx = await repo.getPaymentTransaction(req.params.id);
-    if (!tx) throw new AppError('Payment transaction not found', 404);
+    if (!tx || (tx.dataEnvironment ?? 'PRODUCTION') !== envOf(req)) throw new AppError('Payment transaction not found', 404);
+    // Synthetic demo payments are never reconciled into finance records
+    if ((tx.dataEnvironment ?? 'PRODUCTION') !== 'PRODUCTION') throw new AppError('Demo transactions cannot be reconciled.', 422);
     const proposedStatus = String(req.body?.proposedStatus || '').toUpperCase();
     if (!PROPOSED.includes(proposedStatus)) throw new AppError(`proposedStatus must be one of ${PROPOSED.join(', ')}`, 400);
     if (await repo.hasOpenReconciliation(tx.id)) throw new AppError('This transaction already has an open reconciliation.', 409);

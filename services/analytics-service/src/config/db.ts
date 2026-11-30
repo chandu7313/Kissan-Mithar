@@ -1,9 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { env } from './env.js';
 
 declare global {
   // eslint-disable-next-line no-var
-  var analyticsPrisma: PrismaClient | undefined;
+  var analyticsPrisma: ReturnType<typeof createClient> | undefined;
 }
 
 function getDatabaseUrl(): string {
@@ -23,11 +23,38 @@ function getDatabaseUrl(): string {
   return url;
 }
 
-export const prisma =
-  global.analyticsPrisma ||
-  new PrismaClient({
+/** Models that carry the data-provenance `dataEnvironment` column. */
+const ENV_MODELS = new Set(
+  Prisma.dmmf.datamodel.models.filter((m) => m.fields.some((f) => f.name === 'dataEnvironment')).map((m) => m.name)
+);
+const READS = new Set(['findMany', 'findFirst', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy']);
+
+/**
+ * Demo / test rows must never enter production KPIs. Every read on a
+ * provenance-tracked model defaults to dataEnvironment = 'PRODUCTION' unless
+ * the query explicitly names an environment (the district dashboards do, from
+ * the environment the portal selected).
+ */
+function createClient() {
+  return new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
     datasources: { db: { url: getDatabaseUrl() } },
+  }).$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          if (ENV_MODELS.has(model) && READS.has(operation)) {
+            const a: any = args ?? {};
+            if (!a.where || !('dataEnvironment' in a.where)) a.where = { ...(a.where ?? {}), dataEnvironment: 'PRODUCTION' };
+            return query(a);
+          }
+          return query(args);
+        },
+      },
+    },
   });
+}
+
+export const prisma = global.analyticsPrisma || createClient();
 
 global.analyticsPrisma = prisma;

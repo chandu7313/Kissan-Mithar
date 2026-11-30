@@ -32,6 +32,9 @@ import { AccessDenied, AccessLoading, PaneErrorBoundary } from './components/rba
 import { canOpenTab } from './rbac/catalog.js';
 import { AccessControlPage } from './pages/admin/AccessControlPage.js';
 import { FinancePage } from './pages/admin/FinancePage.js';
+import { DistrictOperationsPage } from './pages/admin/DistrictOperationsPage.js';
+import { DistrictsAdminPage } from './pages/admin/DistrictsAdminPage.js';
+import { DataEnvironmentProvider, useDataEnvironment } from './context/DataEnvironmentContext.js';
 
 /** Reads the workspace tab from /admin/<tab> so direct URLs are guarded too. */
 const tabFromPath = (): string | null => {
@@ -307,6 +310,7 @@ export const App: React.FC = () => {
 
   return (
     <AccessProvider sessionToken={session.token} onRevoked={handleAccessRevoked}>
+      <DataEnvironmentProvider>
       <SocketProvider>
         <PortalWorkspace
           session={session}
@@ -327,6 +331,7 @@ export const App: React.FC = () => {
           onReportBuilderBack={handleReportBuilderBack}
         />
       </SocketProvider>
+      </DataEnvironmentProvider>
     </AccessProvider>
   );
 };
@@ -356,6 +361,8 @@ interface WorkspaceProps {
 const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
   const { session, setActiveTab, selectedRequest, reportBuilderSource } = props;
   const { access, loading, can, error: accessError, refresh } = useAccess();
+  // Switching PRODUCTION ↔ DEMO remounts every workspace so no record from the other environment stays on screen
+  const { env } = useDataEnvironment();
   const [visited, setVisited] = useState<Set<string>>(new Set());
 
   const permissions = access?.permissions ?? [];
@@ -410,7 +417,7 @@ const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
     }
 
     return (
-      <>
+      <React.Fragment key={env}>
         {pane(
           'dashboard',
           <DashboardPage
@@ -419,6 +426,7 @@ const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
             onNavigateToFarmers={() => go('farmers')}
             onNavigateToServices={() => go('services')}
             onNavigateToBazaar={() => go('agri-bazaar')}
+            onNavigate={go}
           />
         )}
         {pane('farmers', <FarmersPage />)}
@@ -452,7 +460,9 @@ const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
         {pane('collaborations', <CollaborationAdminPage session={session} />)}
         {pane('finance', <FinancePage />)}
         {pane('access-control', <AccessControlPage />)}
-      </>
+        {pane('district-ops', <DistrictOperationsPage />)}
+        {pane('districts', <DistrictsAdminPage />)}
+      </React.Fragment>
     );
   };
 

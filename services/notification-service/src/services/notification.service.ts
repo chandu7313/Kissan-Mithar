@@ -227,7 +227,7 @@ export class NotificationService {
         targetFarmers = await IdentityClient.getBroadcastTargets(targetType, targetValue);
       } catch (err: any) {
         logger.warn({ err: err?.message }, 'IdentityClient broadcast targets fallback to DB');
-        const where: any = {};
+        const where: any = { dataEnvironment: 'PRODUCTION' }; // broadcasts never reach demo / test records
         if (targetType === 'DISTRICT' && targetValue) {
           where.district = { contains: targetValue.trim(), mode: 'insensitive' };
         } else if (targetType === 'CROP' && targetValue) {
@@ -242,7 +242,7 @@ export class NotificationService {
         });
       }
     } else {
-      const where: any = {};
+      const where: any = { dataEnvironment: 'PRODUCTION' }; // broadcasts never reach demo / test records
       if (targetType === 'DISTRICT' && targetValue) {
         where.district = { contains: targetValue.trim(), mode: 'insensitive' };
       } else if (targetType === 'CROP' && targetValue) {

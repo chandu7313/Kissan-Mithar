@@ -65,18 +65,35 @@ enum AgriBazaarListingStatus {
 
 /// Scoped read-only projection until Stage 5 Identity REST API
 model Farmer {
-  id          String  @id @default(uuid())
-  phoneNumber String  @unique
-  name        String
-  village     String?
-  district    String?
-  state       String?
+  id                     String  @id @default(uuid())
+  phoneNumber            String  @unique
+  name                   String
+  village                String?
+  district               String?
+  state                  String?
+  farmerCode             String? @unique(map: "farmers_farmer_code_key")
+  profileType            String  @default("FARMER")
+  districtId             String?
+  mandalId               String?
+  villageId              String?
+  registrationStatus     String?
+  verificationStatus     String?
+  preferredChannel       String?
+  irrigationType         String?
+  assignedSupportStaffId String?
+  dataEnvironment        String  @default("PRODUCTION")
+  sourceType             String?
+  sourceReference        String?
+  demoBatchId            String?
 
   agriProductListings AgriProductListing[]
   agriProductRequests AgriProductRequest[]
   cart                Cart?
   orders              Order[]
 
+  @@index([districtId, mandalId, villageId], map: "farmers_geo_idx")
+  @@index([dataEnvironment], map: "farmers_data_env_idx")
+  @@index([demoBatchId], map: "farmers_demo_batch_idx")
   @@map("farmers")
 }
 
@@ -101,29 +118,41 @@ model MandiPrice {
 }
 
 model ProductCatalog {
-  id                String          @id @default(uuid())
-  sku               String          @unique
-  name              String
-  brand             String
-  category          ProductCategory
-  technicalName     String?
-  npkRatio          String?
-  applicableCrops   String[]
-  dosageGuide       String?
-  packagingSize     String
-  unit              String
-  price             Float
-  mrp               Float
-  discountPercent   Float?          @default(0.0)
-  stockQuantity     Int             @default(100)
-  inStock           Boolean         @default(true)
-  imageUrls         String[]
-  description       String          @db.Text
-  usageInstructions String?         @db.Text
-  isOrganic         Boolean         @default(false)
-  rating            Float           @default(4.7)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  id                   String          @id @default(uuid())
+  sku                  String          @unique
+  name                 String
+  brand                String
+  category             ProductCategory
+  technicalName        String?
+  npkRatio             String?
+  applicableCrops      String[]
+  dosageGuide          String?
+  packagingSize        String
+  unit                 String
+  price                Float
+  mrp                  Float
+  discountPercent      Float?          @default(0.0)
+  stockQuantity        Int             @default(100)
+  inStock              Boolean         @default(true)
+  imageUrls            String[]
+  description          String          @db.Text
+  usageInstructions    String?         @db.Text
+  isOrganic            Boolean         @default(false)
+  rating               Float           @default(4.7)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  productType          String?
+  nutrientComposition  String?
+  grade                String?
+  supplierProviderId   String?
+  stockUnit            String?
+  availableDistrictIds String[]        @default([])
+  productStatus        String          @default("ACTIVE")
+  labelReference       String?
+  dataEnvironment      String          @default("PRODUCTION")
+  sourceType           String?
+  sourceReference      String?
+  demoBatchId          String?
 
   cartItems  CartItem[]
   orderItems OrderItem[]
@@ -132,14 +161,16 @@ model ProductCatalog {
   @@index([inStock])
   @@index([name])
   @@index([technicalName])
+  @@index([dataEnvironment], map: "product_catalog_data_env_idx")
+  @@index([demoBatchId], map: "product_catalog_demo_batch_idx")
   @@map("product_catalog")
 }
 
 model Cart {
-  id        String     @id @default(uuid())
-  farmerId  String     @unique
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id        String   @id @default(uuid())
+  farmerId  String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   farmer Farmer     @relation(fields: [farmerId], references: [id], onDelete: Cascade)
   items  CartItem[]
@@ -148,13 +179,13 @@ model Cart {
 }
 
 model CartItem {
-  id        String         @id @default(uuid())
+  id        String   @id @default(uuid())
   cartId    String
   productId String
-  quantity  Int            @default(1)
+  quantity  Int      @default(1)
   unitPrice Float
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
   product ProductCatalog @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -165,20 +196,25 @@ model CartItem {
 }
 
 model Order {
-  id              String               @id @default(uuid())
-  orderNumber     String               @unique
+  id              String        @id @default(uuid())
+  orderNumber     String        @unique
   farmerId        String
   totalAmount     Float
-  discountAmount  Float                @default(0.0)
-  deliveryFee     Float                @default(0.0)
+  discountAmount  Float         @default(0.0)
+  deliveryFee     Float         @default(0.0)
   finalAmount     Float
-  orderStatus     OrderStatus          @default(PLACED)
-  paymentStatus   PaymentStatus        @default(PENDING)
-  paymentMethod   PaymentMethod        @default(CASH_ON_DELIVERY)
+  orderStatus     OrderStatus   @default(PLACED)
+  paymentStatus   PaymentStatus @default(PENDING)
+  paymentMethod   PaymentMethod @default(CASH_ON_DELIVERY)
   shippingAddress Json
   notes           String?
-  placedAt        DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  placedAt        DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  districtId      String?
+  dataEnvironment String        @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   farmer   Farmer               @relation(fields: [farmerId], references: [id], onDelete: Cascade)
   items    OrderItem[]
@@ -187,11 +223,13 @@ model Order {
   @@index([farmerId])
   @@index([orderStatus])
   @@index([orderNumber])
+  @@index([dataEnvironment], map: "orders_data_env_idx")
+  @@index([demoBatchId], map: "orders_demo_batch_idx")
   @@map("orders")
 }
 
 model OrderItem {
-  id          String         @id @default(uuid())
+  id          String @id @default(uuid())
   orderId     String
   productId   String
   productName String
@@ -226,30 +264,41 @@ model PaymentTransaction {
 }
 
 model AgriProductListing {
-  id           String                  @id @default(uuid())
-  sellerId     String
-  productName  String?
-  variety      String?
-  minQuantity  Float?
-  maxQuantity  Float?
-  quantityUnit String?
-  price        Float?
-  priceUnit    String?
-  locationType String                  @default("MANUAL")
-  locationName String?
-  village      String?
-  mandal       String?
-  district     String?
-  state        String?
-  pincode      String?
-  latitude     Float?
-  longitude    Float?
-  photos       Json?
-  status       AgriBazaarListingStatus @default(ACTIVE)
-  notes        String?
-  adminNotes   String?
-  createdAt    DateTime                @default(now())
-  updatedAt    DateTime                @updatedAt
+  id                   String                  @id @default(uuid())
+  sellerId             String
+  productName          String?
+  variety              String?
+  minQuantity          Float?
+  maxQuantity          Float?
+  quantityUnit         String?
+  price                Float?
+  priceUnit            String?
+  locationType         String                  @default("MANUAL")
+  locationName         String?
+  village              String?
+  mandal               String?
+  district             String?
+  state                String?
+  pincode              String?
+  latitude             Float?
+  longitude            Float?
+  photos               Json?
+  status               AgriBazaarListingStatus @default(ACTIVE)
+  notes                String?
+  adminNotes           String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  listingCode          String?                 @unique(map: "agri_product_listings_code_key")
+  districtId           String?
+  mandalId             String?
+  villageId            String?
+  qualityGrade         String?
+  harvestAvailableFrom DateTime?               @db.Date
+  procurementStage     String?
+  dataEnvironment      String                  @default("PRODUCTION")
+  sourceType           String?
+  sourceReference      String?
+  demoBatchId          String?
 
   seller  Farmer                    @relation(fields: [sellerId], references: [id], onDelete: Cascade)
   matches AgriProductRequestMatch[]
@@ -257,36 +306,47 @@ model AgriProductListing {
   @@index([sellerId])
   @@index([status])
   @@index([productName])
+  @@index([districtId], map: "agri_product_listings_district_idx")
+  @@index([dataEnvironment], map: "agri_product_listings_data_env_idx")
+  @@index([demoBatchId], map: "agri_product_listings_demo_batch_idx")
   @@map("agri_product_listings")
 }
 
 model AgriProductRequest {
-  id               String                      @id @default(uuid())
-  buyerId          String
-  productName      String
-  variety          String?
-  requiredQuantity Float
-  quantityUnit     String
-  expectedPrice    Float?
-  priceUnit        String?
-  locationType     String                      @default("MANUAL")
-  locationName     String?
-  village          String?
-  mandal           String?
-  district         String?
-  state            String?
-  pincode          String?
-  latitude         Float?
-  longitude        Float?
-  photos           Json?
-  status           AgriBazaarRequestStatus     @default(SUBMITTED)
-  adminNotes       String?
-  verifiedQuantity Float?
-  verifiedQuality  String?
-  procurementCost  Float?
-  finalQuotePrice  Float?
-  createdAt        DateTime                    @default(now())
-  updatedAt        DateTime                    @updatedAt
+  id                  String                  @id @default(uuid())
+  buyerId             String
+  productName         String
+  variety             String?
+  requiredQuantity    Float
+  quantityUnit        String
+  expectedPrice       Float?
+  priceUnit           String?
+  locationType        String                  @default("MANUAL")
+  locationName        String?
+  village             String?
+  mandal              String?
+  district            String?
+  state               String?
+  pincode             String?
+  latitude            Float?
+  longitude           Float?
+  photos              Json?
+  status              AgriBazaarRequestStatus @default(SUBMITTED)
+  adminNotes          String?
+  verifiedQuantity    Float?
+  verifiedQuality     String?
+  procurementCost     Float?
+  finalQuotePrice     Float?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  requestCode         String?                 @unique(map: "agri_product_requests_code_key")
+  districtId          String?
+  qualityRequirements String?
+  requiredBy          DateTime?               @db.Date
+  dataEnvironment     String                  @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
 
   buyer   Farmer                      @relation(fields: [buyerId], references: [id], onDelete: Cascade)
   matches AgriProductRequestMatch[]
@@ -295,18 +355,21 @@ model AgriProductRequest {
   @@index([buyerId])
   @@index([status])
   @@index([productName])
+  @@index([districtId], map: "agri_product_requests_district_idx")
+  @@index([dataEnvironment], map: "agri_product_requests_data_env_idx")
+  @@index([demoBatchId], map: "agri_product_requests_demo_batch_idx")
   @@map("agri_product_requests")
 }
 
 model AgriProductRequestMatch {
-  id            String             @id @default(uuid())
+  id            String   @id @default(uuid())
   requestId     String
   listingId     String
   matchedBy     String?
-  status        String             @default("POTENTIAL")
+  status        String   @default("POTENTIAL")
   internalNotes String?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   request AgriProductRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   listing AgriProductListing @relation(fields: [listingId], references: [id], onDelete: Cascade)

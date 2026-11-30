@@ -283,6 +283,9 @@ export const agentTools: AgentTool[] = [
       const type = args.machineryType || 'Tractor';
       const acres = args.acreage || context.landAcres || 3;
       const remoteAvail = await FieldClient.checkMachinery(type, context.village);
+      // Only report availability that the fleet registry actually confirms.
+      const available = remoteAvail?.status === 'AVAILABLE';
+      const statusLabel = available ? 'AVAILABLE' : remoteAvail ? 'UNAVAILABLE' : 'UNKNOWN';
 
       const uiCards: UICard[] = [
         {
@@ -292,24 +295,33 @@ export const agentTools: AgentTool[] = [
             serviceType: 'MACHINERY',
             machineryType: type,
             acreage: acres,
-            hourlyRate: remoteAvail?.hourlyRate ?? (type === 'Drone Sprayer' ? 450 : 800),
-            rateUnit: remoteAvail?.rateUnit ?? (type === 'Drone Sprayer' ? 'per acre' : 'per hour'),
-            operatorLocation:
-              remoteAvail?.operatorLocation ?? `${context.village || 'Gadwal'} Mandal (within 6 km)`,
-            status: remoteAvail?.status ?? 'AVAILABLE',
+            hourlyRate: available ? remoteAvail.hourlyRate : null,
+            rateUnit: available ? remoteAvail.rateUnit : null,
+            operatorLocation: available ? remoteAvail.operatorLocation : null,
+            availableUnits: remoteAvail?.availableUnits ?? 0,
+            status: statusLabel,
+            message: available ? undefined : remoteAvail?.message || 'Availability could not be confirmed right now. Our field team will call you back.',
           },
           actions: [
-            {
-              label: `Confirm ${type} Booking`,
-              actionType: 'NAVIGATE',
-              payload: { path: '/services/machinery/confirm', machineryType: type },
-            },
+            available
+              ? {
+                  label: `Confirm ${type} Booking`,
+                  actionType: 'NAVIGATE',
+                  payload: { path: '/services/machinery/confirm', machineryType: type },
+                }
+              : {
+                  label: 'Request a callback',
+                  actionType: 'NAVIGATE',
+                  payload: { path: '/services/machinery/request', machineryType: type },
+                },
           ],
         },
       ];
 
       return {
-        summary: `Found verified ${type} operators available near ${context.village || 'your location'}.`,
+        summary: available
+          ? `Found ${remoteAvail.availableUnits ?? 1} available ${type} option(s) near ${remoteAvail.operatorLocation || context.village || 'your location'} from ₹${remoteAvail.hourlyRate} ${remoteAvail.rateUnit}.`
+          : `No ${type} is confirmed available near ${context.village || 'your location'} right now; a callback request can be raised.`,
         uiCards,
       };
     },

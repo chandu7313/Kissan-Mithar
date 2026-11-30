@@ -1,1234 +1,598 @@
-import React, { useState } from 'react';
-import { useAccess } from '../../context/AccessContext.js';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Tractor,
-  Calendar,
-  IndianRupee,
-  MapPin,
-  Eye,
-  CheckCircle,
+  BarChart3,
+  CheckCircle2,
   Clock,
-  Briefcase,
-  AlertCircle,
+  LayoutGrid,
+  List,
+  MapPin,
+  MoreVertical,
+  Pencil,
   Phone,
   Plus,
-  Search,
-  Filter,
-  CheckCircle2,
-  ChevronDown,
-  X,
-  Link2,
-  ShieldCheck,
-  Send,
-  ArrowRight,
-  Sprout,
-  Check,
-  Settings,
-  Fuel,
+  RefreshCw,
+  Star,
+  Tractor,
+  Trash2,
+  Wrench,
 } from 'lucide-react';
-import { Drawer } from '../../components/common/Drawer.js';
-
-interface MachineryItem {
-  id: string;
-  name: string;
-  category: string;
-  image: string;
-  district: string;
-  state: string;
-  rate: string;
-  rateUnit: string;
-  horsepower: string;
-  implementsAttached: string;
-  status: 'Available' | 'Rented';
-  ownerName: string;
-  phone: string;
-  yearModel: string;
-  rating: number;
-}
-
-const INITIAL_MACHINERY: MachineryItem[] = [
-  {
-    id: 'MC-2025-001',
-    name: 'Mahindra 575 DI Tractor',
-    category: 'Tractor',
-    image: '/assets/machinery_tractor.jpg',
-    district: 'Warangal',
-    state: 'TS',
-    rate: '₹650',
-    rateUnit: 'per Hour',
-    horsepower: '45 HP',
-    implementsAttached: 'Cultivator, Rotavator, MB Plough',
-    status: 'Available',
-    ownerName: 'Ramesh Agro Services',
-    phone: '+91 98480 11223',
-    yearModel: '2023',
-    rating: 4.9,
-  },
-  {
-    id: 'MC-2025-002',
-    name: 'John Deere 5050D 4WD',
-    category: 'Tractor',
-    image: '/assets/machinery_tractor.jpg',
-    district: 'Karimnagar',
-    state: 'TS',
-    rate: '₹800',
-    rateUnit: 'per Hour',
-    horsepower: '50 HP',
-    implementsAttached: 'Heavy Subsoiler, Laser Land Leveler',
-    status: 'Available',
-    ownerName: 'Srinivas Farm Machinery',
-    phone: '+91 94401 22334',
-    yearModel: '2024',
-    rating: 4.95,
-  },
-  {
-    id: 'MC-2025-003',
-    name: 'Preet 987 Combine Harvester',
-    category: 'Combine Harvester',
-    image: '/assets/machinery_tractor.jpg',
-    district: 'Nizamabad',
-    state: 'TS',
-    rate: '₹2,200',
-    rateUnit: 'per Hour (With Operator)',
-    horsepower: '101 HP',
-    implementsAttached: '14ft Cutter Bar, Straw Reaper',
-    status: 'Rented',
-    ownerName: 'Telangana Harvesters Hub',
-    phone: '+91 99890 33445',
-    yearModel: '2022',
-    rating: 4.8,
-  },
-  {
-    id: 'MC-2025-004',
-    name: 'Kisan Drone Sprayer 16L',
-    category: 'Agricultural Drone',
-    image: '/assets/machinery_tractor.jpg',
-    district: 'Medak',
-    state: 'TS',
-    rate: '₹450',
-    rateUnit: 'per Acre',
-    horsepower: 'Hexacopter Electric',
-    implementsAttached: 'Centrifugal Atomizing Nozzles',
-    status: 'Available',
-    ownerName: 'AgriAero Drone Tech',
-    phone: '+91 97000 44556',
-    yearModel: '2025',
-    rating: 5.0,
-  },
-  {
-    id: 'MC-2025-005',
-    name: 'Kubota DC-68G Paddy Harvester',
-    category: 'Combine Harvester',
-    image: '/assets/machinery_tractor.jpg',
-    district: 'Khammam',
-    state: 'TS',
-    rate: '₹2,400',
-    rateUnit: 'per Hour',
-    horsepower: '68 HP',
-    implementsAttached: 'Rubber Crawlers (Wet Field Specialized)',
-    status: 'Available',
-    ownerName: 'Khammam Mechanization Center',
-    phone: '+91 98480 77889',
-    yearModel: '2023',
-    rating: 4.88,
-  },
-];
+import { MachineryApi, MachineryAsset, MachineryInput, MachineryMeta, MachineryStatus } from '../../api/fieldAssets.api.js';
+import { useAccess } from '../../context/AccessContext.js';
+import {
+  Badge,
+  BarList,
+  Button,
+  Card,
+  Chips,
+  DonutChart,
+  Dropdown,
+  EmptyState,
+  Field,
+  Input,
+  KpiCard,
+  Modal,
+  PageHeader,
+  SearchInput,
+  Segmented,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Switch,
+  Table,
+  Tabs,
+  Textarea,
+  errorMessage,
+  formatINR,
+  useConfirm,
+  useIntent,
+  useToast,
+} from '../../components/ui/index.js';
 
 interface Props {
   onNavigateToLabour?: () => void;
 }
 
+const CATEGORIES = ['Tractor', 'Harvester', 'Rotavator', 'Sprayer', 'Drone Sprayer', 'Seed Drill', 'Power Tiller', 'Other'];
+const STATUS_META: Record<MachineryStatus, { label: string; color: string }> = {
+  AVAILABLE: { label: 'Available', color: '#15803d' },
+  RENTED: { label: 'Rented', color: '#2563eb' },
+  MAINTENANCE: { label: 'Maintenance', color: '#f59e0b' },
+  INACTIVE: { label: 'Inactive', color: '#94a3b8' },
+};
+
+const EMPTY_FORM: MachineryInput = {
+  name: '',
+  category: 'Tractor',
+  district: '',
+  state: 'Telangana',
+  rate: 0,
+  rateUnit: 'per Hour',
+  horsepower: '',
+  implementsAttached: '',
+  yearModel: String(new Date().getFullYear()),
+  ownerName: '',
+  ownerPhone: '',
+  operatorIncluded: true,
+  status: 'AVAILABLE',
+  village: '',
+  notes: '',
+};
+
+const categoryImage = (c: string) => (/tractor|tiller|rotavator/i.test(c) ? '/assets/machinery_tractor.jpg' : null);
+
 export const MachineryAdminPage: React.FC<Props> = ({ onNavigateToLabour }) => {
   const { can } = useAccess();
-  const [activeTab, setActiveTab] = useState<'listings' | 'bookings' | 'operators' | 'maintenance'>('listings');
-  const [machineryList, setMachineryList] = useState<MachineryItem[]>(INITIAL_MACHINERY);
-  const [selectedMachinery, setSelectedMachinery] = useState<MachineryItem | null>(null);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [tab, setTab] = useState<'fleet' | 'insights'>('fleet');
+  const [view, setView] = useState<'grid' | 'table'>('grid');
+  const [items, setItems] = useState<MachineryAsset[]>([]);
+  const [meta, setMeta] = useState<MachineryMeta | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<'ALL' | MachineryStatus>('ALL');
+  const [category, setCategory] = useState('ALL');
+  const [district, setDistrict] = useState('ALL');
+  const [editing, setEditing] = useState<MachineryAsset | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState<MachineryInput>(EMPTY_FORM);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
-  // Filters
-  const [selectedCategory, setSelectedCategory] = useState<string>('All Equipment');
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('All Districts');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await MachineryApi.list();
+      setItems(res.data);
+      setMeta(res.meta);
+    } catch (err) {
+      toast.error('Could not load machinery', errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
 
-  // Modals
-  const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  // Add Machinery Form
-  const [newForm, setNewForm] = useState({
-    name: '',
-    category: 'Tractor',
-    district: 'Warangal',
-    rate: '',
-    rateUnit: 'per Hour',
-    horsepower: '',
-    implementsAttached: '',
-    ownerName: '',
-    phone: '',
-    yearModel: '2024',
-  });
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const openCreate = useCallback(() => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setErrors({});
+    setFormOpen(true);
+  }, []);
+  useIntent('machinery:add', () => can('field_services.create') && openCreate());
 
-  const handleAddSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newForm.name.trim() || !newForm.rate) return;
-    setIsSubmitting(true);
-    setTimeout(() => {
-      const created: MachineryItem = {
-        id: `MC-2025-${String(machineryList.length + 1).padStart(3, '0')}`,
-        name: newForm.name,
-        category: newForm.category,
-        image: '/assets/machinery_tractor.jpg',
-        district: newForm.district,
-        state: 'TS',
-        rate: `₹${newForm.rate}`,
-        rateUnit: newForm.rateUnit,
-        horsepower: newForm.horsepower || '45 HP',
-        implementsAttached: newForm.implementsAttached || 'Standard Agricultural Implements',
-        status: 'Available',
-        ownerName: newForm.ownerName || 'Farm Machinery Provider',
-        phone: newForm.phone || '+91 98480 00000',
-        yearModel: newForm.yearModel || '2024',
-        rating: 5.0,
-      };
-      setMachineryList([created, ...machineryList]);
-      setIsSubmitting(false);
-      setIsAddOpen(false);
-      setToastMessage(`Machinery "${created.name}" registered successfully!`);
-      setNewForm({
-        name: '',
-        category: 'Tractor',
-        district: 'Warangal',
-        rate: '',
-        rateUnit: 'per Hour',
-        horsepower: '',
-        implementsAttached: '',
-        ownerName: '',
-        phone: '',
-        yearModel: '2024',
-      });
-      setTimeout(() => setToastMessage(null), 5000);
-    }, 500);
+  const openEdit = (m: MachineryAsset) => {
+    setEditing(m);
+    setForm({
+      name: m.name,
+      category: m.category,
+      district: m.district,
+      state: m.state,
+      rate: m.rate,
+      rateUnit: m.rateUnit,
+      horsepower: m.horsepower || '',
+      implementsAttached: m.implementsAttached || '',
+      yearModel: m.yearModel || '',
+      ownerName: m.ownerName,
+      ownerPhone: m.ownerPhone,
+      operatorIncluded: m.operatorIncluded,
+      status: m.status,
+      village: m.village || '',
+      notes: m.notes || '',
+    });
+    setErrors({});
+    setFormOpen(true);
   };
 
-  const filteredList = machineryList.filter((m) => {
-    if (selectedCategory !== 'All Equipment' && m.category !== selectedCategory) return false;
-    if (selectedDistrict !== 'All Districts' && m.district !== selectedDistrict) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        m.name.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q) ||
-        m.district.toLowerCase().includes(q) ||
-        m.ownerName.toLowerCase().includes(q) ||
-        m.phone.includes(q)
-      );
+  const validate = () => {
+    const e: Record<string, string> = {};
+    if (form.name.trim().length < 2) e.name = 'Enter the machine name';
+    if (form.district.trim().length < 2) e.district = 'District is required';
+    if (!(form.rate > 0)) e.rate = 'Enter a rental rate above 0';
+    if (form.ownerName.trim().length < 2) e.ownerName = 'Owner name is required';
+    if (!/^(\+?91)?[6-9]\d{9}$/.test(form.ownerPhone.replace(/[\s-]/g, ''))) e.ownerPhone = 'Enter a valid 10-digit mobile number';
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setSaving(true);
+    const payload: MachineryInput = {
+      ...form,
+      horsepower: form.horsepower || null,
+      implementsAttached: form.implementsAttached || null,
+      yearModel: form.yearModel || null,
+      village: form.village || null,
+      notes: form.notes || null,
+    };
+    try {
+      if (editing) {
+        const updated = await MachineryApi.update(editing.id, payload);
+        setItems((xs) => xs.map((x) => (x.id === updated.id ? updated : x)));
+        toast.success('Machinery updated', updated.name);
+      } else {
+        const created = await MachineryApi.create(payload);
+        setItems((xs) => [created, ...xs]);
+        toast.success('Machinery added to fleet', `${created.name} · ${created.code}`);
+      }
+      setFormOpen(false);
+      void load();
+    } catch (err) {
+      toast.error(editing ? 'Update failed' : 'Could not add machinery', errorMessage(err));
+    } finally {
+      setSaving(false);
     }
-    return true;
-  });
+  };
+
+  const setMachineStatus = async (m: MachineryAsset, next: MachineryStatus) => {
+    try {
+      const updated = await MachineryApi.update(m.id, { status: next });
+      setItems((xs) => xs.map((x) => (x.id === updated.id ? updated : x)));
+      toast.success(`${m.name} marked ${STATUS_META[next].label.toLowerCase()}`);
+      void load();
+    } catch (err) {
+      toast.error('Status change failed', errorMessage(err));
+    }
+  };
+
+  const remove = async (m: MachineryAsset) => {
+    const ok = await confirm({
+      title: 'Remove machinery?',
+      message: (
+        <>
+          <b>{m.name}</b> ({m.code}) will be permanently removed from the fleet registry. This cannot be undone.
+        </>
+      ),
+      confirmLabel: 'Remove',
+    });
+    if (!ok) return;
+    try {
+      await MachineryApi.remove(m.id);
+      setItems((xs) => xs.filter((x) => x.id !== m.id));
+      toast.success('Machinery removed', m.name);
+      void load();
+    } catch (err) {
+      toast.error('Could not remove machinery', errorMessage(err));
+    }
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter(
+      (m) =>
+        (status === 'ALL' || m.status === status) &&
+        (category === 'ALL' || m.category === category) &&
+        (district === 'ALL' || m.district === district) &&
+        (!q || `${m.name} ${m.code} ${m.ownerName} ${m.district} ${m.village ?? ''}`.toLowerCase().includes(q))
+    );
+  }, [items, search, status, category, district]);
+
+  const avgRateByCategory = useMemo(() => {
+    const acc: Record<string, { sum: number; n: number; unit: string }> = {};
+    items.forEach((m) => {
+      acc[m.category] = acc[m.category] || { sum: 0, n: 0, unit: m.rateUnit };
+      acc[m.category].sum += m.rate;
+      acc[m.category].n += 1;
+    });
+    return Object.entries(acc)
+      .map(([label, v]) => ({ label, value: Math.round(v.sum / v.n), hint: v.unit }))
+      .sort((a, b) => b.value - a.value);
+  }, [items]);
+
+  const actionsMenu = (m: MachineryAsset) => (
+    <Dropdown
+      width={220}
+      trigger={(p) => (
+        <Button variant="ghost" size="sm" iconOnly icon={MoreVertical} {...p} onClick={(e?: any) => { e?.stopPropagation?.(); p.onClick(); }}>
+          Actions for {m.name}
+        </Button>
+      )}
+    >
+      {(close) => (
+        <>
+          <a className="ui-menu-item" href={`tel:${m.ownerPhone}`} onClick={close}>
+            <Phone size={15} /> Call owner
+          </a>
+          {can('field_services.edit') && (
+            <button className="ui-menu-item" onClick={() => { close(); openEdit(m); }}>
+              <Pencil size={15} /> Edit details
+            </button>
+          )}
+          {(can('field_services.update_status') || can('field_services.edit')) && (
+            <>
+              <div className="ui-menu-sep" />
+              {(Object.keys(STATUS_META) as MachineryStatus[])
+                .filter((s) => s !== m.status)
+                .map((s) => (
+                  <button key={s} className="ui-menu-item" onClick={() => { close(); void setMachineStatus(m, s); }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: STATUS_META[s].color }} /> Mark {STATUS_META[s].label.toLowerCase()}
+                  </button>
+                ))}
+            </>
+          )}
+          {can('field_services.delete') && (
+            <>
+              <div className="ui-menu-sep" />
+              <button className="ui-menu-item ui-menu-item--danger" onClick={() => { close(); void remove(m); }}>
+                <Trash2 size={15} /> Remove from fleet
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </Dropdown>
+  );
+
+  const set = <K extends keyof MachineryInput>(k: K, v: MachineryInput[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Toast Notification Banner */}
-      {toastMessage && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.85rem 1.25rem',
-            backgroundColor: '#ecfdf5',
-            border: '1px solid #a7f3d0',
-            borderRadius: '10px',
-            color: '#065f46',
-            fontSize: '0.875rem',
-            fontWeight: 600,
-            boxShadow: '0 1px 3px rgba(16, 185, 129, 0.1)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <CheckCircle2 size={18} color="#059669" />
-            <span>{toastMessage}</span>
-          </div>
-          <button
-            onClick={() => setToastMessage(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#065f46',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0.2rem',
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
+    <div className="ui-page">
+      <PageHeader
+        icon={Tractor}
+        crumbs={['Field Operations', 'Farm Machinery']}
+        title="Machinery Fleet"
+        subtitle="Rentable tractors, harvesters, sprayers and drones available to farmers through Kissan Mithar."
+        actions={
+          <>
+            {onNavigateToLabour && can('field_services.view') && (
+              <Button variant="ghost" onClick={onNavigateToLabour}>
+                Labour hub
+              </Button>
+            )}
+            <Button variant="secondary" icon={RefreshCw} onClick={() => void load()} loading={loading && items.length > 0}>
+              Refresh
+            </Button>
+            {can('field_services.create') && (
+              <Button variant="primary" icon={Plus} onClick={openCreate}>
+                Add machinery
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      {/* 1. TOP HEADER & ACTION BUTTON */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              fontSize: '1.75rem',
-              fontWeight: 800,
-              color: '#0f172a',
-              margin: '0 0 0.25rem 0',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Farm Machinery
-          </h1>
-          <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
-            Manage farm machinery listings, tractor rentals, harvesters and implements
-          </p>
-        </div>
-
-        {can('field_services.create') && (
-        <button
-          onClick={() => setIsAddOpen(true)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '0.55rem 1.15rem',
-            borderRadius: '9px',
-            border: 'none',
-            backgroundColor: '#059669',
-            color: '#ffffff',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            boxShadow: '0 1px 3px rgba(5, 150, 105, 0.25)',
-            transition: 'background-color 0.15s ease',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#047857')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#059669')}
-        >
-          <Plus size={16} strokeWidth={2.5} />
-          <span>Add Machinery</span>
-        </button>
-        )}
+      <div className="ui-grid ui-grid--kpi">
+        <KpiCard label="Fleet size" value={meta?.total ?? '—'} icon={Tractor} loading={!meta} changePct={undefined} />
+        <KpiCard label="Available now" value={meta?.byStatus.AVAILABLE ?? 0} icon={CheckCircle2} color="#15803d" soft="#e3f6e8" loading={!meta} onClick={() => { setTab('fleet'); setStatus('AVAILABLE'); }} />
+        <KpiCard label="On rent" value={meta?.byStatus.RENTED ?? 0} icon={Clock} color="#2563eb" soft="#e6effd" loading={!meta} onClick={() => { setTab('fleet'); setStatus('RENTED'); }} />
+        <KpiCard label="In maintenance" value={meta?.byStatus.MAINTENANCE ?? 0} icon={Wrench} color="#b45309" soft="#fff3d6" loading={!meta} onClick={() => { setTab('fleet'); setStatus('MAINTENANCE'); }} />
       </div>
 
-      {/* 2. SUB-NAVIGATION TABS */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          borderBottom: '1px solid #e2e8f0',
-          paddingBottom: '0.25rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        {[
-          { key: 'listings', label: `Machinery Listings (${machineryList.length})` },
-          { key: 'bookings', label: 'Rental Bookings (28)' },
-          { key: 'operators', label: 'Operators Directory (64)' },
-          { key: 'maintenance', label: 'Maintenance & Fuel' },
-        ].map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as any)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '0.48rem 1rem',
-                borderRadius: '8px',
-                border: isActive ? '1px solid #bbf7d0' : '1px solid transparent',
-                backgroundColor: isActive ? '#ecfdf5' : 'transparent',
-                color: isActive ? '#059669' : '#64748b',
-                fontWeight: isActive ? 700 : 500,
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 3. THREE STAT KPI CARDS */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
-        {/* Card 1: Total Machinery */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>
-              Total Machinery Registered
-            </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                backgroundColor: '#ecfdf5',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Tractor size={16} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>342</span>
-            <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>+18%</span>
-          </div>
-        </div>
-
-        {/* Card 2: Available for Rent */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>
-              Available for Rent
-            </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                backgroundColor: '#ecfdf5',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <CheckCircle size={16} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>289</span>
-            <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>85%</span>
-          </div>
-        </div>
-
-        {/* Card 3: Bookings This Month */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>
-              Bookings This Month
-            </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                backgroundColor: '#eff6ff',
-                color: '#3b82f6',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Calendar size={16} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a' }}>156</span>
-            <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 700 }}>+24%</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. HORIZONTAL FILTER BAR */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr)) 1.8fr',
-          gap: '0.75rem',
-          backgroundColor: '#ffffff',
-          padding: '0.75rem 1rem',
-          borderRadius: '12px',
-          border: '1px solid #f1f5f9',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-        }}
-      >
-        <select
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          style={{
-            padding: '0.55rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#ffffff',
-            fontSize: '0.84rem',
-            color: '#334155',
-            outline: 'none',
-          }}
-        >
-          <option value="All Equipment">All Equipment Types</option>
-          <option value="Tractor">Tractors</option>
-          <option value="Combine Harvester">Combine Harvesters</option>
-          <option value="Agricultural Drone">Agricultural Drones</option>
-          <option value="Rotavator">Rotavators & Tillers</option>
-        </select>
-
-        <select
-          value={selectedDistrict}
-          onChange={(e) => setSelectedDistrict(e.target.value)}
-          style={{
-            padding: '0.55rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#ffffff',
-            fontSize: '0.84rem',
-            color: '#334155',
-            outline: 'none',
-          }}
-        >
-          <option value="All Districts">All Districts</option>
-          <option value="Warangal">Warangal</option>
-          <option value="Karimnagar">Karimnagar</option>
-          <option value="Nizamabad">Nizamabad</option>
-          <option value="Medak">Medak</option>
-          <option value="Khammam">Khammam</option>
-        </select>
-
-        <div style={{ position: 'relative', gridColumn: 'span 2' }}>
-          <Search
-            size={16}
-            color="#94a3b8"
-            style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
-          />
-          <input
-            type="text"
-            placeholder="Search by equipment, model, owner or phone..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.55rem 0.85rem 0.55rem 2.25rem',
-              borderRadius: '8px',
-              border: '1px solid #e2e8f0',
-              backgroundColor: '#ffffff',
-              fontSize: '0.84rem',
-              outline: 'none',
-              boxSizing: 'border-box',
-            }}
+      <Card>
+        <div style={{ padding: '0 1.25rem' }}>
+          <Tabs
+            ariaLabel="Machinery views"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { key: 'fleet', label: 'Fleet registry', count: items.length, icon: Tractor },
+              { key: 'insights', label: 'Insights', icon: BarChart3 },
+            ]}
           />
         </div>
-      </div>
 
-      {/* 5. TAB VIEW: MACHINERY LISTINGS */}
-      {activeTab === 'listings' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {filteredList.map((m) => (
-            <div
-              key={m.id}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '14px',
-                border: '1px solid #f1f5f9',
-                padding: '1.25rem',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '1.25rem',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flex: 1, minWidth: '320px' }}>
-                <img
-                  src={m.image}
-                  alt={m.name}
-                  style={{
-                    width: '135px',
-                    height: '95px',
-                    borderRadius: '10px',
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                  }}
+        {tab === 'fleet' && (
+          <>
+            <div className="ui-toolbar" style={{ padding: '1rem 1.25rem 0.5rem' }}>
+              <SearchInput value={search} onChange={setSearch} placeholder="Search machine, owner, code or village" />
+              <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" style={{ width: 170 }}>
+                <option value="ALL">All categories</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+              <Select value={district} onChange={(e) => setDistrict(e.target.value)} aria-label="District" style={{ width: 170 }}>
+                <option value="ALL">All districts</option>
+                {meta?.districts.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </Select>
+              <div style={{ marginLeft: 'auto' }}>
+                <Segmented
+                  ariaLabel="Layout"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { key: 'grid', label: 'Cards' },
+                    { key: 'table', label: 'Table' },
+                  ]}
                 />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                      {m.name}
-                    </h3>
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '2px 8px', borderRadius: '6px' }}>
-                      {m.category}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '0.35rem 1.5rem', fontSize: '0.8125rem', color: '#64748b' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <MapPin size={14} color="#64748b" />
-                      <span>{m.district}, {m.state}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Tractor size={14} color="#64748b" />
-                      <span>{m.horsepower}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <IndianRupee size={14} color="#059669" />
-                      <strong style={{ color: '#059669' }}>{m.rate} {m.rateUnit}</strong>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Calendar size={14} color="#64748b" />
-                      <span>Model Year: {m.yearModel}</span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#475569', marginTop: '0.1rem' }}>
-                    <Settings size={13} color="#059669" />
-                    <span>Implements: {m.implementsAttached}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Status + Action Buttons */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <span
-                  style={{
-                    padding: '0.3rem 0.85rem',
-                    borderRadius: '9999px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    backgroundColor: m.status === 'Available' ? '#ecfdf5' : '#fee2e2',
-                    color: m.status === 'Available' ? '#059669' : '#dc2626',
-                  }}
-                >
-                  {m.status}
-                </span>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', minWidth: '120px' }}>
-                  <a
-                    href={`tel:${m.phone}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem',
-                      padding: '0.45rem 1rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '0.8125rem',
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Phone size={13} />
-                    <span>Call</span>
-                  </a>
-
-                  <button
-                    onClick={() => setSelectedMachinery(m)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '0.48rem 1rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: '#059669',
-                      color: '#ffffff',
-                      fontSize: '0.8125rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Details
-                  </button>
-                </div>
               </div>
             </div>
-          ))}
-        </div>
-      )}
+            <div style={{ padding: '0.25rem 1.25rem 0.75rem' }}>
+              <Chips
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { key: 'ALL', label: 'All', count: items.length },
+                  ...(Object.keys(STATUS_META) as MachineryStatus[]).map((s) => ({ key: s, label: STATUS_META[s].label, count: meta?.byStatus[s] ?? 0 })),
+                ]}
+              />
+            </div>
 
-      {/* 6. TAB VIEW: RENTAL BOOKINGS */}
-      {activeTab === 'bookings' && (
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #f1f5f9', overflow: 'hidden' }}>
-          <div style={{ padding: '1.15rem 1.25rem', borderBottom: '1px solid #f1f5f9' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              Recent Machinery Rental Bookings
-            </h3>
+            {loading && items.length === 0 ? (
+              <div className="ui-grid ui-grid--cards" style={{ padding: '0 1.25rem 1.25rem' }}>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} height={250} radius={16} />
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
+              <EmptyState
+                icon={Tractor}
+                title={items.length ? 'No machinery matches these filters' : 'No machinery registered yet'}
+                text={items.length ? 'Clear the filters or try another search.' : 'Add the first tractor, harvester or drone to start taking rental requests.'}
+                action={
+                  items.length ? (
+                    <Button variant="secondary" onClick={() => { setSearch(''); setStatus('ALL'); setCategory('ALL'); setDistrict('ALL'); }}>
+                      Clear filters
+                    </Button>
+                  ) : can('field_services.create') ? (
+                    <Button variant="primary" icon={Plus} onClick={openCreate}>
+                      Add machinery
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : view === 'grid' ? (
+              <div className="ui-grid ui-grid--cards" style={{ padding: '0 1.25rem 1.25rem' }}>
+                {filtered.map((m) => {
+                  const img = categoryImage(m.category);
+                  return (
+                    <Card key={m.id} style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                      <div
+                        style={{
+                          height: 128,
+                          position: 'relative',
+                          background: img ? `linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.45)), url(${img}) center/cover` : 'linear-gradient(135deg,#e8f6ec,#cfe9d8)',
+                          display: 'grid',
+                          placeItems: 'center',
+                        }}
+                      >
+                        {!img && <Tractor size={44} color="#15803d" strokeWidth={1.4} />}
+                        <span style={{ position: 'absolute', top: 10, left: 10 }}>
+                          <StatusBadge status={m.status} />
+                        </span>
+                        <span style={{ position: 'absolute', top: 6, right: 6, background: '#fff', borderRadius: 10 }}>{actionsMenu(m)}</span>
+                      </div>
+                      <div style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.45rem', flex: 1 }}>
+                        <div className="ui-row ui-row--between">
+                          <Badge tone="neutral">{m.category}</Badge>
+                          {m.rating > 0 && (
+                            <span className="ui-row" style={{ gap: 3, fontSize: '0.78rem', fontWeight: 700, color: '#b45309' }}>
+                              <Star size={13} fill="#f59e0b" color="#f59e0b" /> {m.rating.toFixed(1)}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontWeight: 750, color: 'var(--ui-text)', fontSize: '0.98rem', lineHeight: 1.25 }}>{m.name}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--ui-text-3)' }}>
+                          {m.code} {m.horsepower ? `· ${m.horsepower}` : ''} {m.yearModel ? `· ${m.yearModel}` : ''}
+                        </div>
+                        {m.implementsAttached && <div style={{ fontSize: '0.78rem', color: 'var(--ui-text-2)' }}>{m.implementsAttached}</div>}
+                        <div className="ui-row" style={{ gap: 5, fontSize: '0.78rem', color: 'var(--ui-text-3)' }}>
+                          <MapPin size={13} /> {[m.village, m.district].filter(Boolean).join(', ')}
+                        </div>
+                        <div className="ui-row ui-row--between" style={{ marginTop: 'auto', paddingTop: '0.6rem', borderTop: '1px solid var(--ui-border)' }}>
+                          <div>
+                            <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: '1.1rem', color: 'var(--ui-text)' }}>{formatINR(m.rate)}</span>
+                            <span style={{ fontSize: '0.74rem', color: 'var(--ui-text-3)' }}> {m.rateUnit}</span>
+                          </div>
+                          <a className="ui-btn ui-btn--soft ui-btn--sm" href={`tel:${m.ownerPhone}`} title={`Call ${m.ownerName}`}>
+                            <Phone size={13} /> {m.ownerName.split(' ')[0]}
+                          </a>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            ) : (
+              <Table
+                rows={filtered}
+                rowKey={(m) => m.id}
+                initialSort={{ key: 'name', dir: 'asc' }}
+                columns={[
+                  {
+                    key: 'name',
+                    header: 'Machine',
+                    sortValue: (m) => m.name,
+                    render: (m) => (
+                      <div>
+                        <div className="ui-cell-primary">{m.name}</div>
+                        <div className="ui-cell-sub">
+                          {m.code} · {m.category}
+                        </div>
+                      </div>
+                    ),
+                  },
+                  { key: 'district', header: 'Location', sortValue: (m) => m.district, render: (m) => [m.village, m.district].filter(Boolean).join(', ') },
+                  { key: 'owner', header: 'Owner', sortValue: (m) => m.ownerName, render: (m) => (<div><div>{m.ownerName}</div><div className="ui-cell-sub">{m.ownerPhone}</div></div>) },
+                  { key: 'rate', header: 'Rate', align: 'right', sortValue: (m) => m.rate, render: (m) => `${formatINR(m.rate)} ${m.rateUnit.replace('per ', '/')}` },
+                  { key: 'status', header: 'Status', sortValue: (m) => m.status, render: (m) => <StatusBadge status={m.status} /> },
+                  { key: 'actions', header: '', align: 'right', render: (m) => actionsMenu(m) },
+                ]}
+              />
+            )}
+          </>
+        )}
+
+        {tab === 'insights' && (
+          <div className="ui-grid ui-grid--3" style={{ padding: '1.25rem' }}>
+            <Card padded>
+              <h3 className="ui-card__title" style={{ marginBottom: '1rem' }}>Fleet status</h3>
+              {meta && meta.total > 0 ? (
+                <DonutChart
+                  ariaLabel="Machinery by status"
+                  centerLabel="machines"
+                  segments={(Object.keys(STATUS_META) as MachineryStatus[]).map((s) => ({ label: STATUS_META[s].label, value: meta.byStatus[s] ?? 0, color: STATUS_META[s].color }))}
+                />
+              ) : (
+                <EmptyState title="No fleet data" />
+              )}
+            </Card>
+            <Card padded>
+              <h3 className="ui-card__title" style={{ marginBottom: '1rem' }}>Machines by category</h3>
+              <BarList ariaLabel="Machines by category" items={Object.entries(meta?.byCategory ?? {}).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)} />
+            </Card>
+            <Card padded>
+              <h3 className="ui-card__title" style={{ marginBottom: '1rem' }}>Average rental rate</h3>
+              <BarList ariaLabel="Average rate by category" items={avgRateByCategory} format={(v) => formatINR(v)} />
+            </Card>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#fafbfc', borderBottom: '1px solid #f1f5f9', color: '#94a3b8', fontSize: '0.6875rem', textTransform: 'uppercase' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>Booking ID</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Equipment</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Farmer & Location</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Duration / Area</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Amount</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { id: 'MB-2025-089', equip: 'Mahindra 575 DI Tractor', farmer: 'G. Mallaiah (Warangal)', dur: '6 Hours (Ploughing)', amt: '₹3,900', status: 'In Operation', statusBg: '#eff6ff', statusColor: '#2563eb' },
-                { id: 'MB-2025-088', equip: 'Kisan Drone Sprayer 16L', farmer: 'K. Sammaiah (Medak)', dur: '8 Acres (Nano Urea)', amt: '₹3,600', status: 'Completed', statusBg: '#ecfdf5', statusColor: '#059669' },
-                { id: 'MB-2025-087', equip: 'Preet 987 Harvester', farmer: 'B. Laxman (Nizamabad)', dur: '4 Hours (Paddy)', amt: '₹8,800', status: 'Dispatched', statusBg: '#fffbeb', statusColor: '#b45309' },
-              ].map((b) => (
-                <tr key={b.id} style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#64748b' }}>{b.id}</td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#0f172a' }}>{b.equip}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#475569' }}>{b.farmer}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#64748b' }}>{b.dur}</td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#059669' }}>{b.amt}</td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <span style={{ padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: b.statusBg, color: b.statusColor }}>
-                      {b.status}
-                    </span>
-                  </td>
-                </tr>
+        )}
+      </Card>
+
+      <Modal
+        open={formOpen}
+        onClose={() => !saving && setFormOpen(false)}
+        size="lg"
+        title={editing ? `Edit ${editing.name}` : 'Add machinery to the fleet'}
+        description={editing ? editing.code : 'Registered machines become bookable by farmers and visible to the KM 360 assistant.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form="machinery-form" loading={saving}>
+              {editing ? 'Save changes' : 'Add machinery'}
+            </Button>
+          </>
+        }
+      >
+        <form id="machinery-form" onSubmit={submit} className="ui-form-grid" noValidate>
+          <Field label="Machine name" required error={errors.name} className="span-2" htmlFor="m-name">
+            <Input id="m-name" data-autofocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Mahindra 575 DI Tractor" aria-invalid={Boolean(errors.name)} />
+          </Field>
+          <Field label="Category" required htmlFor="m-cat">
+            <Select id="m-cat" value={form.category} onChange={(e) => set('category', e.target.value)}>
+              {CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* 7. TAB VIEW: OPERATORS */}
-      {activeTab === 'operators' && (
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #f1f5f9', padding: '1.25rem' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-            Certified Equipment Operators Registry
-          </h3>
-          <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 1rem 0' }}>
-            Licensed tractor and combine harvester operators trained in precision agriculture.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-            {[
-              { name: 'S. Narsimha', machine: 'Heavy Tractor & Laser Leveler', village: 'Warangal', license: 'TS-03-TR-881', exp: '11 Yrs', phone: '+91 98480 99881' },
-              { name: 'P. Ravinder', machine: 'Combine Harvester (Rubber Track)', village: 'Nizamabad', license: 'TS-16-CH-442', exp: '9 Yrs', phone: '+91 94401 33441' },
-              { name: 'D. Vinod Kumar', machine: 'DGCA Certified Drone Pilot (RPA)', village: 'Medak', license: 'DGCA-AGR-2024-91', exp: '3 Yrs', phone: '+91 97000 88992' },
-            ].map((op, idx) => (
-              <div key={idx} style={{ padding: '1rem', backgroundColor: '#fafbfc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{op.name}</div>
-                <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>{op.machine}</div>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.35rem' }}>📍 {op.village} • License: {op.license}</div>
-                <div style={{ fontSize: '0.78rem', color: '#059669', marginTop: '0.2rem', fontWeight: 600 }}>📞 {op.phone}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 8. TAB VIEW: MAINTENANCE */}
-      {activeTab === 'maintenance' && (
-        <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #f1f5f9', padding: '1.25rem' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-            Machinery Telemetry, Oil & Periodic Service Records
-          </h3>
-          <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 1rem 0' }}>
-            Hour meter tracking and preventive service intervals.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-            <div style={{ padding: '1rem', backgroundColor: '#ecfdf5', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-              <div style={{ fontSize: '0.8rem', color: '#065f46', fontWeight: 600 }}>Active Fleet Health</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#059669', marginTop: '0.25rem' }}>96.4%</div>
-              <div style={{ fontSize: '0.75rem', color: '#065f46', marginTop: '0.2rem' }}>All units service-compliant</div>
-            </div>
-            <div style={{ padding: '1rem', backgroundColor: '#fafbfc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>Due for 250hr Service</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#d97706', marginTop: '0.25rem' }}>8 Machines</div>
-              <div style={{ fontSize: '0.75rem', color: '#d97706', marginTop: '0.2rem' }}>Scheduled this weekend</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* DRAWER: MACHINERY DETAILS */}
-      <Drawer
-        isOpen={Boolean(selectedMachinery)}
-        onClose={() => setSelectedMachinery(null)}
-        title={selectedMachinery ? selectedMachinery.name : ''}
-        subtitle={selectedMachinery ? `Provider: ${selectedMachinery.ownerName} (${selectedMachinery.phone})` : undefined}
-        width="560px"
-      >
-        {selectedMachinery && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <img
-              src={selectedMachinery.image}
-              alt={selectedMachinery.name}
-              style={{ width: '100%', height: '210px', objectFit: 'cover', borderRadius: '12px' }}
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', backgroundColor: '#fafbfc', padding: '1rem', borderRadius: '10px' }}>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Rental Rate:</span>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#059669' }}>{selectedMachinery.rate} {selectedMachinery.rateUnit}</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Status:</span>
-                <div>
-                  <span style={{ padding: '0.2rem 0.6rem', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: selectedMachinery.status === 'Available' ? '#ecfdf5' : '#fee2e2', color: selectedMachinery.status === 'Available' ? '#059669' : '#dc2626' }}>
-                    {selectedMachinery.status}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Power / Specs:</span>
-                <div style={{ fontWeight: 600, color: '#0f172a' }}>{selectedMachinery.horsepower}</div>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Model Year:</span>
-                <div style={{ fontWeight: 600, color: '#0f172a' }}>{selectedMachinery.yearModel}</div>
-              </div>
-            </div>
-
+            </Select>
+          </Field>
+          <Field label="Status" htmlFor="m-status">
+            <Select id="m-status" value={form.status} onChange={(e) => set('status', e.target.value as MachineryStatus)}>
+              {(Object.keys(STATUS_META) as MachineryStatus[]).map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_META[s].label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Rental rate (₹)" required error={errors.rate} htmlFor="m-rate">
+            <Input id="m-rate" type="number" min={0} step={10} value={form.rate || ''} onChange={(e) => set('rate', Number(e.target.value))} aria-invalid={Boolean(errors.rate)} />
+          </Field>
+          <Field label="Rate unit" htmlFor="m-unit">
+            <Select id="m-unit" value={form.rateUnit} onChange={(e) => set('rateUnit', e.target.value as MachineryInput['rateUnit'])}>
+              <option>per Hour</option>
+              <option>per Day</option>
+              <option>per Acre</option>
+            </Select>
+          </Field>
+          <Field label="Horsepower" hint="Optional" htmlFor="m-hp">
+            <Input id="m-hp" value={form.horsepower ?? ''} onChange={(e) => set('horsepower', e.target.value)} placeholder="45 HP" />
+          </Field>
+          <Field label="Model year" htmlFor="m-year">
+            <Input id="m-year" value={form.yearModel ?? ''} onChange={(e) => set('yearModel', e.target.value)} placeholder="2023" maxLength={4} />
+          </Field>
+          <Field label="Implements attached" className="span-2" htmlFor="m-impl">
+            <Input id="m-impl" value={form.implementsAttached ?? ''} onChange={(e) => set('implementsAttached', e.target.value)} placeholder="Cultivator, Rotavator, MB Plough" />
+          </Field>
+          <Field label="Village / mandal" htmlFor="m-village">
+            <Input id="m-village" value={form.village ?? ''} onChange={(e) => set('village', e.target.value)} />
+          </Field>
+          <Field label="District" required error={errors.district} htmlFor="m-district">
+            <Input id="m-district" list="m-districts" value={form.district} onChange={(e) => set('district', e.target.value)} aria-invalid={Boolean(errors.district)} />
+            <datalist id="m-districts">
+              {meta?.districts.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Owner / operator name" required error={errors.ownerName} htmlFor="m-owner">
+            <Input id="m-owner" value={form.ownerName} onChange={(e) => set('ownerName', e.target.value)} aria-invalid={Boolean(errors.ownerName)} />
+          </Field>
+          <Field label="Owner mobile" required error={errors.ownerPhone} htmlFor="m-phone">
+            <Input id="m-phone" inputMode="tel" value={form.ownerPhone} onChange={(e) => set('ownerPhone', e.target.value)} placeholder="98480 11223" aria-invalid={Boolean(errors.ownerPhone)} />
+          </Field>
+          <div className="span-2 ui-row" style={{ justifyContent: 'space-between', padding: '0.6rem 0.8rem', borderRadius: 10, background: 'var(--ui-surface-2)' }}>
             <div>
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem 0' }}>Included Implements & Attachments</h4>
-              <p style={{ fontSize: '0.85rem', color: '#475569', margin: 0 }}>{selectedMachinery.implementsAttached}</p>
+              <div style={{ fontWeight: 600, fontSize: '0.84rem', color: 'var(--ui-text)' }}>Operator included</div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--ui-text-3)' }}>A trained driver comes with the machine</div>
             </div>
-
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
-              <a
-                href={`tel:${selectedMachinery.phone}`}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  backgroundColor: '#059669',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  textDecoration: 'none',
-                }}
-              >
-                <Phone size={16} />
-                <span>Contact Owner ({selectedMachinery.ownerName})</span>
-              </a>
-            </div>
+            <Switch checked={form.operatorIncluded} onChange={(v) => set('operatorIncluded', v)} label="Operator included" />
           </div>
-        )}
-      </Drawer>
-
-      {/* ADD MACHINERY MODAL */}
-      {isAddOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
-            backdropFilter: 'blur(4px)',
-            padding: '1rem',
-          }}
-          onClick={() => setIsAddOpen(false)}
-        >
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
-              width: '100%',
-              maxWidth: '600px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '1.25rem 1.5rem',
-                borderBottom: '1px solid #e2e8f0',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '10px',
-                    backgroundColor: '#ecfdf5',
-                    color: '#059669',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Tractor size={20} />
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                    Add Farm Machinery Listing
-                  </h3>
-                  <p style={{ fontSize: '0.8rem', color: '#64748b', margin: 0 }}>
-                    Register farm tractor, harvester, drone or implement for farmer rentals
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsAddOpen(false)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#94a3b8',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '6px',
-                }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Equipment / Machine Model *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Swaraj 744 FE Tractor, Kartar 4000 Harvester"
-                  value={newForm.name}
-                  onChange={(e) => setNewForm({ ...newForm, name: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.875rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Equipment Category
-                  </label>
-                  <select
-                    value={newForm.category}
-                    onChange={(e) => setNewForm({ ...newForm, category: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      backgroundColor: '#ffffff',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <option value="Tractor">Tractor</option>
-                    <option value="Combine Harvester">Combine Harvester</option>
-                    <option value="Agricultural Drone">Agricultural Drone</option>
-                    <option value="Rotavator">Rotavator / Tiller</option>
-                    <option value="Other Implement">Other Implement</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Horsepower / Capacity
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 48 HP or 16L Tank"
-                    value={newForm.horsepower}
-                    onChange={(e) => setNewForm({ ...newForm, horsepower: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Rental Rate (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="e.g. 700"
-                    value={newForm.rate}
-                    onChange={(e) => setNewForm({ ...newForm, rate: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Rate Unit
-                  </label>
-                  <select
-                    value={newForm.rateUnit}
-                    onChange={(e) => setNewForm({ ...newForm, rateUnit: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      backgroundColor: '#ffffff',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <option value="per Hour">per Hour</option>
-                    <option value="per Acre">per Acre</option>
-                    <option value="per Day">per Day</option>
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Owner / Custom Hiring Center Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Srinivas Reddy"
-                    value={newForm.ownerName}
-                    onChange={(e) => setNewForm({ ...newForm, ownerName: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Owner Contact Phone *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="e.g. 98480 12345"
-                    value={newForm.phone}
-                    onChange={(e) => setNewForm({ ...newForm, phone: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    District Location
-                  </label>
-                  <select
-                    value={newForm.district}
-                    onChange={(e) => setNewForm({ ...newForm, district: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      backgroundColor: '#ffffff',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <option value="Warangal">Warangal</option>
-                    <option value="Karimnagar">Karimnagar</option>
-                    <option value="Nizamabad">Nizamabad</option>
-                    <option value="Medak">Medak</option>
-                    <option value="Khammam">Khammam</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                    Model Year
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 2024"
-                    value={newForm.yearModel}
-                    onChange={(e) => setNewForm({ ...newForm, yearModel: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.875rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Attached Implements & Service Terms
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="e.g. Includes rotavator & 9-tyne cultivator. Diesel provided by farmer / owner..."
-                  value={newForm.implementsAttached}
-                  onChange={(e) => setNewForm({ ...newForm, implementsAttached: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.875rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                    fontFamily: 'inherit',
-                  }}
-                />
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: '0.75rem',
-                  paddingTop: '0.5rem',
-                  borderTop: '1px solid #f1f5f9',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsAddOpen(false)}
-                  style={{
-                    padding: '0.55rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    color: '#475569',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#059669',
-                    color: '#ffffff',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 3px rgba(5, 150, 105, 0.3)',
-                    opacity: isSubmitting ? 0.7 : 1,
-                  }}
-                >
-                  <Send size={15} />
-                  <span>{isSubmitting ? 'Saving...' : 'Register Machinery'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          <Field label="Internal notes" className="span-2" htmlFor="m-notes">
+            <Textarea id="m-notes" value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} rows={3} />
+          </Field>
+        </form>
+      </Modal>
     </div>
   );
 };
+
+export default MachineryAdminPage;

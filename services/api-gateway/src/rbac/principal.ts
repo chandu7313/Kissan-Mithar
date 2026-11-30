@@ -1,6 +1,6 @@
 import { AppError } from '../middleware/errorHandler.js';
 import { AuthUserPayload } from '../types/index.js';
-import { defaultPermissionsForRole, getRole, isRoleKey, sanitizeRolePermissions } from './catalog.js';
+import { defaultPermissionsForRole, DistrictScope, getRole, isCompanyWideRole, isRoleKey, sanitizeRolePermissions } from './catalog.js';
 import { getRbacRepository, StaffAccountType } from './repository.js';
 
 /**
@@ -23,6 +23,8 @@ export interface Principal {
   permissionSource: 'database' | 'catalog-default' | 'none';
   /** True when the token's role claim no longer matches the database. */
   roleChangedSinceLogin: boolean;
+  /** Districts whose records this principal may access ('*' = company-wide). Farmers: [] (ownership applies instead). */
+  districtScope: DistrictScope;
 }
 
 const CACHE_TTL_MS = Number(process.env.RBAC_PRINCIPAL_CACHE_MS || 30_000);
@@ -52,6 +54,7 @@ export async function resolvePrincipal(token: AuthUserPayload): Promise<Principa
       farmerId: token.farmerId || token.userId,
       permissionSource: 'none',
       roleChangedSinceLogin: false,
+      districtScope: [],
     };
   }
 
@@ -89,6 +92,11 @@ export async function resolvePrincipal(token: AuthUserPayload): Promise<Principa
   }
   // Unknown role key → no permissions at all (default deny)
 
+  // District scope: company-wide roles see every district; everyone else only
+  // the districts they are assigned to (resolved from the database, never the client).
+  const districtScope: DistrictScope =
+    isRoleKey(roleKey) && isCompanyWideRole(roleKey) ? '*' : await repo.getStaffDistrictIds(account.id);
+
   const principal: Principal = {
     kind: 'staff',
     userId: account.id,
@@ -101,6 +109,7 @@ export async function resolvePrincipal(token: AuthUserPayload): Promise<Principa
     expertId: account.accountType === 'EXPERT' ? account.id : undefined,
     permissionSource,
     roleChangedSinceLogin: false,
+    districtScope,
   };
 
   principalCache.set(token.userId, { principal, expiresAt: Date.now() + CACHE_TTL_MS });

@@ -44,36 +44,59 @@ enum NotificationType {
 }
 
 model Farmer {
-  id           String   @id @default(uuid())
-  firebaseUid  String   @unique
-  phoneNumber  String   @unique
-  name         String
-  photoUrl     String?
-  village      String?
-  district     String?
-  state        String?
-  landAcres    Float?   @default(0.0)
-  primaryCrop  String?
-  languageCode String   @default("en")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                     String   @id @default(uuid())
+  firebaseUid            String   @unique
+  phoneNumber            String   @unique
+  name                   String
+  photoUrl               String?
+  village                String?
+  district               String?
+  state                  String?
+  landAcres              Float?   @default(0.0)
+  primaryCrop            String?
+  languageCode           String   @default("en")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  farmerCode             String?  @unique(map: "farmers_farmer_code_key")
+  profileType            String   @default("FARMER")
+  districtId             String?
+  mandalId               String?
+  villageId              String?
+  registrationStatus     String?
+  verificationStatus     String?
+  preferredChannel       String?
+  irrigationType         String?
+  assignedSupportStaffId String?
+  dataEnvironment        String   @default("PRODUCTION")
+  sourceType             String?
+  sourceReference        String?
+  demoBatchId            String?
 
-  orchardRequests    OrchardRequest[]
-  consultations      Consultation[]
-  notifications      Notification[]
-  devices            Device[]
-  drafts             OfflineDraft[]
-  fertilizerRequests FertilizerRequest[]
-  diseaseRequests    DiseaseRequest[]
-  labourRequests     LabourRequest[]
+  orchardRequests     OrchardRequest[]
+  consultations       Consultation[]
+  notifications       Notification[]
+  devices             Device[]
+  drafts              OfflineDraft[]
+  fertilizerRequests  FertilizerRequest[]
+  diseaseRequests     DiseaseRequest[]
+  labourRequests      LabourRequest[]
   agriProductListings AgriProductListing[]
   agriProductRequests AgriProductRequest[]
-  memory             FarmerMemory?
-  sessions           ConversationSession[]
-  cart               Cart?
-  orders             Order[]
-  predictionLogs     PredictionAuditLog[]
+  memory              FarmerMemory?
+  sessions            ConversationSession[]
+  cart                Cart?
+  orders              Order[]
+  predictionLogs      PredictionAuditLog[]
 
+  farms             Farm[]
+  advisoryCases     AdvisoryCase[]
+  fieldVisits       FieldVisit[]
+  supportTickets    SupportTicket[]
+  machineryBookings MachineryBooking[]
+
+  @@index([districtId, mandalId, villageId], map: "farmers_geo_idx")
+  @@index([dataEnvironment], map: "farmers_data_env_idx")
+  @@index([demoBatchId], map: "farmers_demo_batch_idx")
   @@map("farmers")
 }
 
@@ -93,6 +116,10 @@ model Expert {
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  dataEnvironment String   @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   assignedOrchardRequests    OrchardRequest[]
   consultations              Consultation[]
@@ -101,6 +128,11 @@ model Expert {
   assignedDiseaseRequests    DiseaseRequest[]
   assignedLabourRequests     LabourRequest[]
 
+  advisoryCases    AdvisoryCase[]
+  districtProfiles ExpertProfile[]
+
+  @@index([dataEnvironment], map: "experts_data_env_idx")
+  @@index([demoBatchId], map: "experts_demo_batch_idx")
   @@map("experts")
 }
 
@@ -121,20 +153,20 @@ model Admin {
 }
 
 model OrchardRequest {
-  id             String               @id @default(uuid())
-  farmerId       String
-  expertId       String?
-  status         OrchardRequestStatus @default(SUBMITTED)
-  surveyMapUrl   String?
-  surveyMapType  String?              // "Camera", "Gallery", "PDF"
-  photos         Json                 // { front: string, left: string, right: string, center: string, gallery: string[] }
-  gps            Json                 // { latitude: number, longitude: number, accuracy: number, village: string, district: string, state: string }
-  landDetails    Json                 // { size: string, soilType: string, waterSources: string[], electricity: boolean, drip: boolean, existingCrops: string[] }
-  preferences    Json?                // { budget: number, expectedGoal: string, preferredOrchards: string[], needExpertSuggestion: boolean, notes: string }
-  notes          String?              // Kept for backward compatibility
-  voiceNoteUrl   String?
-  submittedAt    DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  id            String               @id @default(uuid())
+  farmerId      String
+  expertId      String?
+  status        OrchardRequestStatus @default(SUBMITTED)
+  surveyMapUrl  String?
+  surveyMapType String? // "Camera", "Gallery", "PDF"
+  photos        Json // { front: string, left: string, right: string, center: string, gallery: string[] }
+  gps           Json // { latitude: number, longitude: number, accuracy: number, village: string, district: string, state: string }
+  landDetails   Json // { size: string, soilType: string, waterSources: string[], electricity: boolean, drip: boolean, existingCrops: string[] }
+  preferences   Json? // { budget: number, expectedGoal: string, preferredOrchards: string[], needExpertSuggestion: boolean, notes: string }
+  notes         String? // Kept for backward compatibility
+  voiceNoteUrl  String?
+  submittedAt   DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 
   farmer Farmer         @relation(fields: [farmerId], references: [id], onDelete: Cascade)
   expert Expert?        @relation(fields: [expertId], references: [id], onDelete: SetNull)
@@ -151,8 +183,8 @@ model OrchardReport {
   orchardRequestId       String   @unique
   pdfUrl                 String?
   summary                String
-  recommendedVarieties   Json     // Array of { crop: string, variety: string, yieldPerAcre: string, plantingSeason: string }
-  plantationLayout       Json     // { rowSpacingMeters: number, plantSpacingMeters: number, totalPlantsEstimate: number }
+  recommendedVarieties   Json // Array of { crop: string, variety: string, yieldPerAcre: string, plantingSeason: string }
+  plantationLayout       Json // { rowSpacingMeters: number, plantSpacingMeters: number, totalPlantsEstimate: number }
   waterRequirement       String
   soilTreatment          String
   fertilizerSchedule     String?
@@ -180,9 +212,9 @@ model Consultation {
   language     String             @default("English")
   status       ConsultationStatus @default(SCHEDULED)
   notes        String?
-  mediaUrls    Json?              // string[]
+  mediaUrls    Json? // string[]
   voiceNoteUrl String?
-  prescription Json?              // { diagnosis: string, medicines: string[], followUpNotes: string }
+  prescription Json? // { diagnosis: string, medicines: string[], followUpNotes: string }
   followUpDate DateTime?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
@@ -197,19 +229,27 @@ model Consultation {
 }
 
 model Notification {
-  id        String           @id @default(uuid())
-  farmerId  String
-  title     String
-  body      String
-  type      NotificationType @default(INFO)
-  deepLink  String?
-  isRead    Boolean          @default(false)
-  createdAt DateTime         @default(now())
+  id              String           @id @default(uuid())
+  farmerId        String
+  title           String
+  body            String
+  type            NotificationType @default(INFO)
+  deepLink        String?
+  isRead          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  relatedType     String?
+  relatedId       String?
+  dataEnvironment String           @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
 
   @@index([farmerId])
   @@index([isRead])
+  @@index([dataEnvironment], map: "notifications_data_env_idx")
+  @@index([demoBatchId], map: "notifications_demo_batch_idx")
   @@map("notifications")
 }
 
@@ -277,7 +317,7 @@ model MandiPrice {
   market     String
   district   String
   state      String
-  minPrice   Float    // Price in Rs/Quintal
+  minPrice   Float // Price in Rs/Quintal
   maxPrice   Float
   modalPrice Float
   priceDate  DateTime @default(now())
@@ -309,13 +349,13 @@ model CropAdvisory {
 }
 
 model OfflineDraft {
-  id          String   @id @default(uuid())
-  farmerId    String
-  flowType    String   @default("ORCHARD_PLAN") // "ORCHARD_PLAN" | "CONSULTATION"
-  draftData   Json
-  isSynced    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  farmerId  String
+  flowType  String   @default("ORCHARD_PLAN") // "ORCHARD_PLAN" | "CONSULTATION"
+  draftData Json
+  isSynced  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
 
@@ -346,8 +386,8 @@ model FertilizerRequest {
   issueDescription    String?
   voiceNoteUrl        String?
   voiceText           String?
-  photos              Json                    // string[] of image URLs or photo metadata
-  gps                 Json                    // { latitude, longitude, accuracy, address, village, district, state }
+  photos              Json // string[] of image URLs or photo metadata
+  gps                 Json // { latitude, longitude, accuracy, address, village, district, state }
   previousFertilizers String?
   irrigationType      String?
   notes               String?
@@ -370,7 +410,7 @@ model FertilizerPlan {
   fertilizerRequestId String   @unique
   diagnosis           String
   summary             String
-  schedule            Json     // [{ stage: string, timing: string, fertilizers: [{ name: string, dosage: string, method: string }] }]
+  schedule            Json // [{ stage: string, timing: string, fertilizers: [{ name: string, dosage: string, method: string }] }]
   organicAlternatives String?
   soilTreatment       String?
   precautions         String?
@@ -398,16 +438,16 @@ model DiseaseRequest {
   farmerId           String
   expertId           String?
   status             DiseaseRequestStatus @default(SUBMITTED)
-  cropType           String?              // e.g. "Chilli", "Tomato", "Cotton", "Paddy"
-  cropAge            String?              // e.g. "Vegetative", "Flowering", "Fruiting"
-  affectedPart       String?              // e.g. "Leaves", "Stem", "Fruit", "Whole Plant"
-  symptomDescription String?              // Voice transcription or typed symptom description
-  voiceNoteUrl       String?              // Audio recording URL if uploaded
-  voiceText          String?              // Transcribed audio text
-  photos             Json                 // string[] of photo URLs
-  gps                Json?                // { latitude, longitude, address, village, district, state }
-  spreadRate         String?              // e.g. "Spreading fast (2 days)", "Moderate", "Isolated"
-  previousPesticides String?              // Treatments already applied
+  cropType           String? // e.g. "Chilli", "Tomato", "Cotton", "Paddy"
+  cropAge            String? // e.g. "Vegetative", "Flowering", "Fruiting"
+  affectedPart       String? // e.g. "Leaves", "Stem", "Fruit", "Whole Plant"
+  symptomDescription String? // Voice transcription or typed symptom description
+  voiceNoteUrl       String? // Audio recording URL if uploaded
+  voiceText          String? // Transcribed audio text
+  photos             Json // string[] of photo URLs
+  gps                Json? // { latitude, longitude, address, village, district, state }
+  spreadRate         String? // e.g. "Spreading fast (2 days)", "Moderate", "Isolated"
+  previousPesticides String? // Treatments already applied
   notes              String?
   submittedAt        DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -426,14 +466,14 @@ model DiseaseRequest {
 model DiseaseTreatmentPlan {
   id                   String   @id @default(uuid())
   diseaseRequestId     String   @unique
-  diseaseName          String   // e.g. "Bacterial Leaf Blight", "Chilli Thrips & Mites (Murda Complex)"
-  causalOrganism       String?  // "Fungus" | "Bacteria" | "Virus" | "Pest" | "Physiological"
+  diseaseName          String // e.g. "Bacterial Leaf Blight", "Chilli Thrips & Mites (Murda Complex)"
+  causalOrganism       String? // "Fungus" | "Bacteria" | "Virus" | "Pest" | "Physiological"
   severity             String   @default("MEDIUM") // "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
-  diagnosisSummary     String   // Detailed expert diagnosis
-  immediateAction      String   // Immediate emergency step (e.g. stop water, prune)
-  chemicalTreatment    Json     // [{ chemicalName: string, commercialBrand: string, dosage: string, applicationMethod: string, waitingPeriodDays?: number }]
-  organicTreatment     String?  // Biological & botanical alternatives (e.g. Neem oil, Trichoderma viride)
-  preventativeMeasures String?  // Sanitation, crop hygiene, resistant varieties
+  diagnosisSummary     String // Detailed expert diagnosis
+  immediateAction      String // Immediate emergency step (e.g. stop water, prune)
+  chemicalTreatment    Json // [{ chemicalName: string, commercialBrand: string, dosage: string, applicationMethod: string, waitingPeriodDays?: number }]
+  organicTreatment     String? // Biological & botanical alternatives (e.g. Neem oil, Trichoderma viride)
+  preventativeMeasures String? // Sanitation, crop hygiene, resistant varieties
   followUpDays         Int?     @default(7)
   estimatedCost        Float?
   pdfUrl               String?
@@ -470,59 +510,74 @@ enum LabourTaskType {
 }
 
 model LabourRequest {
-  id                 String              @id @default(uuid())
-  farmerId           String
-  expertId           String?
-  status             LabourRequestStatus @default(SUBMITTED)
-  taskType           LabourTaskType      @default(OTHER)
-  taskDescription    String?             // Detailed description of work needed
-  cropType           String?             // e.g. "Cotton", "Paddy", "Mango"
-  landAcres          Float?              // How much land area
-  labourersRequired  Int                 @default(1)
-  preferredStartDate DateTime?           // When the farmer wants work to begin
-  preferredEndDate   DateTime?           // Expected end date
-  durationDays       Int?                // Estimated number of working days
-  dailyWage          Float?              // Offered daily wage per labourer (INR)
-  totalBudget        Float?              // Total budget for the task (INR)
-  mealsProvided      Boolean             @default(false) // Whether farmer provides meals
-  transportProvided  Boolean             @default(false) // Whether farmer arranges transport
-  gps                Json?               // { latitude, longitude, accuracy, address, village, district, state }
-  voiceNoteUrl       String?             // Audio recording for farmers who prefer speaking
-  voiceText          String?             // Transcribed voice note text
-  photos             Json?               // string[] of farm site photos
-  specialRequirements String?            // E.g. "Need tractor operator", "Women workers preferred"
-  notes              String?
-  urgency            String              @default("NORMAL") // "LOW" | "NORMAL" | "URGENT" | "CRITICAL"
-  submittedAt        DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
+  id                  String              @id @default(uuid())
+  farmerId            String
+  expertId            String?
+  status              LabourRequestStatus @default(SUBMITTED)
+  taskType            LabourTaskType      @default(OTHER)
+  taskDescription     String? // Detailed description of work needed
+  cropType            String? // e.g. "Cotton", "Paddy", "Mango"
+  landAcres           Float? // How much land area
+  labourersRequired   Int                 @default(1)
+  preferredStartDate  DateTime? // When the farmer wants work to begin
+  preferredEndDate    DateTime? // Expected end date
+  durationDays        Int? // Estimated number of working days
+  dailyWage           Float? // Offered daily wage per labourer (INR)
+  totalBudget         Float? // Total budget for the task (INR)
+  mealsProvided       Boolean             @default(false) // Whether farmer provides meals
+  transportProvided   Boolean             @default(false) // Whether farmer arranges transport
+  gps                 Json? // { latitude, longitude, accuracy, address, village, district, state }
+  voiceNoteUrl        String? // Audio recording for farmers who prefer speaking
+  voiceText           String? // Transcribed voice note text
+  photos              Json? // string[] of farm site photos
+  specialRequirements String? // E.g. "Need tractor operator", "Women workers preferred"
+  notes               String?
+  urgency             String              @default("NORMAL") // "LOW" | "NORMAL" | "URGENT" | "CRITICAL"
+  submittedAt         DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  requestCode         String?             @unique(map: "labour_requests_code_key")
+  farmId              String?
+  assignedGroupId     String?
+  districtId          String?
+  mandalId            String?
+  villageId           String?
+  dataEnvironment     String              @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
 
-  farmer      Farmer              @relation(fields: [farmerId], references: [id], onDelete: Cascade)
-  expert      Expert?             @relation(fields: [expertId], references: [id], onDelete: SetNull)
+  farmer      Farmer             @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  expert      Expert?            @relation(fields: [expertId], references: [id], onDelete: SetNull)
   allocations LabourAllocation[]
+
+  assignedGroup LabourGroup? @relation(fields: [assignedGroupId], references: [id], onDelete: SetNull)
 
   @@index([farmerId])
   @@index([expertId])
   @@index([status])
   @@index([taskType])
   @@index([urgency])
+  @@index([districtId], map: "labour_requests_district_idx")
+  @@index([dataEnvironment], map: "labour_requests_data_env_idx")
+  @@index([demoBatchId], map: "labour_requests_demo_batch_idx")
   @@map("labour_requests")
 }
 
 model LabourAllocation {
-  id               String   @id @default(uuid())
-  labourRequestId  String
-  labourerName     String
-  labourerPhone    String?
-  skillset         String?  // e.g. "Tractor driving", "Spraying", "Harvesting"
-  dailyWage        Float?   // Actual wage agreed for this labourer
-  startDate        DateTime?
-  endDate          DateTime?
-  daysWorked       Int?
-  totalPaid        Float?
-  isConfirmed      Boolean  @default(false)
-  notes            String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id              String    @id @default(uuid())
+  labourRequestId String
+  labourerName    String
+  labourerPhone   String?
+  skillset        String? // e.g. "Tractor driving", "Spraying", "Harvesting"
+  dailyWage       Float? // Actual wage agreed for this labourer
+  startDate       DateTime?
+  endDate         DateTime?
+  daysWorked      Int?
+  totalPaid       Float?
+  isConfirmed     Boolean   @default(false)
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   labourRequest LabourRequest @relation(fields: [labourRequestId], references: [id], onDelete: Cascade)
 
@@ -554,90 +609,115 @@ enum AgriBazaarListingStatus {
 }
 
 model AgriProductListing {
-  id              String                  @id @default(uuid())
-  sellerId        String
-  productName     String?                 // Optional text input
-  variety         String?                 // Optional text input
-  minQuantity     Float?                  // Optional min quantity range
-  maxQuantity     Float?                  // Optional max quantity range
-  quantityUnit    String?                 // kg, quintal, tonne, box, piece, etc.
-  price           Float?                  // Optional numeric value
-  priceUnit       String?                 // per kg, per quintal, per tonne, per box, per piece
-  locationType    String                  @default("MANUAL") // "CURRENT" | "MANUAL"
-  locationName    String?                 // Display address string
-  village         String?
-  mandal          String?
-  district        String?
-  state           String?
-  pincode         String?
-  latitude        Float?
-  longitude       Float?
-  photos          Json?                   // string[] of photo URLs
-  status          AgriBazaarListingStatus @default(ACTIVE)
-  notes           String?
-  adminNotes      String?
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
+  id                   String                  @id @default(uuid())
+  sellerId             String
+  productName          String? // Optional text input
+  variety              String? // Optional text input
+  minQuantity          Float? // Optional min quantity range
+  maxQuantity          Float? // Optional max quantity range
+  quantityUnit         String? // kg, quintal, tonne, box, piece, etc.
+  price                Float? // Optional numeric value
+  priceUnit            String? // per kg, per quintal, per tonne, per box, per piece
+  locationType         String                  @default("MANUAL") // "CURRENT" | "MANUAL"
+  locationName         String? // Display address string
+  village              String?
+  mandal               String?
+  district             String?
+  state                String?
+  pincode              String?
+  latitude             Float?
+  longitude            Float?
+  photos               Json? // string[] of photo URLs
+  status               AgriBazaarListingStatus @default(ACTIVE)
+  notes                String?
+  adminNotes           String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  listingCode          String?                 @unique(map: "agri_product_listings_code_key")
+  districtId           String?
+  mandalId             String?
+  villageId            String?
+  qualityGrade         String?
+  harvestAvailableFrom DateTime?               @db.Date
+  procurementStage     String?
+  dataEnvironment      String                  @default("PRODUCTION")
+  sourceType           String?
+  sourceReference      String?
+  demoBatchId          String?
 
-  seller          Farmer                  @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-  matches         AgriProductRequestMatch[]
+  seller  Farmer                    @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  matches AgriProductRequestMatch[]
 
   @@index([sellerId])
   @@index([status])
   @@index([productName])
+  @@index([districtId], map: "agri_product_listings_district_idx")
+  @@index([dataEnvironment], map: "agri_product_listings_data_env_idx")
+  @@index([demoBatchId], map: "agri_product_listings_demo_batch_idx")
   @@map("agri_product_listings")
 }
 
 model AgriProductRequest {
-  id               String                  @id @default(uuid())
-  buyerId          String
-  productName      String                  // Required text input
-  variety          String?                 // Optional text input
-  requiredQuantity Float                   // Required fixed single numeric value
-  quantityUnit     String                  // Required: kg, quintal, tonne, box, piece
-  expectedPrice    Float?                  // Optional numeric value
-  priceUnit        String?                 // per kg, per quintal, per tonne, per box, per piece
-  locationType     String                  @default("MANUAL") // "CURRENT" | "MANUAL"
-  locationName     String?                 // Delivery location string
-  village          String?
-  mandal           String?
-  district         String?
-  state            String?
-  pincode          String?
-  latitude         Float?
-  longitude        Float?
-  photos           Json?                   // string[] of photo URLs
-  status           AgriBazaarRequestStatus @default(SUBMITTED)
-  adminNotes       String?                 // Internal notes by KM team
-  verifiedQuantity Float?                  // Verified by admin during sourcing
-  verifiedQuality  String?                 // Verified quality grade/notes
-  procurementCost  Float?                  // Price negotiated with supplier
-  finalQuotePrice  Float?                  // Price quoted to buyer
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
+  id                  String                  @id @default(uuid())
+  buyerId             String
+  productName         String // Required text input
+  variety             String? // Optional text input
+  requiredQuantity    Float // Required fixed single numeric value
+  quantityUnit        String // Required: kg, quintal, tonne, box, piece
+  expectedPrice       Float? // Optional numeric value
+  priceUnit           String? // per kg, per quintal, per tonne, per box, per piece
+  locationType        String                  @default("MANUAL") // "CURRENT" | "MANUAL"
+  locationName        String? // Delivery location string
+  village             String?
+  mandal              String?
+  district            String?
+  state               String?
+  pincode             String?
+  latitude            Float?
+  longitude           Float?
+  photos              Json? // string[] of photo URLs
+  status              AgriBazaarRequestStatus @default(SUBMITTED)
+  adminNotes          String? // Internal notes by KM team
+  verifiedQuantity    Float? // Verified by admin during sourcing
+  verifiedQuality     String? // Verified quality grade/notes
+  procurementCost     Float? // Price negotiated with supplier
+  finalQuotePrice     Float? // Price quoted to buyer
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  requestCode         String?                 @unique(map: "agri_product_requests_code_key")
+  districtId          String?
+  qualityRequirements String?
+  requiredBy          DateTime?               @db.Date
+  dataEnvironment     String                  @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
 
-  buyer            Farmer                  @relation(fields: [buyerId], references: [id], onDelete: Cascade)
-  matches          AgriProductRequestMatch[]
-  history          AgriProductRequestHistory[]
+  buyer   Farmer                      @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  matches AgriProductRequestMatch[]
+  history AgriProductRequestHistory[]
 
   @@index([buyerId])
   @@index([status])
   @@index([productName])
+  @@index([districtId], map: "agri_product_requests_district_idx")
+  @@index([dataEnvironment], map: "agri_product_requests_data_env_idx")
+  @@index([demoBatchId], map: "agri_product_requests_demo_batch_idx")
   @@map("agri_product_requests")
 }
 
 model AgriProductRequestMatch {
-  id            String             @id @default(uuid())
+  id            String   @id @default(uuid())
   requestId     String
   listingId     String
-  matchedBy     String?            // Admin / staff who created the match
-  status        String             @default("POTENTIAL") // "POTENTIAL" | "CONTACTED" | "VERIFIED" | "SELECTED" | "REJECTED"
+  matchedBy     String? // Admin / staff who created the match
+  status        String   @default("POTENTIAL") // "POTENTIAL" | "CONTACTED" | "VERIFIED" | "SELECTED" | "REJECTED"
   internalNotes String?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  request       AgriProductRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  listing       AgriProductListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  request AgriProductRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  listing AgriProductListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@index([requestId])
   @@index([listingId])
@@ -649,11 +729,11 @@ model AgriProductRequestHistory {
   requestId      String
   previousStatus AgriBazaarRequestStatus?
   newStatus      AgriBazaarRequestStatus
-  changedBy      String?                  // Staff user ID or 'SYSTEM' / 'BUYER'
-  internalNotes  String?                  // Optional staff internal note
+  changedBy      String? // Staff user ID or 'SYSTEM' / 'BUYER'
+  internalNotes  String? // Optional staff internal note
   createdAt      DateTime                 @default(now())
 
-  request        AgriProductRequest       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  request AgriProductRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([requestId])
   @@index([createdAt])
@@ -677,45 +757,45 @@ enum CollaborationReviewStatus {
 }
 
 model CollaborationRequest {
-  id                    String                          @id @default(uuid())
-  referenceId           String                          @unique
+  id                    String  @id @default(uuid())
+  referenceId           String  @unique
   companyName           String
   contactPerson         String
   officialEmail         String
   phoneNumber           String
   organizationType      String
   collaborationCategory String
-  country               String                          @default("India")
+  country               String  @default("India")
   state                 String
   cityDistrict          String?
   website               String?
-  proposalDescription   String                          @db.Text
-  expectedOutcomes      String?                         @db.Text
+  proposalDescription   String  @db.Text
+  expectedOutcomes      String? @db.Text
   documentUrl           String?
   documentName          String?
   documentSizeBytes     Int?
-  consentAgreed         Boolean                         @default(true)
+  consentAgreed         Boolean @default(true)
 
-  verificationStatus    CollaborationVerificationStatus @default(NOT_VERIFIED)
-  verificationNotes     String?                         @db.Text
-  verifiedByAdminId     String?
-  verifiedAt            DateTime?
+  verificationStatus CollaborationVerificationStatus @default(NOT_VERIFIED)
+  verificationNotes  String?                         @db.Text
+  verifiedByAdminId  String?
+  verifiedAt         DateTime?
 
-  reviewStatus          CollaborationReviewStatus       @default(NEW)
-  assignedReviewerId    String?
-  assignedReviewerName  String?
-  decisionNotes         String?                         @db.Text
-  rejectionReason       String?                         @db.Text
-  informationRequested  String?                         @db.Text
-  decidedByAdminId      String?
-  decidedAt             DateTime?
+  reviewStatus         CollaborationReviewStatus @default(NEW)
+  assignedReviewerId   String?
+  assignedReviewerName String?
+  decisionNotes        String?                   @db.Text
+  rejectionReason      String?                   @db.Text
+  informationRequested String?                   @db.Text
+  decidedByAdminId     String?
+  decidedAt            DateTime?
 
-  concurrencyVersion    Int                             @default(1)
-  submittedAt           DateTime                        @default(now())
-  updatedAt             DateTime                        @updatedAt
+  concurrencyVersion Int      @default(1)
+  submittedAt        DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  history               CollaborationAuditLog[]
-  notes                 CollaborationInternalNote[]
+  history CollaborationAuditLog[]
+  notes   CollaborationInternalNote[]
 
   @@index([reviewStatus])
   @@index([verificationStatus])
@@ -727,18 +807,18 @@ model CollaborationRequest {
 }
 
 model CollaborationAuditLog {
-  id            String               @id @default(uuid())
+  id            String   @id @default(uuid())
   requestId     String
   action        String
   previousState Json?
   newState      Json?
-  reason        String?              @db.Text
+  reason        String?  @db.Text
   actorId       String?
   actorName     String?
   actorRole     String?
-  createdAt     DateTime             @default(now())
+  createdAt     DateTime @default(now())
 
-  request       CollaborationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  request CollaborationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([requestId])
   @@index([createdAt])
@@ -746,15 +826,15 @@ model CollaborationAuditLog {
 }
 
 model CollaborationInternalNote {
-  id         String               @id @default(uuid())
+  id         String   @id @default(uuid())
   requestId  String
   authorId   String
   authorName String
   authorRole String
-  note       String               @db.Text
-  createdAt  DateTime             @default(now())
+  note       String   @db.Text
+  createdAt  DateTime @default(now())
 
-  request    CollaborationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  request CollaborationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([requestId])
   @@index([createdAt])
@@ -782,17 +862,17 @@ enum MessageContentType {
 }
 
 model ConversationSession {
-  id              String         @id @default(uuid())
-  farmerId        String
-  title           String?        @default("New Farm Consultation")
-  languageCode    String         @default("en")
-  isActive        Boolean        @default(true)
-  metadata        Json?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id           String   @id @default(uuid())
+  farmerId     String
+  title        String?  @default("New Farm Consultation")
+  languageCode String   @default("en")
+  isActive     Boolean  @default(true)
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  farmer          Farmer         @relation(fields: [farmerId], references: [id], onDelete: Cascade)
-  messages        ChatMessage[]
+  farmer   Farmer        @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
 
   @@index([farmerId])
   @@index([isActive])
@@ -801,19 +881,19 @@ model ConversationSession {
 }
 
 model ChatMessage {
-  id              String             @id @default(uuid())
-  sessionId       String
-  sender          MessageSender
-  contentType     MessageContentType @default(TEXT)
-  text            String             @db.Text
-  audioUrl        String?
-  imageUrl        String?
-  toolCalls       Json?
-  uiCards         Json?
-  tokensUsed      Int?               @default(0)
-  createdAt       DateTime           @default(now())
+  id          String             @id @default(uuid())
+  sessionId   String
+  sender      MessageSender
+  contentType MessageContentType @default(TEXT)
+  text        String             @db.Text
+  audioUrl    String?
+  imageUrl    String?
+  toolCalls   Json?
+  uiCards     Json?
+  tokensUsed  Int?               @default(0)
+  createdAt   DateTime           @default(now())
 
-  session         ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId])
   @@index([createdAt])
@@ -825,9 +905,9 @@ model ChatMessage {
 // ============================================================================
 
 model FarmerMemory {
-  id               String   @id @default(uuid())
-  farmerId         String   @unique
-  consentGiven     Boolean  @default(false)
+  id               String    @id @default(uuid())
+  farmerId         String    @unique
+  consentGiven     Boolean   @default(false)
   consentTimestamp DateTime?
   soilType         String?
   totalLandAcres   Float?
@@ -835,10 +915,10 @@ model FarmerMemory {
   farmLocationGps  Json?
   activeCrops      Json?
   facts            Json?
-  notes            String?  @db.Text
-  updatedAt        DateTime @updatedAt
+  notes            String?   @db.Text
+  updatedAt        DateTime  @updatedAt
 
-  farmer           Farmer   @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
 
   @@map("farmer_memories")
 }
@@ -870,7 +950,7 @@ model KnowledgeDocument {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
-  chunks          KnowledgeChunk[]
+  chunks KnowledgeChunk[]
 
   @@index([sourceType])
   @@index([applicableState])
@@ -878,14 +958,14 @@ model KnowledgeDocument {
 }
 
 model KnowledgeChunk {
-  id              String            @id @default(uuid())
-  documentId      String
-  content         String            @db.Text
-  metadata        Json?
-  chunkIndex      Int
-  createdAt       DateTime          @default(now())
+  id         String   @id @default(uuid())
+  documentId String
+  content    String   @db.Text
+  metadata   Json?
+  chunkIndex Int
+  createdAt  DateTime @default(now())
 
-  document        KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
   @@map("knowledge_chunks")
@@ -906,63 +986,77 @@ enum ProductCategory {
 }
 
 model ProductCatalog {
-  id                String          @id @default(uuid())
-  sku               String          @unique
-  name              String
-  brand             String
-  category          ProductCategory
-  technicalName     String?
-  npkRatio          String?
-  applicableCrops   String[]
-  dosageGuide       String?
-  packagingSize     String
-  unit              String
-  price             Float
-  mrp               Float
-  discountPercent   Float?          @default(0.0)
-  stockQuantity     Int             @default(100)
-  inStock           Boolean         @default(true)
-  imageUrls         String[]
-  description       String          @db.Text
-  usageInstructions String?         @db.Text
-  isOrganic         Boolean         @default(false)
-  rating            Float           @default(4.7)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  id                   String          @id @default(uuid())
+  sku                  String          @unique
+  name                 String
+  brand                String
+  category             ProductCategory
+  technicalName        String?
+  npkRatio             String?
+  applicableCrops      String[]
+  dosageGuide          String?
+  packagingSize        String
+  unit                 String
+  price                Float
+  mrp                  Float
+  discountPercent      Float?          @default(0.0)
+  stockQuantity        Int             @default(100)
+  inStock              Boolean         @default(true)
+  imageUrls            String[]
+  description          String          @db.Text
+  usageInstructions    String?         @db.Text
+  isOrganic            Boolean         @default(false)
+  rating               Float           @default(4.7)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  productType          String?
+  nutrientComposition  String?
+  grade                String?
+  supplierProviderId   String?
+  stockUnit            String?
+  availableDistrictIds String[]        @default([])
+  productStatus        String          @default("ACTIVE")
+  labelReference       String?
+  dataEnvironment      String          @default("PRODUCTION")
+  sourceType           String?
+  sourceReference      String?
+  demoBatchId          String?
 
-  cartItems         CartItem[]
-  orderItems        OrderItem[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
 
   @@index([category])
   @@index([inStock])
   @@index([name])
   @@index([technicalName])
+  @@index([dataEnvironment], map: "product_catalog_data_env_idx")
+  @@index([demoBatchId], map: "product_catalog_demo_batch_idx")
   @@map("product_catalog")
 }
 
 model Cart {
-  id          String     @id @default(uuid())
-  farmerId    String     @unique
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id        String   @id @default(uuid())
+  farmerId  String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  farmer      Farmer     @relation(fields: [farmerId], references: [id], onDelete: Cascade)
-  items       CartItem[]
+  farmer Farmer     @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  items  CartItem[]
 
   @@map("carts")
 }
 
 model CartItem {
-  id          String         @id @default(uuid())
-  cartId      String
-  productId   String
-  quantity    Int            @default(1)
-  unitPrice   Float
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id        String   @id @default(uuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+  unitPrice Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  cart        Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product     ProductCatalog @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product ProductCatalog @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([cartId, productId])
   @@index([cartId])
@@ -995,33 +1089,40 @@ enum PaymentMethod {
 }
 
 model Order {
-  id                 String              @id @default(uuid())
-  orderNumber        String              @unique
-  farmerId           String
-  totalAmount        Float
-  discountAmount     Float               @default(0.0)
-  deliveryFee        Float               @default(0.0)
-  finalAmount        Float
-  orderStatus        OrderStatus         @default(PLACED)
-  paymentStatus      PaymentStatus       @default(PENDING)
-  paymentMethod      PaymentMethod       @default(CASH_ON_DELIVERY)
-  shippingAddress    Json
-  notes              String?
-  placedAt           DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
+  id              String        @id @default(uuid())
+  orderNumber     String        @unique
+  farmerId        String
+  totalAmount     Float
+  discountAmount  Float         @default(0.0)
+  deliveryFee     Float         @default(0.0)
+  finalAmount     Float
+  orderStatus     OrderStatus   @default(PLACED)
+  paymentStatus   PaymentStatus @default(PENDING)
+  paymentMethod   PaymentMethod @default(CASH_ON_DELIVERY)
+  shippingAddress Json
+  notes           String?
+  placedAt        DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  districtId      String?
+  dataEnvironment String        @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
-  farmer             Farmer              @relation(fields: [farmerId], references: [id], onDelete: Cascade)
-  items              OrderItem[]
-  payments           PaymentTransaction[]
+  farmer   Farmer               @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  items    OrderItem[]
+  payments PaymentTransaction[]
 
   @@index([farmerId])
   @@index([orderStatus])
   @@index([orderNumber])
+  @@index([dataEnvironment], map: "orders_data_env_idx")
+  @@index([demoBatchId], map: "orders_demo_batch_idx")
   @@map("orders")
 }
 
 model OrderItem {
-  id          String         @id @default(uuid())
+  id          String @id @default(uuid())
   orderId     String
   productId   String
   productName String
@@ -1030,26 +1131,26 @@ model OrderItem {
   unitPrice   Float
   totalPrice  Float
 
-  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     ProductCatalog @relation(fields: [productId], references: [id], onDelete: Restrict)
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product ProductCatalog @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
   @@map("order_items")
 }
 
 model PaymentTransaction {
-  id                 String        @id @default(uuid())
-  orderId            String
-  transactionRef     String?       @unique
-  amount             Float
-  gateway            PaymentMethod
-  status             PaymentStatus @default(PENDING)
-  rawResponse        Json?
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+  id             String        @id @default(uuid())
+  orderId        String
+  transactionRef String?       @unique
+  amount         Float
+  gateway        PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  rawResponse    Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  order              Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  reconciliations    FinanceReconciliation[]
+  order           Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reconciliations FinanceReconciliation[]
 
   @@index([orderId])
   @@index([status])
@@ -1061,34 +1162,34 @@ model PaymentTransaction {
 // ============================================================================
 
 model MLModelRegistry {
-  id             String               @id @default(uuid())
-  modelKey       String               @unique
+  id             String   @id @default(uuid())
+  modelKey       String   @unique
   name           String
   version        String
   framework      String
   artifactPath   String
   accuracyMetric Float
   features       Json
-  isActive       Boolean              @default(true)
-  deployedAt     DateTime             @default(now())
+  isActive       Boolean  @default(true)
+  deployedAt     DateTime @default(now())
 
-  predictions    PredictionAuditLog[]
+  predictions PredictionAuditLog[]
 
   @@map("ml_model_registry")
 }
 
 model PredictionAuditLog {
-  id             String          @id @default(uuid())
-  modelId        String
-  farmerId       String?
-  inputFeatures  Json
-  outputLabel    String
-  confidence     Float
-  latencyMs      Int
-  createdAt      DateTime        @default(now())
+  id            String   @id @default(uuid())
+  modelId       String
+  farmerId      String?
+  inputFeatures Json
+  outputLabel   String
+  confidence    Float
+  latencyMs     Int
+  createdAt     DateTime @default(now())
 
-  model          MLModelRegistry @relation(fields: [modelId], references: [id], onDelete: Cascade)
-  farmer         Farmer?         @relation(fields: [farmerId], references: [id], onDelete: SetNull)
+  model  MLModelRegistry @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  farmer Farmer?         @relation(fields: [farmerId], references: [id], onDelete: SetNull)
 
   @@index([modelId])
   @@index([farmerId])
@@ -1104,14 +1205,14 @@ model PredictionAuditLog {
 // ============================================================================
 
 model RbacRole {
-  key         String               @id
+  key         String   @id
   name        String
   description String?
-  accountType String               @default("ADMIN")
-  isSystem    Boolean              @default(true)
-  isImmutable Boolean              @default(false)
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
+  accountType String   @default("ADMIN")
+  isSystem    Boolean  @default(true)
+  isImmutable Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   permissions RbacRolePermission[]
 
@@ -1119,17 +1220,17 @@ model RbacRole {
 }
 
 model RbacPermission {
-  key         String               @id
+  key         String   @id
   module      String
   action      String
   label       String
   description String?
-  founderOnly Boolean              @default(false)
-  sensitive   Boolean              @default(false)
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
+  founderOnly Boolean  @default(false)
+  sensitive   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  roles       RbacRolePermission[]
+  roles RbacRolePermission[]
 
   @@index([module])
   @@map("rbac_permissions")
@@ -1139,10 +1240,10 @@ model RbacRolePermission {
   roleKey       String
   permissionKey String
   grantedBy     String?
-  grantedAt     DateTime       @default(now())
+  grantedAt     DateTime @default(now())
 
-  role          RbacRole       @relation(fields: [roleKey], references: [key], onDelete: Cascade)
-  permission    RbacPermission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+  role       RbacRole       @relation(fields: [roleKey], references: [key], onDelete: Cascade)
+  permission RbacPermission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
 
   @@id([roleKey, permissionKey])
   @@index([permissionKey])
@@ -1176,25 +1277,763 @@ model AccessAuditLog {
 }
 
 model FinanceReconciliation {
-  id                   String             @id @default(uuid())
+  id                   String    @id @default(uuid())
   paymentTransactionId String
   proposedStatus       String
   amount               Float
   note                 String?
-  status               String             @default("SUBMITTED")
+  status               String    @default("SUBMITTED")
   submittedById        String
   submittedByRole      String
   reviewedById         String?
   reviewedByRole       String?
   reviewNote           String?
   reviewedAt           DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  paymentTransaction   PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Cascade)
+  paymentTransaction PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Cascade)
 
   @@index([paymentTransactionId])
   @@index([status])
   @@index([submittedById])
   @@map("finance_reconciliations")
+}
+
+// ============================================================================
+// FIELD OPERATIONS ASSETS — machinery fleet & labour groups (owner: field-service)
+// Apply with api-gateway/prisma/migrations-sql/20261201_field_assets.sql
+// ============================================================================
+
+model MachineryAsset {
+  id                 String   @id @default(uuid())
+  code               String   @unique
+  name               String
+  category           String
+  imageUrl           String?
+  village            String?
+  district           String
+  state              String   @default("Telangana")
+  rate               Float
+  rateUnit           String   @default("per Hour")
+  horsepower         String?
+  implementsAttached String?
+  yearModel          String?
+  ownerName          String
+  ownerPhone         String
+  operatorIncluded   Boolean  @default(true)
+  status             String   @default("AVAILABLE")
+  rating             Float    @default(0)
+  notes              String?
+  createdById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  providerId         String?
+  districtId         String?
+  mandalId           String?
+  villageId          String?
+  coverageVillageIds String[] @default([])
+  model              String?
+  specifications     String?
+  capacity           String?
+  serviceType        String?
+  listingStatus      String   @default("PUBLISHED")
+  dataEnvironment    String   @default("PRODUCTION")
+  sourceType         String?
+  sourceReference    String?
+  demoBatchId        String?
+
+  provider ServiceProvider?   @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  bookings MachineryBooking[]
+
+  @@index([status])
+  @@index([category])
+  @@index([district])
+  @@index([districtId], map: "machinery_assets_district_id_idx")
+  @@index([dataEnvironment], map: "machinery_assets_data_env_idx")
+  @@index([demoBatchId], map: "machinery_assets_demo_batch_idx")
+  @@map("machinery_assets")
+}
+
+model LabourGroup {
+  id                  String   @id @default(uuid())
+  code                String   @unique
+  name                String
+  imageUrl            String?
+  village             String?
+  district            String
+  state               String   @default("Telangana")
+  workersCount        Int      @default(1)
+  wageType            String   @default("Daily Wage")
+  dailyWage           Float?
+  crops               String?
+  specialization      String?
+  experienceYears     Int      @default(0)
+  leaderName          String
+  leaderPhone         String
+  status              String   @default("AVAILABLE")
+  rating              Float    @default(0)
+  notes               String?
+  createdById         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  providerId          String?
+  districtId          String?
+  mandalId            String?
+  villageId           String?
+  coverageVillageIds  String[] @default([])
+  skills              String[] @default([])
+  supportedCrops      String[] @default([])
+  availability        String?
+  verificationStatus  String   @default("UNVERIFIED")
+  capacityAcresPerDay Float?
+  dataEnvironment     String   @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
+
+  provider         ServiceProvider?       @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  capacityRecords  LabourCapacityRecord[]
+  assignedRequests LabourRequest[]
+
+  @@index([status])
+  @@index([district])
+  @@index([districtId], map: "labour_groups_district_id_idx")
+  @@index([dataEnvironment], map: "labour_groups_data_env_idx")
+  @@index([demoBatchId], map: "labour_groups_demo_batch_idx")
+  @@map("labour_groups")
+}
+
+// ============================================================================
+// DISTRICT OPERATIONS — geography, district administration, farms & crops,
+// soil, advisory, field visits, support, machinery bookings, providers.
+// Owner: field-service. Apply with prisma/migrations-sql/20261202_district_operations.sql
+// Geography references (districtId / mandalId / villageId) are enforced as
+// foreign keys in SQL and kept as scalars here to avoid relation sprawl.
+// Provenance on every operational row: dataEnvironment (DEMO|TEST|PRODUCTION),
+// sourceType, sourceReference, demoBatchId.
+// ============================================================================
+
+model DemoDatasetBatch {
+  id          String   @id
+  label       String
+  environment String   @default("DEMO")
+  seedVersion String
+  districtId  String?
+  status      String   @default("ACTIVE")
+  summary     Json?
+  createdBy   String?
+  seededAt    DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@map("demo_dataset_batches")
+}
+
+model GeoState {
+  id          String   @id
+  code        String   @unique
+  name        String
+  countryCode String   @default("IN")
+  countryName String   @default("India")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  districts GeoDistrict[]
+
+  @@map("geo_states")
+}
+
+model GeoDistrict {
+  id                        String    @id
+  code                      String    @unique
+  name                      String
+  stateId                   String
+  headquarters              String?
+  areaSqKm                  Float?
+  publishedRevenueDivisions Int?
+  publishedRevenueMandals   Int?
+  publishedGramPanchayats   Int?
+  operationalStatus         String    @default("PLANNED")
+  launchedAt                DateTime?
+  notes                     String?
+  sourceType                String?
+  sourceReference           String?
+  verifiedAt                DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @default(now()) @updatedAt
+
+  state            GeoState                  @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  revenueDivisions GeoRevenueDivision[]
+  mandals          GeoMandal[]
+  villages         GeoVillage[]
+  serviceConfigs   DistrictServiceConfig[]
+  staffAssignments DistrictStaffAssignment[]
+
+  @@unique([stateId, name], map: "geo_districts_state_name_key")
+  @@map("geo_districts")
+}
+
+model GeoRevenueDivision {
+  id              String   @id
+  code            String   @unique
+  name            String
+  districtId      String
+  sourceReference String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  district GeoDistrict @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  mandals  GeoMandal[]
+
+  @@map("geo_revenue_divisions")
+}
+
+model GeoMandal {
+  id                String    @id
+  code              String    @unique
+  name              String
+  slug              String
+  districtId        String
+  revenueDivisionId String?
+  portalListCode    Int?
+  villageListStatus String    @default("NOT_IMPORTED")
+  isActive          Boolean   @default(true)
+  sourceType        String?
+  sourceReference   String?
+  verifiedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  district        GeoDistrict         @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  revenueDivision GeoRevenueDivision? @relation(fields: [revenueDivisionId], references: [id], onDelete: SetNull)
+  villages        GeoVillage[]
+
+  @@unique([districtId, name], map: "geo_mandals_district_name_key")
+  @@map("geo_mandals")
+}
+
+model GeoVillage {
+  id              String    @id
+  officialCode    String?
+  codeScheme      String    @default("DISTRICT_PORTAL_PUBLISHED")
+  name            String
+  mandalId        String
+  districtId      String
+  isActive        Boolean   @default(true)
+  sourceType      String?
+  sourceReference String?
+  verifiedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  mandal   GeoMandal   @relation(fields: [mandalId], references: [id], onDelete: Restrict)
+  district GeoDistrict @relation(fields: [districtId], references: [id], onDelete: Restrict)
+
+  @@unique([mandalId, name], map: "geo_villages_mandal_name_key")
+  @@unique([codeScheme, officialCode], map: "geo_villages_official_code_key")
+  @@index([districtId], map: "geo_villages_district_idx")
+  @@map("geo_villages")
+}
+
+model GeoAlias {
+  id              String   @id
+  entityType      String
+  entityId        String
+  alias           String
+  normalizedAlias String
+  source          String?
+  createdAt       DateTime @default(now())
+
+  @@unique([entityType, entityId, normalizedAlias], map: "geo_aliases_entity_alias_key")
+  @@index([entityType, normalizedAlias], map: "geo_aliases_lookup_idx")
+  @@map("geo_aliases")
+}
+
+model DistrictServiceConfig {
+  id               String   @id
+  districtId       String
+  serviceKey       String
+  status           String   @default("DISABLED")
+  commercialStatus String   @default("NOT_LAUNCHED")
+  notes            String?
+  updatedById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now()) @updatedAt
+
+  district GeoDistrict @relation(fields: [districtId], references: [id], onDelete: Cascade)
+
+  @@unique([districtId, serviceKey], map: "district_service_configs_key")
+  @@map("district_service_configs")
+}
+
+model DistrictStaffAssignment {
+  id             String   @id
+  districtId     String
+  staffId        String
+  accountType    String
+  assignmentRole String   @default("STAFF")
+  assignedById   String?
+  createdAt      DateTime @default(now())
+
+  district GeoDistrict @relation(fields: [districtId], references: [id], onDelete: Cascade)
+
+  @@unique([districtId, staffId], map: "district_staff_assignments_key")
+  @@index([staffId], map: "district_staff_assignments_staff_idx")
+  @@map("district_staff_assignments")
+}
+
+model AgriMasterValue {
+  id        String   @id
+  listKey   String
+  value     String
+  label     String
+  labelTe   String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([listKey, value], map: "agri_master_values_key")
+  @@map("agri_master_values")
+}
+
+model OpsActivityLog {
+  id         String   @id
+  entityType String
+  entityId   String
+  districtId String?
+  action     String
+  fromStatus String?
+  toStatus   String?
+  channel    String?
+  note       String?
+  actorId    String?
+  actorRole  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId], map: "ops_activity_logs_entity_idx")
+  @@index([createdAt], map: "ops_activity_logs_created_idx")
+  @@map("ops_activity_logs")
+}
+
+model ServiceProvider {
+  id                 String   @id
+  code               String   @unique
+  providerType       String
+  displayName        String
+  districtId         String
+  mandalId           String?
+  villageId          String?
+  coverageVillageIds String[] @default([])
+  verificationStatus String   @default("UNVERIFIED")
+  contactStatus      String   @default("NOT_CONTACTED")
+  status             String   @default("ACTIVE")
+  expertId           String?
+  notes              String?
+  dataEnvironment    String   @default("PRODUCTION")
+  sourceType         String?
+  sourceReference    String?
+  demoBatchId        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
+
+  labourGroups LabourGroup[]
+  machinery    MachineryAsset[]
+  bookings     MachineryBooking[]
+
+  @@index([districtId, providerType], map: "service_providers_district_type_idx")
+  @@index([dataEnvironment], map: "service_providers_data_env_idx")
+  @@index([demoBatchId], map: "service_providers_demo_batch_idx")
+  @@map("service_providers")
+}
+
+model Crop {
+  id                  String   @id
+  code                String   @unique
+  name                String   @unique
+  nameTe              String?
+  category            String
+  scientificName      String?
+  seasons             String[] @default([])
+  typicalDurationDays Int?
+  suitableSoilTypes   String[] @default([])
+  waterRequirement    String?
+  growthStages        String[] @default([])
+  commonIssues        String[] @default([])
+  advisoryCategories  String[] @default([])
+  knowledgeReferences String[] @default([])
+  verificationStatus  String   @default("PENDING_VERIFICATION")
+  status              String   @default("ACTIVE")
+  dataEnvironment     String   @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @default(now()) @updatedAt
+
+  cycles CropCycle[]
+
+  @@index([dataEnvironment], map: "crops_data_env_idx")
+  @@index([demoBatchId], map: "crops_demo_batch_idx")
+  @@map("crops")
+}
+
+model Farm {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  farmerId        String
+  name            String
+  districtId      String
+  mandalId        String
+  villageId       String
+  areaAcres       Float
+  irrigationType  String?
+  soilType        String?
+  landTenure      String?
+  locationNote    String?
+  status          String   @default("ACTIVE")
+  dataEnvironment String   @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  farmer     Farmer      @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  cropCycles CropCycle[]
+  soilTests  SoilTest[]
+
+  @@index([farmerId], map: "farms_farmer_idx")
+  @@index([districtId, mandalId, villageId], map: "farms_geo_idx")
+  @@index([dataEnvironment], map: "farms_data_env_idx")
+  @@index([demoBatchId], map: "farms_demo_batch_idx")
+  @@map("farms")
+}
+
+model CropCycle {
+  id                  String    @id @default(uuid())
+  code                String    @unique
+  farmId              String
+  farmerId            String
+  cropId              String
+  districtId          String
+  season              String
+  year                Int
+  sowingDate          DateTime? @db.Date
+  expectedHarvestDate DateTime? @db.Date
+  actualHarvestDate   DateTime? @db.Date
+  areaAcres           Float
+  irrigationMethod    String?
+  growthStage         String    @default("LAND_PREPARATION")
+  status              String    @default("PLANNED")
+  notes               String?
+  dataEnvironment     String    @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @default(now()) @updatedAt
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  crop Crop @relation(fields: [cropId], references: [id], onDelete: Restrict)
+
+  @@index([farmId], map: "crop_cycles_farm_idx")
+  @@index([farmerId], map: "crop_cycles_farmer_idx")
+  @@index([districtId, status], map: "crop_cycles_district_status_idx")
+  @@index([dataEnvironment], map: "crop_cycles_data_env_idx")
+  @@index([demoBatchId], map: "crop_cycles_demo_batch_idx")
+  @@map("crop_cycles")
+}
+
+model SoilTest {
+  id                String    @id @default(uuid())
+  code              String    @unique
+  sampleId          String    @unique(map: "soil_tests_sample_key")
+  farmerId          String
+  farmId            String
+  districtId        String
+  mandalId          String
+  villageId         String
+  sampledAt         DateTime? @db.Date
+  testedAt          DateTime? @db.Date
+  testingSource     String?
+  testingSourceType String    @default("UNKNOWN")
+  labVerified       Boolean   @default(false)
+  ph                Float?
+  ecDsM             Float?
+  organicCarbonPct  Float?
+  nitrogenKgHa      Float?
+  phosphorusKgHa    Float?
+  potassiumKgHa     Float?
+  sulphurPpm        Float?
+  zincPpm           Float?
+  ironPpm           Float?
+  boronPpm          Float?
+  manganesePpm      Float?
+  copperPpm         Float?
+  soilType          String?
+  reportUrl         String?
+  reviewStatus      String    @default("PENDING_REVIEW")
+  reviewedById      String?
+  reviewedAt        DateTime?
+  reviewNotes       String?
+  followUpDueDate   DateTime? @db.Date
+  previousTestId    String?
+  dataEnvironment   String    @default("PRODUCTION")
+  sourceType        String?
+  sourceReference   String?
+  demoBatchId       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId], map: "soil_tests_farm_idx")
+  @@index([districtId, reviewStatus], map: "soil_tests_review_idx")
+  @@index([dataEnvironment], map: "soil_tests_data_env_idx")
+  @@index([demoBatchId], map: "soil_tests_demo_batch_idx")
+  @@map("soil_tests")
+}
+
+model AdvisoryCase {
+  id                  String    @id @default(uuid())
+  code                String    @unique
+  farmerId            String
+  farmId              String?
+  cropCycleId         String?
+  districtId          String
+  mandalId            String
+  villageId           String
+  category            String
+  subject             String
+  description         String?
+  imageUrls           String[]  @default([])
+  priority            String    @default("MEDIUM")
+  status              String    @default("NEW")
+  assignedExpertId    String?
+  recommendedAction   String?
+  supportingReference String?
+  expertReview        String?
+  diagnosisStatus     String    @default("UNCONFIRMED")
+  followUpDate        DateTime? @db.Date
+  resolvedAt          DateTime?
+  createdById         String?
+  dataEnvironment     String    @default("PRODUCTION")
+  sourceType          String?
+  sourceReference     String?
+  demoBatchId         String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @default(now()) @updatedAt
+
+  farmer         Farmer  @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  assignedExpert Expert? @relation(fields: [assignedExpertId], references: [id], onDelete: SetNull)
+
+  @@index([farmerId], map: "advisory_cases_farmer_idx")
+  @@index([assignedExpertId], map: "advisory_cases_expert_idx")
+  @@index([districtId, status], map: "advisory_cases_status_idx")
+  @@index([dataEnvironment], map: "advisory_cases_data_env_idx")
+  @@index([demoBatchId], map: "advisory_cases_demo_batch_idx")
+  @@map("advisory_cases")
+}
+
+model AgriRecommendation {
+  id                 String    @id @default(uuid())
+  code               String    @unique
+  farmerId           String
+  farmId             String?
+  cropCycleId        String?
+  soilTestId         String?
+  advisoryCaseId     String?
+  productId          String?
+  districtId         String
+  recommendationType String
+  growthStage        String?
+  issue              String?
+  recommendationText String
+  doseText           String?
+  referenceSource    String?
+  approvalStatus     String    @default("DRAFT")
+  createdById        String?
+  approvedById       String?
+  approvedAt         DateTime?
+  rejectionReason    String?
+  dataEnvironment    String    @default("PRODUCTION")
+  sourceType         String?
+  sourceReference    String?
+  demoBatchId        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+
+  @@index([farmerId], map: "agri_recommendations_farmer_idx")
+  @@index([districtId, approvalStatus], map: "agri_recommendations_approval_idx")
+  @@index([dataEnvironment], map: "agri_recommendations_data_env_idx")
+  @@index([demoBatchId], map: "agri_recommendations_demo_batch_idx")
+  @@map("agri_recommendations")
+}
+
+model FieldVisit {
+  id                     String    @id @default(uuid())
+  code                   String    @unique
+  farmerId               String
+  farmId                 String?
+  districtId             String
+  mandalId               String
+  villageId              String
+  assignedStaffId        String?
+  assignedExpertId       String?
+  advisoryCaseId         String?
+  purpose                String
+  scheduledDate          DateTime  @db.Date
+  actualVisitDate        DateTime? @db.Date
+  status                 String    @default("SCHEDULED")
+  observations           String?
+  cropCondition          String?
+  soilObservations       String?
+  farmerRequirements     String?
+  recommendations        String?
+  imageUrls              String[]  @default([])
+  followUpDate           DateTime? @db.Date
+  nextAction             String?
+  awaitingExpertFollowUp Boolean   @default(false)
+  dataEnvironment        String    @default("PRODUCTION")
+  sourceType             String?
+  sourceReference        String?
+  demoBatchId            String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @default(now()) @updatedAt
+
+  farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@index([farmerId], map: "field_visits_farmer_idx")
+  @@index([districtId, scheduledDate], map: "field_visits_schedule_idx")
+  @@index([dataEnvironment], map: "field_visits_data_env_idx")
+  @@index([demoBatchId], map: "field_visits_demo_batch_idx")
+  @@map("field_visits")
+}
+
+model SupportTicket {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  farmerId        String
+  districtId      String
+  mandalId        String?
+  villageId       String?
+  category        String
+  subject         String
+  description     String?
+  priority        String    @default("MEDIUM")
+  status          String    @default("OPEN")
+  channel         String?
+  assignedStaffId String?
+  relatedType     String?
+  relatedId       String?
+  resolutionNotes String?
+  resolvedAt      DateTime?
+  dataEnvironment String    @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@index([districtId, status], map: "support_tickets_status_idx")
+  @@index([farmerId], map: "support_tickets_farmer_idx")
+  @@index([dataEnvironment], map: "support_tickets_data_env_idx")
+  @@index([demoBatchId], map: "support_tickets_demo_batch_idx")
+  @@map("support_tickets")
+}
+
+model ExpertProfile {
+  id                 String   @id @default(uuid())
+  code               String   @unique
+  expertId           String
+  districtId         String
+  experienceCategory String?
+  supportedCrops     String[] @default([])
+  supportedMandalIds String[] @default([])
+  languages          String[] @default([])
+  consultationTypes  String[] @default([])
+  availability       String   @default("AVAILABLE")
+  verificationStatus String   @default("UNVERIFIED")
+  dataEnvironment    String   @default("PRODUCTION")
+  sourceType         String?
+  sourceReference    String?
+  demoBatchId        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
+
+  expert Expert @relation(fields: [expertId], references: [id], onDelete: Cascade)
+
+  @@unique([expertId, districtId], map: "expert_profiles_expert_district_key")
+  @@index([dataEnvironment], map: "expert_profiles_data_env_idx")
+  @@index([demoBatchId], map: "expert_profiles_demo_batch_idx")
+  @@map("expert_profiles")
+}
+
+model LabourCapacityRecord {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  labourGroupId    String
+  districtId       String
+  skill            String
+  workersAvailable Int
+  periodStart      DateTime @db.Date
+  periodEnd        DateTime @db.Date
+  availability     String   @default("AVAILABLE")
+  notes            String?
+  dataEnvironment  String   @default("PRODUCTION")
+  sourceType       String?
+  sourceReference  String?
+  demoBatchId      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now()) @updatedAt
+
+  labourGroup LabourGroup @relation(fields: [labourGroupId], references: [id], onDelete: Cascade)
+
+  @@index([labourGroupId], map: "labour_capacity_records_group_idx")
+  @@index([dataEnvironment], map: "labour_capacity_records_data_env_idx")
+  @@index([demoBatchId], map: "labour_capacity_records_demo_batch_idx")
+  @@map("labour_capacity_records")
+}
+
+model MachineryBooking {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  farmerId        String
+  farmId          String?
+  machineryId     String?
+  providerId      String?
+  districtId      String
+  mandalId        String?
+  villageId       String?
+  serviceRequired String
+  machineCategory String
+  requestedDate   DateTime  @db.Date
+  durationValue   Float?
+  durationUnit    String?
+  farmAreaAcres   Float?
+  expectedCost    Float?
+  status          String    @default("REQUESTED")
+  notes           String?
+  assignedById    String?
+  completedAt     DateTime?
+  cancelReason    String?
+  dataEnvironment String    @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  farmer    Farmer           @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  machinery MachineryAsset?  @relation(fields: [machineryId], references: [id], onDelete: SetNull)
+  provider  ServiceProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([districtId, status], map: "machinery_bookings_status_idx")
+  @@index([farmerId], map: "machinery_bookings_farmer_idx")
+  @@index([dataEnvironment], map: "machinery_bookings_data_env_idx")
+  @@index([demoBatchId], map: "machinery_bookings_demo_batch_idx")
+  @@map("machinery_bookings")
 }

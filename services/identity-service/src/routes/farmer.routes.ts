@@ -20,12 +20,31 @@ const updateFarmerSchema = z.object({
   }),
 });
 
+const createFarmerSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+    phoneNumber: z.string().min(10, 'Phone number is required').max(16),
+    village: z.string().max(120).optional(),
+    district: z.string().max(120).optional(),
+    state: z.string().max(120).optional(),
+    landAcres: z.number().nonnegative().max(10000).optional(),
+    primaryCrop: z.string().max(80).optional(),
+    languageCode: z.enum(['en', 'te', 'hi', 'kn']).optional(),
+  }),
+});
+
 // Farmer self-profile
 router.get('/me', requireAuth, FarmerController.getMe);
 router.patch('/me', requireAuth, validateRequest(updateFarmerSchema), FarmerController.updateMe);
 
 // Admin/Expert: list all farmers with pagination, search, filters
 router.get('/', requireAuth, requirePermission('farmers.view'), FarmerController.listAll);
+
+// Staff-assisted farmer registration
+router.post('/', requireAuth, requirePermission('farmers.create'), validateRequest(createFarmerSchema), FarmerController.createByStaff);
+
+// Filter options for the staff directory (distinct districts, states and crops)
+router.get('/facets', requireAuth, requirePermission('farmers.view'), FarmerController.facets);
 
 // Admin/Expert: 360-degree farmer dossier
 router.get('/:id', requireAuth, requirePermission('farmers.view'), FarmerController.getById);
