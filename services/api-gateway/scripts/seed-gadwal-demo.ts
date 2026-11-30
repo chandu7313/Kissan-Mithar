@@ -871,7 +871,7 @@ async function main() {
       }
       await tx.demoDatasetBatch.update({ where: { id: BATCH_ID }, data: { summary: { lastRunAt: new Date().toISOString(), counts: summary } } });
     },
-    { timeout: 180_000, maxWait: 20_000 }
+    { timeout: Number(process.env.DB_TX_TIMEOUT_MS) || 180_000, maxWait: 20_000 }
   );
 
   console.log(`\n🌾 Gadwal demo dataset — batch ${BATCH_ID} (environment ${ENV})`);
@@ -905,7 +905,7 @@ async function runCleanup(p: any) {
       for (const m of order) counts[m] = (await tx[m].deleteMany({ where })).count; // orders cascade to items & payments
       await tx.demoDatasetBatch.update({ where: { id: BATCH_ID }, data: { status: 'CLEANED', summary: { cleanedAt: new Date().toISOString(), deleted: counts } } });
     },
-    { timeout: 180_000 }
+    { timeout: Number(process.env.DB_TX_TIMEOUT_MS) || 180_000, maxWait: 20_000 }
   );
   console.log(`🧹 Removed demo batch ${BATCH_ID}:`, counts);
   await p.$disconnect();
