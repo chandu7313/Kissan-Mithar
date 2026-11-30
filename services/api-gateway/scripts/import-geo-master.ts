@@ -205,7 +205,7 @@ async function main() {
       await tx.crop.upsert({ where: { id: `CROP-${c.code}` }, update: data, create: { id: `CROP-${c.code}`, code: c.code, ...data } });
       bump('crops');
     }
-  }, { timeout: 120_000 });
+  }, { timeout: Number(process.env.DB_TX_TIMEOUT_MS) || 120_000, maxWait: 20_000 });
 
   // Alias collision report: one alias must resolve to exactly one mandal within a district
   const collisions = await prisma.$queryRaw<Array<{ normalizedAlias: string; n: bigint }>>`
