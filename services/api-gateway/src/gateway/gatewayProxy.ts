@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { DATA_ENVIRONMENT_HEADER, parseDataEnvironment, serializeDistrictScope } from '../rbac/catalog.js';
 import { logger } from '../config/logger.js';
 import { env } from '../config/env.js';
 import { AuthenticatedRequest } from '../types/index.js';
@@ -63,7 +64,11 @@ export const createGatewayProxy = (options: GatewayProxyOptions) => {
       // Authoritative role & permissions from the database (not the token claim)
       if (principal.roleKey) forwardHeaders['x-user-staff-role'] = principal.roleKey;
       forwardHeaders['x-user-permissions'] = [...principal.permissions].join(',');
+      forwardHeaders['x-user-districts'] = serializeDistrictScope(principal.districtScope);
     }
+    // Which data environment a read should show (DEMO / TEST / PRODUCTION). Normalised
+    // here so services only ever see one of the three values; never mixes environments.
+    forwardHeaders[DATA_ENVIRONMENT_HEADER] = parseDataEnvironment(req.headers[DATA_ENVIRONMENT_HEADER]);
 
     const idempotencyKey =
       typeof req.headers['idempotency-key'] === 'string' ? req.headers['idempotency-key'] : undefined;

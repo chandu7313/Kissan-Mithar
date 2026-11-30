@@ -302,4 +302,16 @@ export class ServiceOperationsApi {
     const res = await apiClient.patch(`/labour-requests/${id}/status`, { status });
     return res.data?.data;
   }
+
+  static async addLabourAllocations(
+    id: string,
+    allocations: Array<{ labourerName: string; labourerPhone?: string; skillset?: string; dailyWage?: number; notes?: string; isConfirmed?: boolean }>
+  ): Promise<any> {
+    const res = await apiClient.post(`/labour-requests/${id}/allocations`, { allocations });
+    return res.data?.data;
+  }
+
+  static async removeLabourAllocation(id: string, allocationId: string): Promise<void> {
+    await apiClient.delete(`/labour-requests/${id}/allocations/${allocationId}`);
+  }
 }

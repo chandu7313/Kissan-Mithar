@@ -21,6 +21,10 @@
 
 ---
 
+## 🗺️ District Operations (Jogulamba Gadwal pilot)
+
+District-scoped operations — official geography (13 mandals, 203 villages), district administration, farms & crop cycles, soil, advisory, field visits, labour, machinery, procurement and support — with strict demo/production separation. See [`docs/district-ops/`](docs/district-ops/IMPLEMENTATION_REPORT.md) (start with the implementation report and the seeding guide).
+
 ## 📖 Table of Contents
 - [🌟 Key Capabilities](#-key-capabilities)
   - [1. Mobile Application (`kissan_mithar_app`)](#1-mobile-application-kissan_mithar_app)

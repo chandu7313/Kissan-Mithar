@@ -70,6 +70,8 @@ export interface PaymentTransactionRecord {
   transactionRef: string | null;
   rawResponse?: unknown;
   createdAt: Date;
+  /** Environment of the parent order (DEMO / TEST / PRODUCTION). */
+  dataEnvironment?: string;
 }
 
 export interface ReconciliationRecord {
@@ -106,6 +108,8 @@ export interface RbacRepository {
   findStaff(id: string, hint?: StaffAccountType): Promise<StaffAccount | null>;
   /** `null` when the role has never been seeded → caller falls back to catalog defaults. */
   getRolePermissions(roleKey: string): Promise<string[] | null>;
+  /** District ids the staff account is assigned to (district_staff_assignments). */
+  getStaffDistrictIds(staffId: string): Promise<string[]>;
 
   // --- administration -----------------------------------------------------
   listRoles(): Promise<RoleRecord[]>;
@@ -123,8 +127,9 @@ export interface RbacRepository {
   getAssignedExpertId(type: ScopedResourceType, id: string): Promise<{ exists: boolean; expertId: string | null }>;
 
   // --- finance reconciliation workflow ------------------------------------
-  financeSummary(): Promise<FinanceSummary>;
-  listPaymentTransactions(limit: number): Promise<PaymentTransactionRecord[]>;
+  /** Finance views never mix environments; `env` defaults to PRODUCTION. */
+  financeSummary(env?: string): Promise<FinanceSummary>;
+  listPaymentTransactions(limit: number, env?: string): Promise<PaymentTransactionRecord[]>;
   getPaymentTransaction(id: string): Promise<PaymentTransactionRecord | null>;
   listReconciliations(limit: number): Promise<ReconciliationRecord[]>;
   getReconciliation(id: string): Promise<ReconciliationRecord | null>;

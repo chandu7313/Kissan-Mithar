@@ -32,14 +32,15 @@ enum AuthAction {
 
 /// Scoped read-only projection until Identity Service internal API extraction (Stage 5)
 model Farmer {
-  id           String   @id @default(uuid())
-  phoneNumber  String   @unique
-  name         String
-  village      String?
-  district     String?
-  primaryCrop  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String   @id @default(uuid())
+  phoneNumber     String   @unique
+  name            String
+  village         String?
+  district        String?
+  primaryCrop     String?
+  dataEnvironment String   @default("PRODUCTION")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   notifications Notification[]
   devices       Device[]

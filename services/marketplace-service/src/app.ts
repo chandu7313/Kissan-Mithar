@@ -1,4 +1,5 @@
 import express, { Express, Router, Request, Response } from 'express';
+import { districtProcurementRouter } from './routes/districtProcurement.routes.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
@@ -69,6 +70,7 @@ export const createApp = (): Express => {
   api.use('/commerce', commerceRoutes);
   api.use('/mandi-prices', mandiRoutes);
   api.use('/agri-bazaar', agriBazaarRoutes);
+  api.use('/district-ops/procurement', districtProcurementRouter);
   api.use('/crop-buying-selling', agriBazaarRoutes);
   app.use(env.API_PREFIX, api);
 

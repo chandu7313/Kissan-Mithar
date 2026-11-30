@@ -66,7 +66,7 @@ export class LabourService {
     // 1. Verify farmer exists
     const farmer = await prisma.farmer.findUnique({
       where: { id: dto.farmerId },
-      select: { id: true, name: true, phoneNumber: true, village: true, state: true },
+      select: { id: true, name: true, phoneNumber: true, village: true, state: true, districtId: true, mandalId: true, villageId: true, dataEnvironment: true, demoBatchId: true },
     });
 
     if (!farmer) {
@@ -94,6 +94,13 @@ export class LabourService {
     const request = await prisma.labourRequest.create({
       data: {
         farmerId: dto.farmerId,
+        // District & environment follow the farmer so the request appears in the right district views
+        districtId: farmer.districtId,
+        mandalId: farmer.mandalId,
+        villageId: farmer.villageId,
+        dataEnvironment: farmer.dataEnvironment,
+        demoBatchId: farmer.demoBatchId,
+        sourceType: farmer.dataEnvironment === 'PRODUCTION' ? 'USER_SUBMITTED_DATA' : 'SYNTHETIC_DEMO_DATA',
         taskType: dto.taskType || 'OTHER',
         taskDescription: dto.taskDescription || dto.voiceText || 'Labour requirement submitted by farmer',
         cropType: dto.cropType,

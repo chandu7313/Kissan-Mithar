@@ -117,9 +117,17 @@ router.use('/experts', requireAuth, policy, fieldProxy);
 router.use('/consultations', requireAuth, policy, fieldProxy);
 router.use('/labour-requests', optionalAuth, policy, fieldProxy);
 router.use('/labour-help', optionalAuth, policy, fieldProxy);
+router.use('/machinery', requireAuth, policy, fieldProxy);
+router.use('/labour-groups', requireAuth, policy, fieldProxy);
 router.use('/collaborations', optionalAuth, policy, fieldProxy);
 router.use('/partnerships', optionalAuth, policy, fieldProxy);
 router.use('/admin/collaborations', requireAuth, policy, fieldProxy);
+// District operations (geography, district admin, farms, soil, advisory, visits, support, bookings)
+router.use('/geo', requireAuth, policy, fieldProxy);
+router.use('/districts', requireAuth, policy, fieldProxy);
+// Procurement desk is owned by marketplace-service (single-writer rule) — must precede /district-ops
+router.use('/district-ops/procurement', requireAuth, policy, marketplaceProxy);
+router.use('/district-ops', requireAuth, policy, fieldProxy);
 
 // 5. Marketplace Service Routes (port 4013)
 router.use('/mandi-prices', optionalAuth, policy, marketplaceProxy);

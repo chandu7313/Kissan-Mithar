@@ -1,1190 +1,568 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DistrictDashboard } from '../../components/districtOps/DistrictDashboard.js';
 import {
-  Users,
   Activity,
-  MessageSquare,
-  ShoppingBag,
-  TrendingUp,
-  TrendingDown,
-  Sun,
-  ChevronDown,
   ArrowRight,
-  Sprout,
-  CheckCircle2,
-  Package,
+  Bug,
+  CloudRain,
+  CloudSun,
+  Droplets,
   HardHat,
+  Leaf,
+  MapPin,
+  Megaphone,
+  PhoneCall,
   RefreshCw,
+  ShoppingCart,
+  Sprout,
+  Sun,
+  TreeDeciduous,
+  UserPlus,
+  Users,
+  Wind,
 } from 'lucide-react';
-import { AnalyticsApi, ExecutiveSummary } from '../../api/analytics.api.js';
-import { AuthStore } from '../../services/authStore.js';
+import { AnalyticsApi, ExecutiveSummary, InsightsApi, TrendsResponse, WeatherSnapshot } from '../../api/analytics.api.js';
+import { FarmerApi, FarmerListItem } from '../../api/farmer.api.js';
+import { useAccess } from '../../context/AccessContext.js';
+import {
+  AreaChart,
+  Avatar,
+  BarList,
+  Button,
+  Card,
+  CardHeader,
+  DonutChart,
+  EmptyState,
+  KpiCard,
+  Segmented,
+  Skeleton,
+  StatusBadge,
+  Table,
+  Timeline,
+  emitIntent,
+  errorMessage,
+  formatDate,
+  formatNumber,
+  timeAgo,
+} from '../../components/ui/index.js';
 
 interface Props {
   onNavigateToRequests: () => void;
   onNavigateToConsultations: () => void;
-  onNavigateToFarmers?: () => void;
-  onNavigateToServices?: () => void;
-  onNavigateToBazaar?: () => void;
+  onNavigateToFarmers: () => void;
+  onNavigateToServices: () => void;
+  onNavigateToBazaar: () => void;
+  onNavigate?: (tab: string) => void;
 }
 
-export const DashboardPage: React.FC<Props> = ({
-  onNavigateToRequests,
-  onNavigateToConsultations,
-  onNavigateToFarmers,
-  onNavigateToServices,
-  onNavigateToBazaar,
-}) => {
-  const [data, setData] = useState<ExecutiveSummary | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [selectedLocation, setSelectedLocation] = useState<string>('Hyderabad, TS');
-  const [isLocationOpen, setIsLocationOpen] = useState<boolean>(false);
-  const [growthPeriod, setGrowthPeriod] = useState<string>('Last 6 Months');
-  const [isGrowthPeriodOpen, setIsGrowthPeriodOpen] = useState<boolean>(false);
-  const [hoveredMonth, setHoveredMonth] = useState<number>(3); // Default hover on Apr/May (index 3 or 4)
+type Range = '7d' | '30d' | '90d' | 'all';
 
-  const session = AuthStore.getSession();
-  const userName = session?.name ? session.name.split(' ')[0] : 'Ravi';
+const CITIES = [
+  { key: 'hyd', label: 'Hyderabad, TS', lat: 17.385, lon: 78.4867 },
+  { key: 'wgl', label: 'Warangal, TS', lat: 17.9689, lon: 79.5941 },
+  { key: 'gnt', label: 'Guntur, AP', lat: 16.3067, lon: 80.4365 },
+  { key: 'blr', label: 'Bengaluru Rural, KA', lat: 13.2257, lon: 77.575 },
+  { key: 'pune', label: 'Pune, MH', lat: 18.5204, lon: 73.8567 },
+];
 
-  // Dynamic greeting based on current local hour
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  };
+const EVENT_META: Record<string, { icon: typeof Leaf; color: string; soft: string; tab: string }> = {
+  ORCHARD_PLAN: { icon: TreeDeciduous, color: '#15803d', soft: '#e3f6e8', tab: 'requests' },
+  FERTILIZER_GUIDE: { icon: Leaf, color: '#0d9488', soft: '#e0f5f2', tab: 'services' },
+  DISEASE_HELP: { icon: Bug, color: '#be123c', soft: '#fde8ec', tab: 'services' },
+  LABOUR_REQUEST: { icon: HardHat, color: '#b45309', soft: '#fff3d6', tab: 'labour' },
+};
 
-  // Formatted date string matching "Thu, 24 Apr 2025" style
-  const getFormattedDate = () => {
-    const now = new Date();
-    return now.toLocaleDateString('en-US', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
+/** Collapse each service's status map into a common pipeline. */
+const PIPELINE: Array<{ label: string; color: string; match: RegExp }> = [
+  { label: 'New', color: '#f59e0b', match: /^(SUBMITTED|SCHEDULED)$/ },
+  { label: 'In progress', color: '#2563eb', match: /(UNDER_REVIEW|ASSIGNED|APPROVED|IN_PROGRESS|LABOURERS_ASSIGNED)/ },
+  { label: 'Resolved', color: '#15803d', match: /(PLAN_READY|DIAGNOSED|COMPLETED)/ },
+  { label: 'Cancelled', color: '#94a3b8', match: /(CANCELLED)/ },
+];
 
-  const fetchSummary = () => {
-    setIsLoading(true);
-    AnalyticsApi.getExecutiveSummary('30d')
-      .then((summary) => {
-        setData(summary);
-      })
-      .catch((err) => {
-        console.error('[DashboardPage] Failed to fetch executive summary:', err);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  };
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
+
+const weatherIcon = (text = '') => (/rain|storm|shower/i.test(text) ? CloudRain : /cloud|overcast/i.test(text) ? CloudSun : Sun);
+
+export const DashboardPage: React.FC<Props> = (props) => {
+  const { access, can } = useAccess();
+  const [range, setRange] = useState<Range>('30d');
+  const [months, setMonths] = useState<'6' | '12'>('6');
+  const [summary, setSummary] = useState<ExecutiveSummary | null>(null);
+  const [trends, setTrends] = useState<TrendsResponse | null>(null);
+  const [farmers, setFarmers] = useState<FarmerListItem[]>([]);
+  const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
+  const [city, setCity] = useState(CITIES[0].key);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+
+  const nav = useCallback(
+    (tab: string) => {
+      if (!access?.navigation?.includes(tab)) return undefined;
+      return () => {
+        if (props.onNavigate) return props.onNavigate(tab);
+        const map: Record<string, () => void> = {
+          farmers: props.onNavigateToFarmers,
+          services: props.onNavigateToServices,
+          requests: props.onNavigateToRequests,
+          consultations: props.onNavigateToConsultations,
+          'agri-bazaar': props.onNavigateToBazaar,
+        };
+        map[tab]?.();
+      };
+    },
+    [access, props]
+  );
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [s, t, f] = await Promise.all([
+        AnalyticsApi.getExecutiveSummary(range),
+        InsightsApi.getTrends(Number(months)),
+        can('farmers.view') ? FarmerApi.listFarmers({ limit: 6, sortBy: 'createdAt', sortOrder: 'desc' }).then((r) => r.data || []) : Promise.resolve([]),
+      ]);
+      setSummary(s);
+      setTrends(t);
+      setFarmers(f);
+      setRefreshedAt(new Date());
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load dashboard data'));
+    } finally {
+      setLoading(false);
+    }
+  }, [range, months, can]);
 
   useEffect(() => {
-    fetchSummary();
-  }, []);
+    void load();
+  }, [load]);
 
-  // Growth Chart Coordinates and Metrics
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
-  // SVG Chart bounds: width 540, height 180, padding 20
-  // Values scaled between 0 and 30,000 (Y range 160 to 20)
-  const chartData = [
-    { month: 'Jan', service: 6500, farmers: 5800, consultations: 3200 },
-    { month: 'Feb', service: 9200, farmers: 7800, consultations: 4600 },
-    { month: 'Mar', service: 12400, farmers: 9500, consultations: 6800 },
-    { month: 'Apr', service: 16800, farmers: 13200, consultations: 7400 },
-    { month: 'May', service: 18420, farmers: 14800, consultations: 8900 },
-    { month: 'Jun', service: 22600, farmers: 16500, consultations: 10400 },
-  ];
+  useEffect(() => {
+    const c = CITIES.find((x) => x.key === city)!;
+    setWeather(null);
+    InsightsApi.getWeather(c.lat, c.lon)
+      .then(setWeather)
+      .catch(() => setWeather(null));
+  }, [city]);
 
-  const scaleY = (val: number) => 160 - (val / 30000) * 140;
-  const scaleX = (idx: number) => 35 + idx * 95;
+  const pipeline = useMemo(() => {
+    if (!summary) return [];
+    const merged: Record<string, number> = {};
+    const svc = summary.services;
+    for (const group of [svc.orchards, svc.fertilizers, svc.diseases, svc.labour]) {
+      for (const [status, n] of Object.entries(group.byStatus || {})) merged[status] = (merged[status] || 0) + n;
+    }
+    return PIPELINE.map((p) => ({
+      label: p.label,
+      color: p.color,
+      value: Object.entries(merged)
+        .filter(([s]) => p.match.test(s))
+        .reduce((a, [, n]) => a + n, 0),
+    }));
+  }, [summary]);
 
-  // Generate smooth SVG cubic bezier path
-  const makePath = (key: 'service' | 'farmers' | 'consultations') => {
-    return chartData.reduce((acc, point, idx) => {
-      const x = scaleX(idx);
-      const y = scaleY(point[key]);
-      if (idx === 0) return `M ${x} ${y}`;
-      const prevX = scaleX(idx - 1);
-      const prevY = scaleY(chartData[idx - 1][key]);
-      const cpX1 = prevX + (x - prevX) / 2;
-      const cpX2 = prevX + (x - prevX) / 2;
-      return `${acc} C ${cpX1} ${prevY}, ${cpX2} ${y}, ${x} ${y}`;
-    }, '');
-  };
+  const spark = (key: 'farmers' | 'serviceRequests' | 'consultations' | 'bazaar') => trends?.series.map((p) => p[key]) ?? [];
+  const firstName = (access?.name || '').split(' ')[0];
+  const WIcon = weatherIcon(weather?.current?.conditionText);
 
-  const servicePath = makePath('service');
-  const farmersPath = makePath('farmers');
-  const consultationsPath = makePath('consultations');
-
-  // Closed area paths for gradient fills
-  const serviceArea = `${servicePath} L ${scaleX(5)} 160 L ${scaleX(0)} 160 Z`;
-  const farmersArea = `${farmersPath} L ${scaleX(5)} 160 L ${scaleX(0)} 160 Z`;
-  const consultationsArea = `${consultationsPath} L ${scaleX(5)} 160 L ${scaleX(0)} 160 Z`;
-
-  // Donut chart parameters
-  // Total 1842 requests: Completed 58% (1067), In Progress 22% (405), Pending 14% (258), Escalated 6% (112)
-  const totalRequests = data?.services.totalActive ? data.services.totalActive + (data.services.totalCompleted || 0) : 1842;
-  const donutRadius = 65;
-  const circumference = 2 * Math.PI * donutRadius; // ~408.4
-
-  const segments = [
-    { label: 'Completed', pct: 58, count: 1067, color: '#10b981', dash: circumference * 0.58 },
-    { label: 'In Progress', pct: 22, count: 405, color: '#06b6d4', dash: circumference * 0.22 },
-    { label: 'Pending', pct: 14, count: 258, color: '#f59e0b', dash: circumference * 0.14 },
-    { label: 'Escalated', pct: 6, count: 112, color: '#ef4444', dash: circumference * 0.06 },
-  ];
-
-  // Calculate cumulative stroke dashoffsets for donut ring
-  let cumulative = 0;
-  const renderedSegments = segments.map((seg) => {
-    const offset = -cumulative;
-    cumulative += seg.dash;
-    return { ...seg, offset };
-  });
+  const quickActions = [
+    can('farmers.create') && { label: 'Register farmer', icon: UserPlus, tab: 'farmers', intent: { type: 'farmers:add' as const } },
+    can('agriculture.create') && { label: 'Publish advisory', icon: Sprout, tab: 'services', intent: { type: 'advisory:add' as const } },
+    can('marketing.publish') && { label: 'Send broadcast', icon: Megaphone, tab: 'notifications', intent: { type: 'broadcast:compose' as const } },
+  ].filter(Boolean) as Array<{ label: string; icon: typeof Leaf; tab: string; intent: any }>;
 
   return (
-    <div
-      className="animate-fade-in"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '1.25rem',
-        paddingBottom: '2.5rem',
-      }}
-    >
-      {/* 1. HERO BANNER WITH INDIAN FARMER & WEATHER WIDGET */}
-      <div
+    <div className="ui-page">
+      {/* Hero */}
+      <section
+        className="ui-card"
         style={{
           position: 'relative',
-          borderRadius: '16px',
-          minHeight: '200px',
           overflow: 'hidden',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '1.75rem 2rem',
-          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.06)',
-          backgroundImage: `linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.78) 45%, rgba(15, 23, 42, 0.2) 75%, transparent 100%), url('/assets/farmer_hero_banner.jpg')`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'right 30% center',
+          border: 'none',
+          minHeight: 190,
+          color: '#fff',
+          background:
+            'linear-gradient(100deg, rgba(6,32,18,0.94) 0%, rgba(10,48,28,0.82) 45%, rgba(10,48,28,0.35) 100%), url(/assets/farmer_hero_banner.jpg) center/cover, linear-gradient(135deg,#0b2b1a,#166534)',
         }}
       >
-        {/* Left greeting & message */}
-        <div style={{ zIndex: 2, maxWidth: '580px', color: '#ffffff' }}>
-          <h1
-            style={{
-              fontSize: '1.75rem',
-              fontWeight: 800,
-              margin: '0 0 0.35rem 0',
-              letterSpacing: '-0.02em',
-              textShadow: '0 2px 4px rgba(0,0,0,0.3)',
-            }}
-          >
-            {getGreeting()}, {userName}!
-          </h1>
-          <p
-            style={{
-              fontSize: '0.95rem',
-              color: '#e2e8f0',
-              margin: '0 0 1rem 0',
-              fontWeight: 400,
-              textShadow: '0 1px 2px rgba(0,0,0,0.3)',
-            }}
-          >
-            Here's what's happening across Kissan Mithar today.
-          </p>
-
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontSize: '0.85rem',
-              color: '#cbd5e1',
-              fontStyle: 'italic',
-              background: 'rgba(255, 255, 255, 0.12)',
-              backdropFilter: 'blur(8px)',
-              padding: '0.35rem 0.85rem',
-              borderRadius: '9999px',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-            }}
-          >
-            <span>🌱</span>
-            <span>&ldquo;Empowering farmers. Growing together.&rdquo;</span>
-          </div>
-        </div>
-
-        {/* Right: Weather Widget Card matching mockup */}
-        <div
-          style={{
-            zIndex: 2,
-            backgroundColor: 'rgba(255, 255, 255, 0.94)',
-            backdropFilter: 'blur(12px)',
-            borderRadius: '14px',
-            padding: '1rem 1.25rem',
-            minWidth: '220px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
-            border: '1px solid rgba(255, 255, 255, 0.8)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.35rem',
-            position: 'relative',
-          }}
-        >
-          {/* Date row */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontSize: '0.75rem',
-              color: '#64748b',
-              fontWeight: 500,
-            }}
-          >
-            <span>{getFormattedDate()}</span>
-          </div>
-
-          {/* Location dropdown */}
-          <div style={{ position: 'relative' }}>
-            <button
-              onClick={() => setIsLocationOpen(!isLocationOpen)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                border: 'none',
-                background: 'transparent',
-                padding: '0.1rem 0',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                color: '#1e293b',
-                cursor: 'pointer',
-              }}
-            >
-              <span>{selectedLocation}</span>
-              <ChevronDown size={14} color="#64748b" />
-            </button>
-
-            {isLocationOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  marginTop: '4px',
-                  backgroundColor: '#ffffff',
-                  borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 8px 16px rgba(0,0,0,0.1)',
-                  zIndex: 20,
-                  width: '160px',
-                  overflow: 'hidden',
-                }}
-              >
-                {['Hyderabad, TS', 'Warangal, TS', 'Nizamabad, TS', 'Srinagar, J&K', 'Anantnag, J&K'].map((loc) => (
-                  <div
-                    key={loc}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', justifyContent: 'space-between', alignItems: 'stretch', padding: '1.6rem 1.75rem' }}>
+          <div style={{ minWidth: 260, flex: '1 1 420px' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#86efac' }}>
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </div>
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.9rem', fontWeight: 800, margin: '0.35rem 0 0.4rem', letterSpacing: '-0.02em', color: '#fff' }}>
+              {greeting()}{firstName ? `, ${firstName}` : ''} 👋
+            </h1>
+            <p style={{ margin: 0, color: '#cfe3d6', fontSize: '0.92rem', maxWidth: 520 }}>
+              {summary
+                ? `${formatNumber(summary.services.totalActive)} service requests need attention and ${formatNumber(summary.farmers.newInPeriod)} farmers joined in the ${summary.periodLabel.toLowerCase()}.`
+                : 'Here is what is happening across Kissan Mithar today.'}
+            </p>
+            {quickActions.length > 0 && (
+              <div className="ui-row" style={{ marginTop: '1.1rem', flexWrap: 'wrap' }}>
+                {quickActions.map((a) => (
+                  <Button
+                    key={a.label}
+                    variant={a === quickActions[0] ? 'gold' : 'secondary'}
+                    icon={a.icon}
                     onClick={() => {
-                      setSelectedLocation(loc);
-                      setIsLocationOpen(false);
+                      nav(a.tab)?.();
+                      window.setTimeout(() => emitIntent(a.intent), 40);
                     }}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      fontSize: '0.8125rem',
-                      color: selectedLocation === loc ? '#16a34a' : '#334155',
-                      fontWeight: selectedLocation === loc ? 700 : 500,
-                      backgroundColor: selectedLocation === loc ? '#f0fdf4' : '#ffffff',
-                      cursor: 'pointer',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = selectedLocation === loc ? '#f0fdf4' : '#ffffff')}
+                    style={a === quickActions[0] ? undefined : { background: 'rgba(255,255,255,0.1)', color: '#fff', borderColor: 'rgba(255,255,255,0.22)', boxShadow: 'none' }}
                   >
-                    {loc}
-                  </div>
+                    {a.label}
+                  </Button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Weather status */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.2rem' }}>
-            {/* Animated Sun Icon */}
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, #fde047 30%, #f59e0b 100%)',
-                boxShadow: '0 0 16px rgba(245, 158, 11, 0.45)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#ffffff',
-              }}
-            >
-              <Sun size={22} className="animate-spin" style={{ animationDuration: '24s' }} />
-            </div>
-
-            <div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>
-                32°C
-              </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, marginTop: '2px' }}>
-                Clear Sky
-              </div>
-            </div>
-          </div>
-
-          {/* Decorative green leaf in bottom right corner */}
+          {/* Live weather */}
           <div
             style={{
-              position: 'absolute',
-              bottom: '8px',
-              right: '10px',
-              opacity: 0.85,
-              pointerEvents: 'none',
+              flex: '0 1 300px',
+              minWidth: 240,
+              borderRadius: 16,
+              padding: '1rem 1.1rem',
+              background: 'rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.18)',
+              backdropFilter: 'blur(10px)',
             }}
           >
-            <svg width="28" height="24" viewBox="0 0 32 28" fill="none">
-              <path
-                d="M30 4C24 4 18 8 16 14C14 8 8 4 2 4C2 16 10 24 16 26C22 24 30 16 30 4Z"
-                fill="#22c55e"
-                fillOpacity="0.4"
-              />
-              <path
-                d="M16 26C16 18 16 10 16 4"
-                stroke="#15803d"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. FOUR KPI CARDS IN A ROW */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
-        }}
-      >
-        {/* Card 1: Registered Farmers */}
-        <div
-          onClick={onNavigateToFarmers}
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            cursor: 'pointer',
-            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 6px 14px rgba(0,0,0,0.06)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#64748b' }}>
-              Registered Farmers
-            </span>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: '#eff6ff',
-                color: '#3b82f6',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Users size={19} />
-            </div>
-          </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '0.4rem 0 0.35rem 0' }}>
-            {data?.farmers.total ? data.farmers.total.toLocaleString() : '12,430'}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
-            <TrendingUp size={14} />
-            <span>+8% this month</span>
-          </div>
-        </div>
-
-        {/* Card 2: Active Service Requests */}
-        <div
-          onClick={onNavigateToServices}
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            cursor: 'pointer',
-            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 6px 14px rgba(0,0,0,0.06)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#64748b' }}>
-              Active Service Requests
-            </span>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: '#ecfdf5',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Activity size={19} />
-            </div>
-          </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '0.4rem 0 0.35rem 0' }}>
-            {data?.services.totalActive ? data.services.totalActive.toLocaleString() : '1,842'}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: '#ef4444', fontWeight: 600 }}>
-            <TrendingDown size={14} />
-            <span>-12% from last week</span>
-          </div>
-        </div>
-
-        {/* Card 3: Consultations */}
-        <div
-          onClick={onNavigateToConsultations}
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            cursor: 'pointer',
-            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 6px 14px rgba(0,0,0,0.06)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#64748b' }}>
-              Consultations
-            </span>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: '#faf5ff',
-                color: '#a855f7',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <MessageSquare size={19} />
-            </div>
-          </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '0.4rem 0 0.35rem 0' }}>
-            {data?.services.consultations.total ? data.services.consultations.total.toLocaleString() : '386'}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
-            <TrendingUp size={14} />
-            <span>+24% this week</span>
-          </div>
-        </div>
-
-        {/* Card 4: Agri Bazaar Listings */}
-        <div
-          onClick={onNavigateToBazaar}
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            cursor: 'pointer',
-            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 6px 14px rgba(0,0,0,0.06)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#64748b' }}>
-              Agri Bazaar Listings
-            </span>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: '#fffbeb',
-                color: '#f59e0b',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <ShoppingBag size={19} />
-            </div>
-          </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#0f172a', margin: '0.4rem 0 0.35rem 0' }}>
-            {data?.bazaar.activeListings ? data.bazaar.activeListings.toLocaleString() : '742'}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
-            <TrendingUp size={14} />
-            <span>+15% this month</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. MIDDLE SECTION: PLATFORM GROWTH CHART & SERVICE REQUEST STATUS DONUT */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1.5fr 1fr',
-          gap: '1.25rem',
-        }}
-      >
-        {/* Left: Platform Growth Area-Line Chart */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          {/* Header row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              Platform Growth
-            </h3>
-
-            {/* Time range dropdown */}
-            <div style={{ position: 'relative' }}>
-              <button
-                onClick={() => setIsGrowthPeriodOpen(!isGrowthPeriodOpen)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#ffffff',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  color: '#475569',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>{growthPeriod}</span>
-                <ChevronDown size={14} />
-              </button>
-
-              {isGrowthPeriodOpen && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    right: 0,
-                    marginTop: '4px',
-                    backgroundColor: '#ffffff',
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 6px 16px rgba(0,0,0,0.08)',
-                    zIndex: 20,
-                    width: '140px',
-                    overflow: 'hidden',
-                  }}
+            <div className="ui-row ui-row--between">
+              <span className="ui-row" style={{ gap: 6, fontSize: '0.8rem', color: '#d7e8dc' }}>
+                <MapPin size={14} />
+                <select
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  aria-label="Weather location"
+                  style={{ background: 'transparent', border: 'none', color: '#fff', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
                 >
-                  {['Last 6 Months', 'Last 30 Days', 'Last Year'].map((p) => (
-                    <div
-                      key={p}
-                      onClick={() => {
-                        setGrowthPeriod(p);
-                        setIsGrowthPeriodOpen(false);
-                      }}
-                      style={{
-                        padding: '0.5rem 0.75rem',
-                        fontSize: '0.8125rem',
-                        color: growthPeriod === p ? '#16a34a' : '#334155',
-                        fontWeight: growthPeriod === p ? 700 : 500,
-                        backgroundColor: growthPeriod === p ? '#f0fdf4' : '#ffffff',
-                        cursor: 'pointer',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = growthPeriod === p ? '#f0fdf4' : '#ffffff')}
-                    >
-                      {p}
-                    </div>
+                  {CITIES.map((c) => (
+                    <option key={c.key} value={c.key} style={{ color: '#0f1f14' }}>
+                      {c.label}
+                    </option>
                   ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Legend */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontSize: '0.8125rem', marginBottom: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-              <span style={{ color: '#475569', fontWeight: 500 }}>Farmers</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3b82f6' }} />
-              <span style={{ color: '#475569', fontWeight: 500 }}>Service Requests</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
-              <span style={{ color: '#475569', fontWeight: 500 }}>Consultations</span>
-            </div>
-          </div>
-
-          {/* SVG Area Line Chart */}
-          <div style={{ position: 'relative', width: '100%', height: '210px' }}>
-            <svg
-              viewBox="0 0 540 190"
-              style={{ width: '100%', height: '100%', overflow: 'visible' }}
-            >
-              <defs>
-                <linearGradient id="serviceGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="farmerGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="consultGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
-
-              {/* Horizontal Grid lines */}
-              {[30000, 20000, 10000, 0].map((val) => {
-                const y = scaleY(val);
-                return (
-                  <g key={val}>
-                    <line
-                      x1="30"
-                      y1={y}
-                      x2="520"
-                      y2={y}
-                      stroke="#f1f5f9"
-                      strokeWidth="1.2"
-                      strokeDasharray={val > 0 ? '4 4' : undefined}
-                    />
-                    <text
-                      x="22"
-                      y={y + 3}
-                      textAnchor="end"
-                      fill="#94a3b8"
-                      fontSize="9"
-                      fontWeight="500"
-                    >
-                      {val === 0 ? '0' : `${val / 1000}K`}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Area fills */}
-              <path d={serviceArea} fill="url(#serviceGrad)" />
-              <path d={farmersArea} fill="url(#farmerGrad)" />
-              <path d={consultationsArea} fill="url(#consultGrad)" />
-
-              {/* Smooth spline curves */}
-              <path d={consultationsPath} fill="none" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
-              <path d={farmersPath} fill="none" stroke="#10b981" strokeWidth="2.4" strokeLinecap="round" />
-              <path d={servicePath} fill="none" stroke="#3b82f6" strokeWidth="2.4" strokeLinecap="round" />
-
-              {/* Vertical line indicator on hovered point */}
-              {hoveredMonth !== null && (
-                <line
-                  x1={scaleX(hoveredMonth)}
-                  y1={20}
-                  x2={scaleX(hoveredMonth)}
-                  y2={160}
-                  stroke="#cbd5e1"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 3"
-                />
-              )}
-
-              {/* Circles on data points */}
-              {chartData.map((pt, idx) => {
-                const x = scaleX(idx);
-                const isHovered = hoveredMonth === idx;
-                return (
-                  <g
-                    key={pt.month}
-                    onMouseEnter={() => setHoveredMonth(idx)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    {/* Consultations circle */}
-                    <circle cx={x} cy={scaleY(pt.consultations)} r={isHovered ? 4.5 : 3.5} fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
-                    {/* Farmers circle */}
-                    <circle cx={x} cy={scaleY(pt.farmers)} r={isHovered ? 4.5 : 3.5} fill="#ffffff" stroke="#10b981" strokeWidth="2" />
-                    {/* Service circle */}
-                    <circle cx={x} cy={scaleY(pt.service)} r={isHovered ? 4.5 : 3.5} fill="#ffffff" stroke="#3b82f6" strokeWidth="2" />
-
-                    {/* X-axis Month Label */}
-                    <text
-                      x={x}
-                      y="178"
-                      textAnchor="middle"
-                      fill={isHovered ? '#0f172a' : '#64748b'}
-                      fontSize="10"
-                      fontWeight={isHovered ? '700' : '500'}
-                    >
-                      {pt.month}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Active Tooltip over point (matching screenshot e.g. "18,420 Farmers") */}
-              {hoveredMonth !== null && (
-                <g transform={`translate(${scaleX(hoveredMonth) - 30}, ${scaleY(chartData[hoveredMonth].service) - 45})`}>
-                  <rect
-                    width="60"
-                    height="34"
-                    rx="6"
-                    fill="#1e293b"
-                    filter="drop-shadow(0 4px 6px rgba(0,0,0,0.18))"
-                  />
-                  {/* Tooltip arrow */}
-                  <polygon points="24,34 30,40 36,34" fill="#1e293b" />
-                  <text x="30" y="14" textAnchor="middle" fill="#ffffff" fontSize="9.5" fontWeight="700">
-                    {chartData[hoveredMonth].service.toLocaleString()}
-                  </text>
-                  <text x="30" y="27" textAnchor="middle" fill="#94a3b8" fontSize="8" fontWeight="500">
-                    Farmers
-                  </text>
-                </g>
-              )}
-            </svg>
-          </div>
-        </div>
-
-        {/* Right: Service Request Status Donut Chart */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: '0 0 1rem 0' }}>
-            Service Request Status
-          </h3>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              flex: 1,
-            }}
-          >
-            {/* SVG Donut Ring */}
-            <div style={{ position: 'relative', width: '150px', height: '150px', flexShrink: 0 }}>
-              <svg viewBox="0 0 160 160" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
-                {renderedSegments.map((seg) => (
-                  <circle
-                    key={seg.label}
-                    cx="80"
-                    cy="80"
-                    r={donutRadius}
-                    fill="transparent"
-                    stroke={seg.color}
-                    strokeWidth="20"
-                    strokeDasharray={`${seg.dash} ${circumference}`}
-                    strokeDashoffset={seg.offset}
-                    strokeLinecap="butt"
-                    style={{ transition: 'stroke-dasharray 0.5s ease' }}
-                  />
-                ))}
-              </svg>
-
-              {/* Center text inside donut */}
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  pointerEvents: 'none',
-                }}
-              >
-                <span style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
-                  {totalRequests.toLocaleString()}
+                </select>
+              </span>
+              {weather?.source === 'simulated' && (
+                <span title="Live forecast provider unreachable — showing an estimate" style={{ fontSize: '0.66rem', fontWeight: 700, background: 'rgba(251,191,36,0.25)', color: '#fde68a', padding: '2px 7px', borderRadius: 999 }}>
+                  ESTIMATE
                 </span>
-                <span style={{ fontSize: '0.6875rem', color: '#64748b', fontWeight: 500, marginTop: '2px' }}>
-                  Total Requests
-                </span>
-              </div>
+              )}
             </div>
-
-            {/* Breakdown stats on right */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1 }}>
-              {segments.map((seg) => (
-                <div
-                  key={seg.label}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '0.8125rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span
-                      style={{
-                        width: '8px',
-                        height: '8px',
-                        borderRadius: '50%',
-                        backgroundColor: seg.color,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span style={{ color: '#334155', fontWeight: 500 }}>{seg.label}</span>
-                  </div>
-
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ fontWeight: 700, color: '#0f172a' }}>{seg.pct}%</span>{' '}
-                    <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>({seg.count.toLocaleString()})</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. BOTTOM SECTION: RECENT REGISTRATIONS & RECENT ACTIVITY */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '1.25rem',
-        }}
-      >
-        {/* Left: Recent Registrations Table */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.875rem' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              Recent Registrations
-            </h3>
-            {onNavigateToFarmers && (
-              <button
-                onClick={onNavigateToFarmers}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#0284c7',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                }}
-              >
-                <span>View all</span>
-                <ArrowRight size={13} />
-              </button>
-            )}
-          </div>
-
-          {/* Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <th style={{ padding: '0.5rem 0.5rem 0.5rem 0', fontSize: '0.6875rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    FARMER
-                  </th>
-                  <th style={{ padding: '0.5rem', fontSize: '0.6875rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    LOCATION
-                  </th>
-                  <th style={{ padding: '0.5rem', fontSize: '0.6875rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    JOINED ON
-                  </th>
-                  <th style={{ padding: '0.5rem 0 0.5rem 0.5rem', fontSize: '0.6875rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>
-                    STATUS
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  {
-                    name: 'Ramesh Naik',
-                    location: 'Nizamabad, TS',
-                    date: '24 Apr 2025',
-                    status: 'Active',
-                    avatarBg: '#dbeafe',
-                    avatarColor: '#1d4ed8',
-                  },
-                  {
-                    name: 'Saroja Devi',
-                    location: 'Warangal, TS',
-                    date: '24 Apr 2025',
-                    status: 'Active',
-                    avatarBg: '#fce7f3',
-                    avatarColor: '#be185d',
-                  },
-                  {
-                    name: 'Mahesh Kumar',
-                    location: 'Karimnagar, TS',
-                    date: '23 Apr 2025',
-                    status: 'Active',
-                    avatarBg: '#fef3c7',
-                    avatarColor: '#b45309',
-                  },
-                ].map((farmer) => (
-                  <tr
-                    key={farmer.name}
-                    style={{
-                      borderBottom: '1px solid #f8fafc',
-                      transition: 'background-color 0.15s ease',
-                      cursor: 'pointer',
-                    }}
-                    onClick={onNavigateToFarmers}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                  >
-                    <td style={{ padding: '0.65rem 0.5rem 0.65rem 0' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                        <div
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '50%',
-                            backgroundColor: farmer.avatarBg,
-                            color: farmer.avatarColor,
-                            fontWeight: 700,
-                            fontSize: '0.75rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {farmer.name.charAt(0)}
-                        </div>
-                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#0f172a' }}>
-                          {farmer.name}
-                        </span>
-                      </div>
-                    </td>
-                    <td style={{ padding: '0.65rem 0.5rem', fontSize: '0.8125rem', color: '#64748b' }}>
-                      {farmer.location}
-                    </td>
-                    <td style={{ padding: '0.65rem 0.5rem', fontSize: '0.8125rem', color: '#64748b' }}>
-                      {farmer.date}
-                    </td>
-                    <td style={{ padding: '0.65rem 0 0.65rem 0.5rem', textAlign: 'right' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '0.2rem 0.6rem',
-                          borderRadius: '9999px',
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          backgroundColor: '#ecfdf5',
-                          color: '#059669',
-                        }}
-                      >
-                        {farmer.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Right: Recent Activity Feed */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '14px',
-            border: '1px solid #f1f5f9',
-            padding: '1.25rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.875rem' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              Recent Activity
-            </h3>
-            {onNavigateToServices && (
-              <button
-                onClick={onNavigateToServices}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#0284c7',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                }}
-              >
-                <span>View all</span>
-                <ArrowRight size={13} />
-              </button>
-            )}
-          </div>
-
-          {/* Activity List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-            {[
-              {
-                icon: <MessageSquare size={17} color="#9333ea" />,
-                iconBg: '#faf5ff',
-                title: 'New consultation request',
-                desc: 'From Ramesh Naik',
-                time: '2 mins ago',
-                onClick: onNavigateToConsultations,
-              },
-              {
-                icon: <Sprout size={17} color="#16a34a" />,
-                iconBg: '#f0fdf4',
-                title: 'Fertilizer recommendation completed',
-                desc: 'For Saroja Devi',
-                time: '12 mins ago',
-                onClick: onNavigateToServices,
-              },
-              {
-                icon: <Package size={17} color="#ea580c" />,
-                iconBg: '#fff7ed',
-                title: 'New procurement request',
-                desc: '25 quintals - Maize',
-                time: '28 mins ago',
-                onClick: onNavigateToBazaar,
-              },
-              {
-                icon: <HardHat size={17} color="#d97706" />,
-                iconBg: '#fffbeb',
-                title: 'Labour group registered',
-                desc: 'Bhagya Labour Group - Nirmal',
-                time: '1 hour ago',
-                onClick: onNavigateToServices,
-              },
-            ].map((item, idx) => (
-              <div
-                key={idx}
-                onClick={item.onClick}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.45rem 0',
-                  cursor: 'pointer',
-                  transition: 'background-color 0.15s ease',
-                  borderRadius: '8px',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      backgroundColor: item.iconBg,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.icon}
-                  </div>
+            {weather ? (
+              <>
+                <div className="ui-row" style={{ marginTop: '0.6rem', gap: '0.8rem' }}>
+                  <WIcon size={38} color="#fde68a" aria-hidden />
                   <div>
-                    <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#0f172a' }}>
-                      {item.title}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      {item.desc}
-                    </div>
+                    <div style={{ fontFamily: 'var(--font-heading)', fontSize: '2rem', fontWeight: 800, lineHeight: 1 }}>{Math.round(weather.current.tempC)}°C</div>
+                    <div style={{ fontSize: '0.8rem', color: '#d7e8dc' }}>{weather.current.conditionText}</div>
                   </div>
                 </div>
-
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                  {item.time}
+                <div className="ui-row" style={{ marginTop: '0.75rem', gap: '1rem', fontSize: '0.76rem', color: '#d7e8dc' }}>
+                  <span className="ui-row" style={{ gap: 4 }}>
+                    <Droplets size={13} /> {weather.current.humidity}%
+                  </span>
+                  <span className="ui-row" style={{ gap: 4 }}>
+                    <Wind size={13} /> {Math.round(weather.current.windKph)} km/h
+                  </span>
+                  <span className="ui-row" style={{ gap: 4 }}>
+                    <CloudRain size={13} /> {weather.forecast?.[0]?.rainProbability ?? 0}%
+                  </span>
                 </div>
+                {weather.agricultureAlerts?.[0] && (
+                  <div style={{ marginTop: '0.7rem', fontSize: '0.74rem', background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: '0.45rem 0.6rem', color: '#fef3c7' }}>
+                    ⚠ {weather.agricultureAlerts[0].title}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="ui-stack" style={{ marginTop: '0.8rem' }}>
+                <Skeleton width={120} height={30} style={{ background: 'rgba(255,255,255,0.15)' }} />
+                <Skeleton width={180} height={12} style={{ background: 'rgba(255,255,255,0.15)' }} />
               </div>
-            ))}
+            )}
           </div>
         </div>
+      </section>
+
+      <DistrictDashboard onNavigate={props.onNavigate} />
+
+      {/* Controls */}
+      <div className="ui-row ui-row--between" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', margin: 0, color: 'var(--ui-text)' }}>Platform overview</h2>
+          <div style={{ fontSize: '0.76rem', color: 'var(--ui-text-3)' }}>{refreshedAt ? `Live data · updated ${timeAgo(refreshedAt)}` : 'Loading live data…'}</div>
+        </div>
+        <div className="ui-row">
+          <Segmented<Range>
+            ariaLabel="Time range"
+            value={range}
+            onChange={setRange}
+            options={[
+              { key: '7d', label: '7 days' },
+              { key: '30d', label: '30 days' },
+              { key: '90d', label: '90 days' },
+              { key: 'all', label: 'All time' },
+            ]}
+          />
+          <Button variant="secondary" size="sm" icon={RefreshCw} onClick={() => void load()} loading={loading}>
+            Refresh
+          </Button>
+        </div>
       </div>
+
+      {error && (
+        <Card padded style={{ borderColor: '#fecaca', background: '#fef2f2', color: '#991b1b' }}>
+          {error}{' '}
+          <button className="ui-link" onClick={() => void load()}>
+            Retry
+          </button>
+        </Card>
+      )}
+
+      {/* KPIs */}
+      <div className="ui-grid ui-grid--kpi">
+        <KpiCard
+          label="Registered farmers"
+          value={formatNumber(summary?.farmers.total)}
+          icon={Users}
+          color="#15803d"
+          soft="#e3f6e8"
+          changePct={trends?.deltas.farmers.changePct}
+          changeNote={`${trends?.deltas.farmers.current ?? 0} new in 30 days`}
+          trend={spark('farmers')}
+          loading={loading && !summary}
+          onClick={nav('farmers')}
+        />
+        <KpiCard
+          label="Active service requests"
+          value={formatNumber(summary?.services.totalActive)}
+          icon={Activity}
+          color="#2563eb"
+          soft="#e6effd"
+          changePct={trends?.deltas.serviceRequests.changePct}
+          changeNote="new requests vs prev. 30d"
+          trend={spark('serviceRequests')}
+          loading={loading && !summary}
+          onClick={nav('services')}
+        />
+        <KpiCard
+          label="Consultations"
+          value={formatNumber(summary?.services.consultations.total)}
+          icon={PhoneCall}
+          color="#7c3aed"
+          soft="#efe8fd"
+          changePct={trends?.deltas.consultations.changePct}
+          trend={spark('consultations')}
+          loading={loading && !summary}
+          onClick={nav('consultations')}
+        />
+        <KpiCard
+          label="Agri Bazaar activity"
+          value={formatNumber((summary?.bazaar.activeListings ?? 0) + (summary?.bazaar.activeProcurementRequests ?? 0))}
+          icon={ShoppingCart}
+          color="#b45309"
+          soft="#fff3d6"
+          changePct={trends?.deltas.bazaar.changePct}
+          changeNote="listings + buyer requests"
+          trend={spark('bazaar')}
+          loading={loading && !summary}
+          onClick={nav('agri-bazaar')}
+        />
+      </div>
+
+      {/* Growth + pipeline */}
+      <div className="ui-grid ui-grid--main-side">
+        <Card>
+          <CardHeader
+            title="Platform growth"
+            subtitle="New registrations and requests per month"
+            actions={
+              <Segmented<'6' | '12'>
+                ariaLabel="Months"
+                value={months}
+                onChange={setMonths}
+                options={[
+                  { key: '6', label: '6M' },
+                  { key: '12', label: '12M' },
+                ]}
+              />
+            }
+          />
+          <div className="ui-card__body">
+            <div className="ui-legend" style={{ marginBottom: '0.75rem' }}>
+              <span><i style={{ background: '#15803d' }} />Farmers</span>
+              <span><i style={{ background: '#2563eb' }} />Service requests</span>
+              <span><i style={{ background: '#7c3aed' }} />Consultations</span>
+            </div>
+            {trends ? (
+              <AreaChart
+                ariaLabel="Monthly platform growth"
+                data={trends.series as any}
+                xKey="label"
+                series={[
+                  { key: 'farmers', label: 'Farmers', color: '#15803d' },
+                  { key: 'serviceRequests', label: 'Service requests', color: '#2563eb' },
+                  { key: 'consultations', label: 'Consultations', color: '#7c3aed' },
+                ]}
+              />
+            ) : (
+              <Skeleton height={260} radius={12} />
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Service pipeline" subtitle="Orchard, fertilizer, disease & labour requests" />
+          <div className="ui-card__body">
+            {summary ? (
+              pipeline.some((p) => p.value > 0) ? (
+                <DonutChart ariaLabel="Service requests by stage" segments={pipeline} centerLabel="requests" />
+              ) : (
+                <EmptyState icon={Sprout} title="No service requests yet" />
+              )
+            ) : (
+              <Skeleton height={170} radius={12} />
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {/* Mix, marketplace, activity */}
+      <div className="ui-grid ui-grid--3">
+        <Card>
+          <CardHeader title="Service mix" subtitle={summary?.periodLabel} />
+          <div className="ui-card__body">
+            {summary ? (
+              <BarList
+                ariaLabel="Requests by service"
+                items={[
+                  { label: 'Orchard surveys', value: summary.services.orchards.total, color: '#15803d' },
+                  { label: 'Fertilizer guidance', value: summary.services.fertilizers.total, color: '#0d9488' },
+                  { label: 'Disease help', value: summary.services.diseases.total, color: '#be123c' },
+                  { label: 'Labour requests', value: summary.services.labour.total, color: '#b45309' },
+                  { label: 'Consultations', value: summary.services.consultations.total, color: '#7c3aed' },
+                ]}
+              />
+            ) : (
+              <Skeleton height={200} />
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Agri Bazaar funnel" subtitle="Supply ↔ demand matching" />
+          <div className="ui-card__body">
+            {summary ? (
+              <BarList
+                ariaLabel="Marketplace funnel"
+                items={[
+                  { label: 'Produce listings', value: summary.bazaar.totalListings, hint: `${summary.bazaar.activeListings} active`, color: '#15803d' },
+                  { label: 'Buyer requests', value: summary.bazaar.totalProcurementRequests, hint: `${summary.bazaar.activeProcurementRequests} open`, color: '#f59e0b' },
+                  { label: 'Supplier matches', value: summary.bazaar.totalMatches, color: '#2563eb' },
+                ]}
+              />
+            ) : (
+              <Skeleton height={200} />
+            )}
+            {summary && (
+              <div className="ui-row" style={{ marginTop: '1.1rem', gap: '1.25rem', fontSize: '0.78rem', color: 'var(--ui-text-3)' }}>
+                <span>
+                  <b style={{ color: 'var(--ui-text)', fontSize: '1rem' }}>{summary.staff.totalExperts}</b> agronomists
+                </span>
+                <span>
+                  <b style={{ color: 'var(--ui-text)', fontSize: '1rem' }}>{summary.farmers.activeDevices30d}</b> active app devices
+                </span>
+              </div>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Recent activity" subtitle="Latest farmer requests" />
+          <div className="ui-card__body" style={{ paddingTop: '0.5rem' }}>
+            {!summary ? (
+              <Skeleton height={200} />
+            ) : summary.recentEvents.length === 0 ? (
+              <EmptyState icon={Activity} title="No recent activity" />
+            ) : (
+              <Timeline
+                items={summary.recentEvents.slice(0, 6).map((e) => {
+                  const meta = EVENT_META[e.service] || EVENT_META.ORCHARD_PLAN;
+                  return {
+                    id: `${e.service}-${e.id}`,
+                    icon: meta.icon,
+                    color: meta.color,
+                    soft: meta.soft,
+                    title: `${e.serviceName} · ${e.farmerName}`,
+                    meta: `${e.village} · ${timeAgo(e.timestamp)}`,
+                    trailing: <StatusBadge status={e.status} />,
+                    onClick: nav(meta.tab),
+                  };
+                })}
+              />
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {can('farmers.view') && (
+        <Card>
+          <CardHeader
+            title="Newest farmers"
+            subtitle="Most recent registrations"
+            icon={Users}
+            actions={
+              nav('farmers') && (
+                <Button variant="ghost" size="sm" onClick={nav('farmers')}>
+                  View directory <ArrowRight size={14} />
+                </Button>
+              )
+            }
+          />
+          <Table
+            rows={farmers}
+            rowKey={(f) => f.id}
+            loading={loading && farmers.length === 0}
+            onRowClick={(f) => {
+              nav('farmers')?.();
+              window.setTimeout(() => emitIntent({ type: 'farmers:open', id: f.id }), 40);
+            }}
+            empty={{ title: 'No farmers registered yet', icon: Users }}
+            pageSize={6}
+            columns={[
+              {
+                key: 'name',
+                header: 'Farmer',
+                render: (f) => (
+                  <div className="ui-row">
+                    <Avatar name={f.name} size={32} />
+                    <div>
+                      <div className="ui-cell-primary">{f.name}</div>
+                      <div className="ui-cell-sub">{f.phoneNumber}</div>
+                    </div>
+                  </div>
+                ),
+              },
+              { key: 'loc', header: 'Location', render: (f) => [f.village, f.district].filter(Boolean).join(', ') || '—' },
+              { key: 'crop', header: 'Primary crop', render: (f) => f.primaryCrop || '—' },
+              { key: 'land', header: 'Land', align: 'right', render: (f) => (f.landAcres ? `${f.landAcres} ac` : '—') },
+              { key: 'joined', header: 'Joined', render: (f) => formatDate(f.createdAt) },
+            ]}
+          />
+        </Card>
+      )}
     </div>
   );
 };
+
+export default DashboardPage;

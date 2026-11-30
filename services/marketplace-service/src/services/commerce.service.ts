@@ -80,10 +80,13 @@ export class CommerceService {
   /**
    * Retrieves products with search and category filters
    */
-  static async getProducts(filter: { query?: string; category?: string; limit?: number }) {
+  static async getProducts(filter: { query?: string; category?: string; limit?: number; dataEnvironment?: string }) {
     try {
       const dbProducts = await prisma.productCatalog.findMany({
         where: {
+          // Demo catalogue prices / stock are never shown as live commercial information
+          dataEnvironment: filter.dataEnvironment ?? 'PRODUCTION',
+          productStatus: 'ACTIVE',
           ...(filter.category ? { category: filter.category as any } : {}),
           ...(filter.query
             ? {

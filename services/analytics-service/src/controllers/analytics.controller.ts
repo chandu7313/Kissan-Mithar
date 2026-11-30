@@ -28,4 +28,13 @@ export class AnalyticsController {
       next(error);
     }
   }
+
+  static async trends(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const months = Number(req.query.months) || 6;
+      res.status(200).json({ success: true, data: await AnalyticsService.getTrends(months) });
+    } catch (error) {
+      next(error);
+    }
+  }
 }

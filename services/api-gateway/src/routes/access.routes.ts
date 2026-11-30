@@ -38,6 +38,7 @@ router.get('/me', authenticate, (req: AuthenticatedRequest, res) => {
         ])
       ),
       agricultureScope: dataScopeFor(p.roleKey, 'agriculture'),
+      districtScope: p.districtScope,
       resolvedAt: new Date().toISOString(),
     },
   });
