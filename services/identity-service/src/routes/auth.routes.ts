@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { AuthController } from '../controllers/auth.controller.js';
 import { validateRequest } from '../middleware/validate.js';
 import { authLimiter, otpSendLimiter, otpVerifyLimiter } from '../middleware/rateLimiter.js';
-import { requireAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requireAuth, optionalAuth } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/rbac.js';
+import { ROLE_KEYS } from '../rbac/catalog.js';
 
 const router = Router();
 
@@ -39,6 +40,9 @@ const loginPasswordSchema = z.object({
     email: z.string().email(),
     password: z.string().min(1),
     role: z.enum(['FARMER', 'EXPERT', 'ADMIN']).optional(),
+    // Role card selected on the login screen. Used ONLY to reject a mismatch —
+    // it never grants a role; the account's stored role is authoritative.
+    expectedRole: z.enum(ROLE_KEYS).optional(),
   }),
 });
 
@@ -86,13 +90,13 @@ router.post('/send-email-otp', otpSendLimiter, validateRequest(sendEmailOtpSchem
 router.post('/verify-email-otp', otpVerifyLimiter, validateRequest(verifyEmailOtpSchema), AuthController.verifyEmailOtp);
 router.post('/login-password', authLimiter, validateRequest(loginPasswordSchema), AuthController.loginWithPassword);
 router.post('/reset-password', otpVerifyLimiter, validateRequest(resetPasswordSchema), AuthController.resetPassword);
-router.post('/logout', validateRequest(logoutSchema), AuthController.logout);
+router.post('/logout', optionalAuth, validateRequest(logoutSchema), AuthController.logout);
 
 // Development-only staff account discovery (Strictly disabled in production)
 router.get('/dev-accounts', AuthController.getDevAccounts);
 
 // SECURED: audit logs now require admin authentication
-router.get('/audit-logs', requireAuth, requireRole('ADMIN'), AuthController.getAuditLogs);
+router.get('/audit-logs', requireAuth, requirePermission('audit_logs.view'), AuthController.getAuditLogs);
 
 // Phone OTP routes for Farmer mobile app
 router.post('/send-phone-otp', otpSendLimiter, validateRequest(sendPhoneOtpSchema), AuthController.sendPhoneOtp);

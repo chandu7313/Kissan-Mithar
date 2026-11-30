@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FarmerController } from '../controllers/farmer.controller.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 
 const router = Router();
@@ -25,16 +25,16 @@ router.get('/me', requireAuth, FarmerController.getMe);
 router.patch('/me', requireAuth, validateRequest(updateFarmerSchema), FarmerController.updateMe);
 
 // Admin/Expert: list all farmers with pagination, search, filters
-router.get('/', requireAuth, requireRole('EXPERT', 'ADMIN'), FarmerController.listAll);
+router.get('/', requireAuth, requirePermission('farmers.view'), FarmerController.listAll);
 
 // Admin/Expert: 360-degree farmer dossier
-router.get('/:id', requireAuth, requireRole('EXPERT', 'ADMIN'), FarmerController.getById);
+router.get('/:id', requireAuth, requirePermission('farmers.view'), FarmerController.getById);
 
 // Admin only: Edit permitted farmer attributes with audit logging
 router.patch(
   '/:id',
   requireAuth,
-  requireRole('ADMIN'),
+  requirePermission('farmers.edit'),
   validateRequest(updateFarmerSchema),
   FarmerController.updateByAdmin
 );

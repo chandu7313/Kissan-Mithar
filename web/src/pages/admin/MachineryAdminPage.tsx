@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Tractor,
   Calendar,
@@ -138,6 +139,7 @@ interface Props {
 }
 
 export const MachineryAdminPage: React.FC<Props> = ({ onNavigateToLabour }) => {
+  const { can } = useAccess();
   const [activeTab, setActiveTab] = useState<'listings' | 'bookings' | 'operators' | 'maintenance'>('listings');
   const [machineryList, setMachineryList] = useState<MachineryItem[]>(INITIAL_MACHINERY);
   const [selectedMachinery, setSelectedMachinery] = useState<MachineryItem | null>(null);
@@ -291,6 +293,7 @@ export const MachineryAdminPage: React.FC<Props> = ({ onNavigateToLabour }) => {
           </p>
         </div>
 
+        {can('field_services.create') && (
         <button
           onClick={() => setIsAddOpen(true)}
           style={{
@@ -314,6 +317,7 @@ export const MachineryAdminPage: React.FC<Props> = ({ onNavigateToLabour }) => {
           <Plus size={16} strokeWidth={2.5} />
           <span>Add Machinery</span>
         </button>
+        )}
       </div>
 
       {/* 2. SUB-NAVIGATION TABS */}

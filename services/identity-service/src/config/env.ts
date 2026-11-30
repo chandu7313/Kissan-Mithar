@@ -22,6 +22,8 @@ export const env = {
   ),
   JWT_SECRET: requireEnv('JWT_SECRET', 'kissan_mithar_jwt_super_secret_key_2026_dev'),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '30d',
+  /** Staff (ADMIN / EXPERT) session lifetime. Role & active status are re-checked by the gateway on every request regardless. */
+  STAFF_JWT_EXPIRES_IN: process.env.STAFF_JWT_EXPIRES_IN || '12h',
   INTERNAL_SERVICE_SECRET: requireEnv(
     'INTERNAL_SERVICE_SECRET',
     'kissan_mithar_internal_service_secret_dev_2026'

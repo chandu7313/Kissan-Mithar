@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
 import { logger } from '../config/logger.js';
+import { env } from '../config/env.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { ServiceHttpClient, ServiceHttpError } from './serviceClient.js';
+import { applyFieldPolicies } from '../rbac/fieldPolicy.js';
+import { auditRouteSuccess } from '../middleware/routePolicy.js';
 
 export interface GatewayProxyOptions {
   serviceName: string;
@@ -46,13 +49,20 @@ export const createGatewayProxy = (options: GatewayProxyOptions) => {
       forwardHeaders.origin = req.headers.origin;
     }
 
+    // User context headers are rebuilt from the verified token + DB-resolved
+    // principal. Client-supplied x-user-* headers are never forwarded.
     if (authReq.user) {
       if (authReq.user.userId) forwardHeaders['x-user-id'] = authReq.user.userId;
       if (authReq.user.role) forwardHeaders['x-user-role'] = authReq.user.role;
-      if (authReq.user.staffRole) forwardHeaders['x-user-staff-role'] = authReq.user.staffRole;
       if (authReq.user.farmerId) forwardHeaders['x-farmer-id'] = authReq.user.farmerId;
       if (authReq.user.expertId) forwardHeaders['x-expert-id'] = authReq.user.expertId;
       if (authReq.user.email) forwardHeaders['x-user-email'] = authReq.user.email;
+    }
+    const principal = authReq.principal;
+    if (principal?.kind === 'staff') {
+      // Authoritative role & permissions from the database (not the token claim)
+      if (principal.roleKey) forwardHeaders['x-user-staff-role'] = principal.roleKey;
+      forwardHeaders['x-user-permissions'] = [...principal.permissions].join(',');
     }
 
     const idempotencyKey =
@@ -75,12 +85,21 @@ export const createGatewayProxy = (options: GatewayProxyOptions) => {
       }
       res.setHeader('x-served-by', options.serviceName);
 
-      if (upstream.data === null || upstream.data === undefined) {
+      await auditRouteSuccess(authReq, upstream.status);
+
+      // Field-level data protection for staff (farmers only ever receive their own data)
+      const isAuthRoute = req.originalUrl.split('?')[0].startsWith(`${env.API_PREFIX}/auth`);
+      let body = upstream.data;
+      if (principal?.kind === 'staff' && !isAuthRoute && body && typeof body === 'object') {
+        body = applyFieldPolicies(body, principal.permissions);
+      }
+
+      if (body === null || body === undefined) {
         res.status(upstream.status).end();
-      } else if (typeof upstream.data === 'string') {
-        res.status(upstream.status).send(upstream.data);
+      } else if (typeof body === 'string') {
+        res.status(upstream.status).send(body);
       } else {
-        res.status(upstream.status).json(upstream.data);
+        res.status(upstream.status).json(body);
       }
     } catch (error: any) {
       const statusCode = error instanceof ServiceHttpError ? error.statusCode : 502;

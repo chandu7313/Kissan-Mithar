@@ -1,4 +1,6 @@
 import { Request } from 'express';
+import type { Principal } from '../rbac/principal.js';
+import type { RouteRule } from '../rbac/routePolicy.js';
 
 export type UserRole = 'FARMER' | 'EXPERT' | 'ADMIN';
 
@@ -18,6 +20,10 @@ export interface AuthUserPayload {
 
 export interface AuthenticatedRequest extends Request {
   user?: AuthUserPayload;
+  /** Authorization identity resolved from trusted server-side data (see rbac/principal.ts). */
+  principal?: Principal;
+  /** Route policy rule matched for this request (see rbac/routePolicy.ts). */
+  routeRule?: RouteRule;
 }
 
 export interface CloudinarySignPayload {

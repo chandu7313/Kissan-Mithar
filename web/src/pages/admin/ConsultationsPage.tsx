@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Video,
   Phone,
@@ -12,6 +13,7 @@ import { ConsultationApi } from '../../api/consultation.api.js';
 import { ConsultationItem } from '../../types/index.js';
 
 export const ConsultationsPage: React.FC = () => {
+  const { can } = useAccess();
   const [consultations, setConsultations] = useState<ConsultationItem[]>([]);
   const [selectedConsultation, setSelectedConsultation] = useState<ConsultationItem | null>(null);
   const [diagnosis, setDiagnosis] = useState('');
@@ -235,6 +237,7 @@ export const ConsultationsPage: React.FC = () => {
                     Prescription dispatched to farmer app!
                   </span>
                 )}
+                {can('consultations.edit') && (
                 <button
                   onClick={handleSavePrescription}
                   disabled={isSubmitting}
@@ -244,6 +247,7 @@ export const ConsultationsPage: React.FC = () => {
                   <Send size={14} />
                   <span>{isSubmitting ? 'Dispatching...' : 'Dispatch Prescription'}</span>
                 </button>
+                )}
               </div>
             </div>
           </div>

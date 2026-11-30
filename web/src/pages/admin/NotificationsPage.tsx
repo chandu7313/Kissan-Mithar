@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Bell,
   Send,
@@ -23,6 +24,7 @@ import { StatCard } from '../../components/common/StatCard.js';
 import { ConfirmationModal } from '../../components/common/ConfirmationModal.js';
 
 export const NotificationsPage: React.FC = () => {
+  const { can } = useAccess();
   const [stats, setStats] = useState<NotificationStats | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -428,6 +430,7 @@ export const NotificationsPage: React.FC = () => {
               />
             </div>
 
+            {can('marketing.publish') && (
             <button
               type="button"
               onClick={() => setIsConfirmOpen(true)}
@@ -451,6 +454,7 @@ export const NotificationsPage: React.FC = () => {
               <Send size={16} />
               <span>Broadcast to Mobile Devices</span>
             </button>
+            )}
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Handshake, Search, Filter, RefreshCw, Download, CheckCircle2,
   XCircle, Clock, AlertCircle, Eye, UserCheck, ShieldAlert,
@@ -36,7 +37,10 @@ const VERIFICATION_STATUS_LABELS: Record<string, { label: string; bg: string; co
 };
 
 export const CollaborationAdminPage: React.FC<Props> = ({ session }) => {
-  const isReadOnly = session?.staffRole === 'BUSINESS_ANALYST';
+  const { can } = useAccess();
+  // Server-resolved permissions (the gateway enforces the same rules on every call)
+  const isReadOnly = !can('collaborations.edit');
+  const canDecide = can('collaborations.approve');
 
   // Stats State
   const [stats, setStats] = useState<CollaborationStats | null>(null);
@@ -1370,7 +1374,7 @@ export const CollaborationAdminPage: React.FC<Props> = ({ session }) => {
                     )}
 
                     {/* Action 3: Accept Collaboration */}
-                    {selectedRequest.reviewStatus !== 'ACCEPTED' && selectedRequest.reviewStatus !== 'CLOSED' && (
+                    {canDecide && selectedRequest.reviewStatus !== 'ACCEPTED' && selectedRequest.reviewStatus !== 'CLOSED' && (
                       <button
                         type="button"
                         onClick={() =>
@@ -1403,7 +1407,7 @@ export const CollaborationAdminPage: React.FC<Props> = ({ session }) => {
                     )}
 
                     {/* Action 4: Reject Collaboration */}
-                    {selectedRequest.reviewStatus !== 'REJECTED' && selectedRequest.reviewStatus !== 'CLOSED' && (
+                    {canDecide && selectedRequest.reviewStatus !== 'REJECTED' && selectedRequest.reviewStatus !== 'CLOSED' && (
                       <button
                         type="button"
                         onClick={() =>

@@ -233,6 +233,8 @@ Gateway health probe will be live at `http://localhost:4000/health` and `/api/he
 
 ## 📚 Documentation
 
+- **Role-Based Access Control:** [Architecture](docs/rbac/RBAC_ARCHITECTURE.md) · [Role ↔ Permission Matrix](docs/rbac/ROLE_PERMISSION_MATRIX.md) · [API](docs/rbac/RBAC_API_DOCUMENTATION.md) · [Security Tests](docs/rbac/RBAC_SECURITY_TESTS.md) · [Deployment](docs/rbac/RBAC_DEPLOYMENT_GUIDE.md)
+
 - **Platform Architecture & Specs (`docs/`)**:
   - [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md)
   - [TARGET_MICROSERVICES_ARCHITECTURE.md](docs/TARGET_MICROSERVICES_ARCHITECTURE.md)

@@ -1049,6 +1049,7 @@ model PaymentTransaction {
   updatedAt          DateTime      @updatedAt
 
   order              Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reconciliations    FinanceReconciliation[]
 
   @@index([orderId])
   @@index([status])
@@ -1095,4 +1096,105 @@ model PredictionAuditLog {
   @@map("prediction_audit_logs")
 }
 
+// ============================================================================
+// 6. ROLE-BASED ACCESS CONTROL (RBAC) & ACCESS AUDIT
+//    Canonical catalog: shared/rbac/catalog.ts. Staff accounts reference a
+//    role through the existing `staffRole` column on admins / experts.
+//    Apply with prisma/migrations-sql/20261130_rbac.sql (idempotent).
+// ============================================================================
 
+model RbacRole {
+  key         String               @id
+  name        String
+  description String?
+  accountType String               @default("ADMIN")
+  isSystem    Boolean              @default(true)
+  isImmutable Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  permissions RbacRolePermission[]
+
+  @@map("rbac_roles")
+}
+
+model RbacPermission {
+  key         String               @id
+  module      String
+  action      String
+  label       String
+  description String?
+  founderOnly Boolean              @default(false)
+  sensitive   Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  roles       RbacRolePermission[]
+
+  @@index([module])
+  @@map("rbac_permissions")
+}
+
+model RbacRolePermission {
+  roleKey       String
+  permissionKey String
+  grantedBy     String?
+  grantedAt     DateTime       @default(now())
+
+  role          RbacRole       @relation(fields: [roleKey], references: [key], onDelete: Cascade)
+  permission    RbacPermission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleKey, permissionKey])
+  @@index([permissionKey])
+  @@map("rbac_role_permissions")
+}
+
+model AccessAuditLog {
+  id            String   @id @default(uuid())
+  actorUserId   String?
+  actorRole     String?
+  actorEmail    String?
+  action        String
+  module        String
+  resourceType  String?
+  resourceId    String?
+  outcome       String   @default("SUCCESS")
+  ipAddress     String?
+  userAgent     String?
+  requestId     String?
+  previousValue Json?
+  newValue      Json?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  @@index([actorUserId])
+  @@index([action])
+  @@index([module])
+  @@index([resourceType, resourceId])
+  @@index([createdAt])
+  @@map("access_audit_logs")
+}
+
+model FinanceReconciliation {
+  id                   String             @id @default(uuid())
+  paymentTransactionId String
+  proposedStatus       String
+  amount               Float
+  note                 String?
+  status               String             @default("SUBMITTED")
+  submittedById        String
+  submittedByRole      String
+  reviewedById         String?
+  reviewedByRole       String?
+  reviewNote           String?
+  reviewedAt           DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  paymentTransaction   PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Cascade)
+
+  @@index([paymentTransactionId])
+  @@index([status])
+  @@index([submittedById])
+  @@map("finance_reconciliations")
+}

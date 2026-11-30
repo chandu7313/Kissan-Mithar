@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { CollaborationService } from '../services/collaboration.service.js';
 import { AuthenticatedRequest } from '../types/index.js';
+import { effectivePermissions } from '../middleware/rbac.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 export class CollaborationController {
@@ -97,8 +98,8 @@ export class CollaborationController {
   static async assignReviewer(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       // Read-only check
-      if (req.user?.staffRole === 'BUSINESS_ANALYST') {
-        throw new AppError('Forbidden: Business Analyst role has read-only access', 403);
+      if (!effectivePermissions(req.user).includes('collaborations.edit')) {
+        throw new AppError('Forbidden: you do not have permission to modify collaboration requests', 403);
       }
 
       const { id } = req.params;
@@ -137,8 +138,8 @@ export class CollaborationController {
    */
   static async updateVerification(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      if (req.user?.staffRole === 'BUSINESS_ANALYST') {
-        throw new AppError('Forbidden: Business Analyst role has read-only access', 403);
+      if (!effectivePermissions(req.user).includes('collaborations.edit')) {
+        throw new AppError('Forbidden: you do not have permission to modify collaboration requests', 403);
       }
 
       const { id } = req.params;
@@ -176,8 +177,8 @@ export class CollaborationController {
    */
   static async updateReviewStatus(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      if (req.user?.staffRole === 'BUSINESS_ANALYST') {
-        throw new AppError('Forbidden: Business Analyst role has read-only access', 403);
+      if (!effectivePermissions(req.user).includes('collaborations.edit')) {
+        throw new AppError('Forbidden: you do not have permission to modify collaboration requests', 403);
       }
 
       const { id } = req.params;
@@ -191,6 +192,14 @@ export class CollaborationController {
 
       if (!targetStatus) {
         throw new AppError('targetStatus is required', 400);
+      }
+
+      // Approval authority: accepting / rejecting a partnership is a decision, not an edit
+      if (
+        ['ACCEPTED', 'REJECTED'].includes(String(targetStatus).toUpperCase()) &&
+        !effectivePermissions(req.user).includes('collaborations.approve')
+      ) {
+        throw new AppError('Forbidden: accepting or rejecting a partnership requires approval authority', 403);
       }
 
       const actorId = req.user?.userId || 'admin';
@@ -224,8 +233,8 @@ export class CollaborationController {
    */
   static async addNote(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      if (req.user?.staffRole === 'BUSINESS_ANALYST') {
-        throw new AppError('Forbidden: Business Analyst role has read-only access', 403);
+      if (!effectivePermissions(req.user).includes('collaborations.edit')) {
+        throw new AppError('Forbidden: you do not have permission to modify collaboration requests', 403);
       }
 
       const { id } = req.params;
