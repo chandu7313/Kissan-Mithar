@@ -27,6 +27,7 @@ export interface VerifyAuthDto {
   languageCode?: string;
   ipAddress?: string;
   userAgent?: string;
+  preloadedRecord?: { role: 'EXPERT' | 'ADMIN'; record: any };
 }
 
 export interface RecordLogoutDto {
@@ -262,16 +263,17 @@ export class AuthService {
     let actualRole: UserRole = role;
 
     try {
-      // First try to find as Expert
-      expertRecord = await prisma.expert.findUnique({ where: { email } });
-      if (expertRecord) {
+      // Query expert and admin in parallel to avoid extra remote DB round-trips
+      const [foundExpert, foundAdmin] = await Promise.all([
+        prisma.expert.findUnique({ where: { email } }),
+        prisma.admin.findUnique({ where: { email } }),
+      ]);
+      if (foundExpert) {
+        expertRecord = foundExpert;
         actualRole = 'EXPERT';
-      } else {
-        // If not expert, try Admin
-        adminRecord = await prisma.admin.findUnique({ where: { email } });
-        if (adminRecord) {
-          actualRole = 'ADMIN';
-        }
+      } else if (foundAdmin) {
+        adminRecord = foundAdmin;
+        actualRole = 'ADMIN';
       }
     } catch (err) {
       logger.warn({ err }, 'DB query during login');
@@ -303,6 +305,11 @@ export class AuthService {
       staffRole: authoritativeStaffRole,
       ipAddress: params.ipAddress,
       userAgent: params.userAgent,
+      preloadedRecord: expertRecord
+        ? { role: 'EXPERT', record: expertRecord }
+        : adminRecord
+          ? { role: 'ADMIN', record: adminRecord }
+          : undefined,
     });
   }
 
@@ -463,6 +470,14 @@ export class AuthService {
             languageCode: dto.languageCode || 'en',
           },
         });
+      } else if (dto.preloadedRecord) {
+        if (dto.preloadedRecord.role === 'EXPERT') {
+          expertRecord = dto.preloadedRecord.record;
+          role = 'EXPERT';
+        } else {
+          adminRecord = dto.preloadedRecord.record;
+          role = 'ADMIN';
+        }
       } else {
         // For EXPERT and ADMIN, strictly query the DB
         if (role === 'EXPERT') {
@@ -864,29 +879,30 @@ export class AuthService {
       },
     ];
 
-    const activeAdmins = await prisma.admin.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        staffRole: true,
-        isActive: true,
-        passwordHash: true,
-      },
-    });
-
-    const activeExperts = await prisma.expert.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        staffRole: true,
-        isActive: true,
-        passwordHash: true,
-      },
-    });
+    const [activeAdmins, activeExperts] = await Promise.all([
+      prisma.admin.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          staffRole: true,
+          isActive: true,
+          passwordHash: true,
+        },
+      }),
+      prisma.expert.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          staffRole: true,
+          isActive: true,
+          passwordHash: true,
+        },
+      }),
+    ]);
 
     return ROLES_SPEC.map((spec) => {
       let matchedRecord: any = null;

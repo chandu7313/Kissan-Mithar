@@ -14,19 +14,19 @@ const mediaProxy = createGatewayProxy({
 const notificationProxy = createGatewayProxy({
   serviceName: 'notification-service',
   getTargetUrl: () => env.NOTIFICATION_SERVICE_URL,
-  timeoutMs: 8000,
+  timeoutMs: 25000,
 });
 
 const fieldProxy = createGatewayProxy({
   serviceName: 'field-service',
   getTargetUrl: () => env.FIELD_SERVICE_URL,
-  timeoutMs: 10000,
+  timeoutMs: 25000,
 });
 
 const marketplaceProxy = createGatewayProxy({
   serviceName: 'marketplace-service',
   getTargetUrl: () => env.MARKETPLACE_SERVICE_URL,
-  timeoutMs: 10000,
+  timeoutMs: 25000,
 });
 
 const aiProxy = createGatewayProxy({
@@ -38,13 +38,13 @@ const aiProxy = createGatewayProxy({
 const identityProxy = createGatewayProxy({
   serviceName: 'identity-service',
   getTargetUrl: () => env.IDENTITY_SERVICE_URL,
-  timeoutMs: 10000,
+  timeoutMs: 25000,
 });
 
 const analyticsProxy = createGatewayProxy({
   serviceName: 'analytics-service',
   getTargetUrl: () => env.ANALYTICS_SERVICE_URL,
-  timeoutMs: 10000,
+  timeoutMs: 25000,
 });
 
 const router = Router();
