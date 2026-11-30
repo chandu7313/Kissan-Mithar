@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -42,6 +43,7 @@ export const RequestDetailPage: React.FC<Props> = ({
   onBack,
   onOpenReportBuilder,
 }) => {
+  const { can } = useAccess();
   const [request, setRequest] = useState<OrchardRequest>(initialRequest);
   const [status, setStatus] = useState<OrchardStatus>(request.status);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -208,7 +210,9 @@ export const RequestDetailPage: React.FC<Props> = ({
                     <button onClick={handleSaveDetails} disabled={isUpdating} className="btn-gold" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>Save</button>
                   </>
                 ) : (
-                  <button onClick={() => setIsEditing(true)} className="btn-secondary" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>Edit Details</button>
+                  can('agriculture.edit') && (
+                    <button onClick={() => setIsEditing(true)} className="btn-secondary" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>Edit Details</button>
+                  )
                 )}
               </div>
             </div>
@@ -399,7 +403,7 @@ export const RequestDetailPage: React.FC<Props> = ({
               </label>
               <select
                 value={status}
-                disabled={isUpdating}
+                disabled={isUpdating || !can('agriculture.edit')}
                 onChange={(e) => handleStatusChange(e.target.value as OrchardStatus)}
                 style={{
                   padding: '0.625rem 0.75rem',
@@ -414,8 +418,9 @@ export const RequestDetailPage: React.FC<Props> = ({
                 <option value="SUBMITTED">1. Submitted (Pending Review)</option>
                 <option value="UNDER_REVIEW">2. Under Agronomist Review</option>
                 <option value="EXPERT_ASSIGNED">3. Expert Assigned</option>
-                <option value="PLAN_READY">4. Plan Ready (Delivered to App)</option>
-                <option value="COMPLETED">5. Completed / Plantation Active</option>
+                {/* Approving a plan requires agriculture.approve (also enforced by the gateway) */}
+                <option value="PLAN_READY" disabled={!can('agriculture.approve')}>4. Plan Ready (Delivered to App)</option>
+                <option value="COMPLETED" disabled={!can('agriculture.approve')}>5. Completed / Plantation Active</option>
               </select>
             </div>
 

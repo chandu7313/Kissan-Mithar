@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ConsultationController } from '../controllers/consultation.controller.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 import { cacheMiddleware } from '../middleware/cache.js';
 
@@ -41,7 +41,7 @@ router.get('/:id', requireAuth, ConsultationController.getById);
 router.patch(
   '/:id',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('consultations.edit', 'consultations.assign'),
   validateRequest(updateConsultationSchema),
   ConsultationController.update
 );

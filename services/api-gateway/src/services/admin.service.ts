@@ -3,6 +3,7 @@ import { prisma } from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { env } from '../config/env.js';
 import { ServiceHttpClient } from '../gateway/serviceClient.js';
+import { getRbacRepository } from '../rbac/repository.js';
 
 export interface CreateAdminDto {
   name: string;
@@ -33,6 +34,24 @@ async function recordAdminAudit(payload: {
   ipAddress?: string | null;
   metadata: Record<string, any>;
 }) {
+  // Structured access-audit record (append-only access_audit_logs table)
+  try {
+    const repo = await getRbacRepository();
+    await repo.writeAudit({
+      actorUserId: payload.userId,
+      actorEmail: payload.userEmail,
+      action: String(payload.metadata?.actionType || 'ADMIN_ACCOUNT_CHANGED'),
+      module: 'users',
+      resourceType: 'admin',
+      resourceId:
+        payload.metadata?.createdAdminId || payload.metadata?.targetAdminId || payload.metadata?.deletedAdminId || null,
+      ipAddress: payload.ipAddress ?? null,
+      metadata: payload.metadata,
+    });
+  } catch {
+    // Non-blocking
+  }
+
   try {
     if (identityClient.isConfigured()) {
       await identityClient.request({
@@ -77,6 +96,8 @@ export class AdminService {
         email: true,
         mobileNumber: true,
         photoUrl: true,
+        staffRole: true,
+        isActive: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -176,11 +197,8 @@ export class AdminService {
   }
 
   static async deleteAdmin(id: string, deleterId?: string, deleterEmail?: string, ip?: string) {
-    const totalAdmins = await prisma.admin.count();
-    if (totalAdmins <= 1) {
-      throw new AppError('Cannot delete the last remaining administrator account. At least one Super Admin must exist.', 400);
-    }
-
+    // Self-deletion, Founder-account and last-active-Super-Admin protections are
+    // enforced by RbacAdminService.guardLegacyAdminMutation before this runs.
     const existing = await prisma.admin.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError('Administrator account not found', 404);

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import { ExternalLink, Activity, ShieldCheck, ChevronRight, Search, Bell } from 'lucide-react';
 import { UserSession } from '../../types/index.js';
 import { AdminApi, SystemHealthData } from '../../api/admin.api.js';
@@ -26,6 +27,9 @@ const TAB_TITLES: Record<string, string> = {
   staff: 'Staff & Agronomy Experts',
   experts: 'Agronomy Experts',
   system: 'Security Audit Logs & Telemetry',
+  collaborations: 'Partnerships & Collaborations',
+  finance: 'Finance & Compliance',
+  'access-control': 'Users, Roles & Access',
 };
 
 export const Header: React.FC<Props> = ({
@@ -36,8 +40,15 @@ export const Header: React.FC<Props> = ({
   onNavigateToNotifications,
 }) => {
   const [health, setHealth] = useState<SystemHealthData | null>(null);
+  const { can } = useAccess();
+  const canSeeHealth = can('system.health.view');
 
   useEffect(() => {
+    // Infrastructure telemetry is only fetched for roles holding system.health.view
+    if (!canSeeHealth) {
+      setHealth(null);
+      return;
+    }
     let mounted = true;
     AdminApi.getSystemHealth()
       .then((data) => {
@@ -62,7 +73,8 @@ export const Header: React.FC<Props> = ({
       mounted = false;
       clearInterval(interval);
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeeHealth]);
 
   const pageTitle = TAB_TITLES[activeTab] || 'Management Portal';
 

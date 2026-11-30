@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AdvisoryController } from '../controllers/advisory.controller.js';
 import { requireAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 
 const router = Router();
@@ -46,7 +46,7 @@ router.post(
 router.post(
   '/',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('agriculture.create'),
   validateRequest(createAdvisorySchema),
   AdvisoryController.create
 );

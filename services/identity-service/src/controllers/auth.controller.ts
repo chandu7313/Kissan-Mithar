@@ -1,10 +1,23 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/auth.service.js';
+import { AppError } from '../middleware/errorHandler.js';
+import { env } from '../config/env.js';
 
 export class AuthController {
   static async verify(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { idToken, phoneNumber, name, email, role } = req.body;
+
+      // SECURITY: this endpoint only authenticates FARMERS via a Firebase ID token.
+      // Staff (EXPERT / ADMIN) must prove possession of a credential through
+      // /auth/login-password or /auth/verify-email-otp — a role or email in the
+      // request body is never sufficient to obtain a staff session.
+      if (role && role !== 'FARMER') {
+        throw new AppError('Staff accounts must sign in with email + password or email OTP.', 403);
+      }
+      if (!idToken && env.NODE_ENV === 'production') {
+        throw new AppError('A verified Firebase ID token is required.', 401);
+      }
       const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
       const userAgent = req.headers['user-agent'] || 'Unknown Client';
 
@@ -65,7 +78,7 @@ export class AuthController {
 
   static async loginWithPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { email, password, role } = req.body;
+      const { email, password, role, expectedRole } = req.body;
       const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
       const userAgent = req.headers['user-agent'] || 'Unknown Client';
 
@@ -73,6 +86,7 @@ export class AuthController {
         email,
         password,
         role,
+        expectedRole,
         ipAddress,
         userAgent,
       });
@@ -117,10 +131,11 @@ export class AuthController {
       const userAgent = req.headers['user-agent'] || 'Unknown Client';
 
       const result = await AuthService.recordLogout({
-        userId: userId || authUser?.userId || 'UNKNOWN_USER',
-        role: role || authUser?.role || 'EXPERT',
-        userName: userName || authUser?.name || 'Agronomist',
-        userEmail: userEmail || authUser?.email,
+        // The verified token identity wins over body values (which are client-controlled)
+        userId: authUser?.userId || userId || 'UNKNOWN_USER',
+        role: authUser?.role || role || 'EXPERT',
+        userName: authUser?.name || userName || 'Agronomist',
+        userEmail: authUser?.email || userEmail,
         ipAddress,
         userAgent,
       });

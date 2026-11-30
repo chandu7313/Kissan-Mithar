@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAccess } from '../../context/AccessContext.js';
 import {
   Sprout,
   Activity,
@@ -58,6 +59,7 @@ interface Props {
 }
 
 export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
+  const { can } = useAccess();
   const [activeTab, setActiveTab] = useState<'overview' | 'advisory' | 'soil' | 'fertilizer' | 'disease' | 'weather'>('overview');
   const [isCreateAdvisoryOpen, setIsCreateAdvisoryOpen] = useState<boolean>(false);
   const [trendsPeriod, setTrendsPeriod] = useState<string>('Last 6 Months');
@@ -552,6 +554,7 @@ export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
           </p>
         </div>
 
+        {can('agriculture.create') && (
         <button
           onClick={() => setIsCreateAdvisoryOpen(true)}
           style={{
@@ -575,6 +578,7 @@ export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
           <Plus size={16} strokeWidth={2.5} />
           <span>Create Advisory</span>
         </button>
+        )}
       </div>
 
       {/* 2. SUB-NAVIGATION TABS MATCHING MOCKUP */}
@@ -1482,6 +1486,7 @@ export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
                 Agronomic advisories broadcast to farmers across districts
               </p>
             </div>
+            {can('agriculture.create') && (
             <button
               onClick={() => setIsCreateAdvisoryOpen(true)}
               style={{
@@ -1501,6 +1506,7 @@ export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
               <Plus size={15} />
               <span>Issue New Advisory</span>
             </button>
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem' }}>
@@ -1927,7 +1933,7 @@ export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
                         if (e.target.value) handleAssignFertilizerExpert(e.target.value);
                       }}
                       defaultValue=""
-                      disabled={isAssigningExpert}
+                      disabled={isAssigningExpert || !can('service_requests.assign')}
                       style={{
                         padding: '0.35rem 0.5rem',
                         borderRadius: '6px',
@@ -2291,7 +2297,7 @@ export const ServicesPage: React.FC<Props> = ({ onNavigateToOrchards }) => {
                         if (e.target.value) handleAssignDiseaseExpert(e.target.value);
                       }}
                       defaultValue=""
-                      disabled={isAssigningExpert}
+                      disabled={isAssigningExpert || !can('service_requests.assign')}
                       style={{
                         padding: '0.35rem 0.5rem',
                         borderRadius: '6px',

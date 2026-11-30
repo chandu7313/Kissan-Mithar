@@ -36,6 +36,8 @@ import './LoginPage.css';
 
 interface Props {
   onLoginSuccess: (session: UserSession) => void;
+  /** Shown when the server revoked the previous session (expired / deactivated). */
+  notice?: string | null;
   onBackToHome?: () => void;
 }
 
@@ -62,7 +64,7 @@ const ROLE_UI_SPECS: Record<
     order: 1,
   },
   SYSTEM_ADMIN: {
-    name: 'System Administrator',
+    name: 'System Admin',
     description: 'Manage system health & settings',
     icon: Settings,
     iconColor: '#2563eb',
@@ -98,7 +100,7 @@ const ROLE_UI_SPECS: Record<
     order: 5,
   },
   FARMER_SUPPORT: {
-    name: 'Farmer Support Executive',
+    name: 'Farmer Support',
     description: 'Handle farmer inquiries',
     icon: Headphones,
     iconColor: '#9333ea',
@@ -107,7 +109,7 @@ const ROLE_UI_SPECS: Record<
     order: 1,
   },
   FIELD_COORDINATOR: {
-    name: 'Field Services Coordinator',
+    name: 'Field Services Manager',
     description: 'Manage labour & machinery',
     icon: Tractor,
     iconColor: '#15803d',
@@ -116,7 +118,7 @@ const ROLE_UI_SPECS: Record<
     order: 2,
   },
   FINANCE_COMPLIANCE: {
-    name: 'Finance & Compliance Officer',
+    name: 'Finance & Compliance',
     description: 'View financial records & reports',
     icon: Folder,
     iconColor: '#ca8a04',
@@ -125,7 +127,7 @@ const ROLE_UI_SPECS: Record<
     order: 3,
   },
   MARKETING_MANAGER: {
-    name: 'Marketing & Content Manager',
+    name: 'Marketing & Communications',
     description: 'Manage content & communications',
     icon: Megaphone,
     iconColor: '#dc2626',
@@ -134,7 +136,7 @@ const ROLE_UI_SPECS: Record<
     order: 4,
   },
   BUSINESS_ANALYST: {
-    name: 'Business Analyst / Auditor',
+    name: 'Business Analyst',
     description: 'View reports & analytics (read-only)',
     icon: BarChart3,
     iconColor: '#4f46e5',
@@ -144,7 +146,7 @@ const ROLE_UI_SPECS: Record<
   },
 };
 
-export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => {
+export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome, notice }) => {
   // Check if running in local dev or explicit demo explorer mode
   const isLocalDev =
     import.meta.env.DEV ||
@@ -172,7 +174,7 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
   const [isForgotPassword, setIsForgotPassword] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(notice ?? null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Quick Login Collapsible State & Real DB Accounts
@@ -294,7 +296,8 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
       onLoginSuccess(session);
     } catch (err: any) {
       setErrorMessage(
-        err.response?.data?.message ||
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
           err.message ||
           'Authentication failed. Please verify your credentials or contact administration.'
       );
@@ -318,10 +321,13 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
     setSuccessMessage(null);
 
     try {
-      // Submits real credentials through the standard backend authentication endpoint
+      // Submits real credentials through the standard backend authentication endpoint.
+      // The selected card is sent as `expectedRole` ONLY so the backend can reject a
+      // mismatch — the account's stored role (not this card) determines permissions.
       const res = await AuthApi.loginWithPassword({
         email: accountInfo.email,
         password: 'Kisan@123',
+        expectedRole: roleKey,
       });
 
       const role = res.user?.role;
@@ -349,7 +355,8 @@ export const LoginPage: React.FC<Props> = ({ onLoginSuccess, onBackToHome }) => 
       onLoginSuccess(session);
     } catch (err: any) {
       setErrorMessage(
-        err.response?.data?.message ||
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
           err.message ||
           `Failed to sign in as ${accountInfo.roleName}. Please check credentials.`
       );

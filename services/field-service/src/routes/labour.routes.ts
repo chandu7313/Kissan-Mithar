@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { LabourController } from '../controllers/labour.controller.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
-import { requireRole } from '../middleware/rbac.js';
+import { requirePermission } from '../middleware/rbac.js';
 import { validateRequest } from '../middleware/validate.js';
 import { cacheMiddleware } from '../middleware/cache.js';
 
@@ -114,7 +114,7 @@ router.get('/:id', requireAuth, LabourController.getById);
 router.patch(
   '/:id/status',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('field_services.update_status'),
   validateRequest(updateStatusSchema),
   LabourController.updateStatus
 );
@@ -122,7 +122,7 @@ router.patch(
 router.post(
   '/:id/assign',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('field_services.assign'),
   validateRequest(assignExpertSchema),
   LabourController.assignExpert
 );
@@ -131,7 +131,7 @@ router.post(
 router.post(
   '/:id/allocations',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('field_services.assign'),
   validateRequest(addAllocationsSchema),
   LabourController.addAllocations
 );
@@ -139,7 +139,7 @@ router.post(
 router.patch(
   '/:id/allocations/:allocationId',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('field_services.assign'),
   validateRequest(updateAllocationSchema),
   LabourController.updateAllocation
 );
@@ -147,7 +147,7 @@ router.patch(
 router.delete(
   '/:id/allocations/:allocationId',
   requireAuth,
-  requireRole('EXPERT', 'ADMIN'),
+  requirePermission('field_services.assign'),
   LabourController.deleteAllocation
 );
 

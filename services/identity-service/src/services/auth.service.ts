@@ -77,8 +77,10 @@ export class AuthService {
    * Issues a signed JWT for the authenticated user
    */
   static generateJwt(payload: AuthUserPayload): string {
+    // Staff sessions are short-lived; farmers keep the long-lived mobile session.
+    const isStaff = payload.role === 'ADMIN' || payload.role === 'EXPERT';
     return jwt.sign(payload, env.JWT_SECRET, {
-      expiresIn: env.JWT_EXPIRES_IN as any,
+      expiresIn: (isStaff ? env.STAFF_JWT_EXPIRES_IN : env.JWT_EXPIRES_IN) as any,
     });
   }
 
@@ -253,6 +255,7 @@ export class AuthService {
     email: string;
     password: string;
     role?: UserRole;
+    expectedRole?: string;
     ipAddress?: string;
     userAgent?: string;
   }) {
@@ -298,6 +301,25 @@ export class AuthService {
     }
 
     const authoritativeStaffRole = activeAccount?.staffRole || (actualRole === 'ADMIN' ? 'SYSTEM_ADMIN' : 'AGRONOMY_EXPERT');
+
+    // Role-card mismatch: the selected card must match the account's stored role.
+    // Checked only AFTER the password is verified so it cannot be used to probe roles.
+    if (params.expectedRole && params.expectedRole !== authoritativeStaffRole) {
+      await this.recordAuthAudit({
+        userId: activeAccount.id,
+        userType: actualRole,
+        userName: activeAccount.name,
+        userEmail: email,
+        action: 'LOGIN',
+        ipAddress: params.ipAddress,
+        userAgent: params.userAgent,
+        metadata: { outcome: 'DENIED_ROLE_MISMATCH', expectedRole: params.expectedRole, actualRole: authoritativeStaffRole },
+      });
+      throw new AppError(
+        'This account is not assigned to the selected role. Sign in with the account for that role.',
+        403
+      );
+    }
 
     return await this.verifyAndAuthenticate({
       email,

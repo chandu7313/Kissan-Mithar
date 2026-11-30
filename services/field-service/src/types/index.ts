@@ -14,6 +14,8 @@ export interface AuthUserPayload {
   name?: string;
   email?: string;
   photoUrl?: string;
+  /** Effective permissions resolved by the gateway (only present on HMAC-verified gateway calls). */
+  permissions?: string[];
 }
 
 export interface AuthenticatedRequest extends Request {

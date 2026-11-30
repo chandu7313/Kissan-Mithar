@@ -11,13 +11,18 @@ import {
   ShieldCheck,
   Activity,
   LogOut,
-  Circle,
   TreeDeciduous,
   UserCheck,
   Handshake,
+  Landmark,
+  KeyRound,
+  GraduationCap,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { UserSession } from '../../types/index.js';
 import { CollaborationApi } from '../../api/collaboration.api.js';
+import { PORTAL_NAVIGATION } from '../../rbac/catalog.js';
+import { useAccess } from '../../context/AccessContext.js';
 
 interface Props {
   activeTab: string;
@@ -28,35 +33,35 @@ interface Props {
   session?: UserSession;
 }
 
-const ROLE_DISPLAY_NAMES: Record<string, string> = {
-  SUPER_ADMIN: 'Founder / Super Admin',
-  SYSTEM_ADMIN: 'System Administrator',
-  OPERATIONS_MANAGER: 'Operations Manager',
-  AGRONOMY_EXPERT: 'Agriculture Expert',
-  PROCUREMENT_MANAGER: 'Procurement Manager',
-  FARMER_SUPPORT: 'Farmer Support Executive',
-  FIELD_COORDINATOR: 'Field Services Coordinator',
-  FINANCE_COMPLIANCE: 'Finance & Compliance Officer',
-  MARKETING_MANAGER: 'Marketing & Content Manager',
-  BUSINESS_ANALYST: 'Business Analyst / Auditor',
+/** Presentation only — which items appear is decided by PORTAL_NAVIGATION + server-resolved permissions. */
+const NAV_ICONS: Record<string, LucideIcon> = {
+  dashboard: BarChart3,
+  farmers: Users,
+  services: Sprout,
+  requests: TreeDeciduous,
+  consultations: PhoneCall,
+  labour: UserCheck,
+  machinery: Tractor,
+  'agri-bazaar': ShoppingCart,
+  collaborations: Handshake,
+  finance: Landmark,
+  notifications: Bell,
+  reports: FileText,
+  experts: GraduationCap,
+  'access-control': KeyRound,
+  staff: ShieldCheck,
+  system: Activity,
 };
 
 export const Sidebar: React.FC<Props> = ({
   activeTab,
   setActiveTab,
   pendingCount,
-  onOpenProfile,
   onLogout,
-  session,
 }) => {
-  const isAdmin = session?.role === 'ADMIN';
+  const { access, can } = useAccess();
   const [collabCount, setCollabCount] = React.useState<number | undefined>(undefined);
-
-  const canAccessCollaborations =
-    isAdmin ||
-    ['SUPER_ADMIN', 'SYSTEM_ADMIN', 'OPERATIONS_MANAGER', 'BUSINESS_ANALYST'].includes(
-      session?.staffRole || ''
-    );
+  const canAccessCollaborations = can('collaborations.view');
 
   React.useEffect(() => {
     if (canAccessCollaborations) {
@@ -70,28 +75,15 @@ export const Sidebar: React.FC<Props> = ({
     }
   }, [canAccessCollaborations]);
 
-  // Operational Workspaces
-  const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-    { id: 'farmers', label: 'Farmers', icon: Users },
-    { id: 'services', label: 'Services Desk', icon: Sprout, badge: pendingCount },
-    { id: 'requests', label: 'Orchard Surveys', icon: TreeDeciduous },
-    { id: 'consultations', label: 'Consultations', icon: PhoneCall },
-    { id: 'labour', label: 'Farm Labour', icon: UserCheck },
-    { id: 'machinery', label: 'Farm Machinery', icon: Tractor },
-    { id: 'agri-bazaar', label: 'Agri Bazaar', icon: ShoppingCart },
-    ...(canAccessCollaborations
-      ? [{ id: 'collaborations', label: 'Collaboration Requests', icon: Handshake, badge: collabCount }]
-      : []),
-    { id: 'notifications', label: 'Push & Broadcast', icon: Bell },
-    { id: 'reports', label: 'Reports & Exports', icon: FileText },
-    ...(isAdmin
-      ? [
-          { id: 'staff', label: 'Staff & Roles', icon: ShieldCheck },
-          { id: 'system', label: 'System & Audits', icon: Activity },
-        ]
-      : []),
-  ];
+  const allowed = new Set(access?.navigation ?? []);
+  const badges: Record<string, number | undefined> = { services: pendingCount, collaborations: collabCount };
+  const navItems = PORTAL_NAVIGATION.filter((n) => allowed.has(n.id)).map((n) => ({
+    id: n.id,
+    label: n.label,
+    section: n.section,
+    icon: NAV_ICONS[n.id] ?? FileText,
+    badge: badges[n.id],
+  }));
 
   return (
     <aside className="sidebar-wrapper">
@@ -140,7 +132,7 @@ export const Sidebar: React.FC<Props> = ({
               textTransform: 'uppercase',
             }}
           >
-            {session?.staffRole ? ROLE_DISPLAY_NAMES[session.staffRole] || session.staffRole : 'Administrative Console'}
+            {access?.roleName || 'Administrative Console'}
           </div>
         </div>
       </div>
@@ -156,13 +148,29 @@ export const Sidebar: React.FC<Props> = ({
           overflowY: 'auto',
         }}
       >
-        {navItems.map((item) => {
+        {navItems.map((item, index) => {
           const isActive = activeTab === item.id;
           const IconComp = item.icon;
+          const startsSection = item.section === 'Administration' && navItems[index - 1]?.section !== 'Administration';
 
           return (
+            <React.Fragment key={item.id}>
+            {startsSection && (
+              <div
+                className="sidebar-nav-text"
+                style={{
+                  margin: '0.75rem 0.875rem 0.25rem',
+                  fontSize: '0.625rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'rgba(255, 255, 255, 0.45)',
+                }}
+              >
+                Administration
+              </div>
+            )}
             <button
-              key={item.id}
               onClick={() => setActiveTab(item.id)}
               style={{
                 display: 'flex',
@@ -205,6 +213,7 @@ export const Sidebar: React.FC<Props> = ({
                 </span>
               )}
             </button>
+            </React.Fragment>
           );
         })}
       </nav>

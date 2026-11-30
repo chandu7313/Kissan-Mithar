@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest, UserRole } from '../types/index.js';
 import { AppError } from './errorHandler.js';
+import { defaultPermissionsForRole } from '../rbac/catalog.js';
 
 export const requireRole = (...allowedRoles: UserRole[]) => {
   return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
@@ -42,5 +43,29 @@ export const requireStaffRole = (...allowedStaffRoles: string[]) => {
         403
       )
     );
+  };
+};
+
+/**
+ * Effective permissions for the caller: the gateway-resolved (DB-backed) list
+ * when the request came through the gateway, otherwise the catalog defaults
+ * for the staff role in the verified token. Farmers have no staff permissions.
+ */
+export const effectivePermissions = (user: AuthenticatedRequest['user']): string[] => {
+  if (!user || (user.role !== 'ADMIN' && user.role !== 'EXPERT')) return [];
+  if (Array.isArray(user.permissions)) return user.permissions;
+  const fallbackRole = user.staffRole || (user.role === 'ADMIN' ? 'SYSTEM_ADMIN' : 'AGRONOMY_EXPERT');
+  return defaultPermissionsForRole(fallbackRole);
+};
+
+/** Defense-in-depth permission guard (any-of). The gateway is the primary enforcement point. */
+export const requirePermission = (...anyOf: string[]) => {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
+    if (!req.user) return next(new AppError('Unauthorized: Authentication required', 401));
+    const granted = effectivePermissions(req.user);
+    if (!anyOf.some((p) => granted.includes(p))) {
+      return next(new AppError('Forbidden: you do not have permission to perform this action.', 403));
+    }
+    next();
   };
 };
