@@ -92,6 +92,12 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  AllowDemoLogin:
+    Type: String
+    Default: "true"
+  ViteEnableDemoLogin:
+    Type: String
+    Default: "true"
 
 Resources:
   PlatformHttpApi:
@@ -163,6 +169,7 @@ Resources:
           MOCK_FIREBASE_AUTH: !Ref MockFirebaseAuth
           SMS_PROVIDER: !Ref SmsProvider
           SMS_API_KEY: !Ref SmsApiKey
+          ALLOW_DEMO_LOGIN: !Ref AllowDemoLogin
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./services/identity-service
@@ -373,6 +380,7 @@ Resources:
       Environment:
         Variables:
           VITE_API_URL: https://api.kissanmithar.com/api
+          VITE_ENABLE_DEMO_LOGIN: !Ref ViteEnableDemoLogin
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./web
