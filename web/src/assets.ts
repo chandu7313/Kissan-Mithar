@@ -10,16 +10,17 @@ export const ASSETS = {
   WORKFLOW_IMAGE: '/assets/From Seed to Sale_ Farming Journey.png',
 
   // Services
+  // WebP copies of the original PNGs (same artwork, ~95% smaller)
   SERVICES: {
-    ORCHARD_PLANNING: '/assets/services/orchard-plannig.png',
-    EXPERT_CONSULTANCY: '/assets/services/expert consultancy.png',
-    FERTILIZERS: '/assets/services/fertilizers.png',
-    DISEASE_HELP: '/assets/services/disease-help.png',
-    WEATHER: '/assets/services/weather.png',
-    LABOUR: '/assets/services/labour.png',
-    MACHINERY: '/assets/services/machinery.png',
-    CROP_CONNECT: '/assets/services/crop-connect.png',
-    AI_ASSISTANT: '/assets/services/ai-assistant.png',
+    ORCHARD_PLANNING: '/assets/services/orchard-plannig.webp',
+    EXPERT_CONSULTANCY: '/assets/services/expert consultancy.webp',
+    FERTILIZERS: '/assets/services/fertilizers.webp',
+    DISEASE_HELP: '/assets/services/disease-help.webp',
+    WEATHER: '/assets/services/weather.webp',
+    LABOUR: '/assets/services/labour.webp',
+    MACHINERY: '/assets/services/machinery.webp',
+    CROP_CONNECT: '/assets/services/crop-connect.webp',
+    AI_ASSISTANT: '/assets/services/ai-assistant.webp',
   },
 
   // How It Works Steps

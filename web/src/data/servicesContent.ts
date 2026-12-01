@@ -1,864 +1,912 @@
-import { ASSETS } from '../assets';
+// Content for the public service detail pages (/services/:slug).
+//
+// Photos live in /public/assets/services/photos as WebP in two sizes:
+//   <slug>-<n>-lg.webp  1200x750  (hero / large slots)
+//   <slug>-<n>-sm.webp   640x400  (cards, phones)
+// They come from Unsplash (free license); see photos/CREDITS.md.
 
 export interface ServiceFAQ {
   q: string;
   a: string;
 }
 
+export interface ServiceImage {
+  src: string;
+  srcSmall: string;
+  alt: string;
+  caption?: string;
+}
+
+export interface ServiceStep {
+  title: string;
+  detail: string;
+}
+
+export interface ServiceExample {
+  name: string;
+  place: string;
+  problem: string;
+  action: string;
+  assistance: string;
+  result: string;
+}
+
 export interface ServiceContent {
   id: string;
   slug: string;
   title: string;
+  titleTe: string;
   shortProposition: string;
   explanation: string;
   primaryCTA: string;
   secondaryCTA?: string;
-  heroImage: string;
-  
-  // The Farmer Problem
+  /** Another service slug, or 'call' for the farmer helpline. */
+  secondaryTarget?: string;
+
+  hero: ServiceImage;
+  gallery: ServiceImage[];
+
+  quickFacts: { label: string; value: string }[];
+
   problemHeading: string;
   problems: string[];
-  
-  // What is this service
-  whatItIs: string;
-  whatItDoes: string;
-  whatIsRequired: string;
-  whatResult: string;
-  
-  // How it works
-  workflowSteps: string[];
-  
-  // What you get
+
+  workflowSteps: ServiceStep[];
+
   outputs: string[];
-  
-  // Who is it for
   targetAudience: string[];
-  
-  // When should you use it
   timing: string;
-  
-  // Benefits
-  benefits: string[];
-  
-  // Real Example
-  exampleProblem: string;
-  exampleAction: string;
-  exampleAssistance: string;
-  exampleResult: string;
-  
-  // Who provides it
+
+  example: ServiceExample;
+
   provider: string;
-  
-  // Requirements
   requirements: string[];
-  
-  // Trust/Safety
   trustElements: string[];
-  
-  // FAQ
+
   faqs: ServiceFAQ[];
-  
-  // Related
   relatedServices: string[];
-  
-  // SEO
+
   metaTitle: string;
   metaDescription: string;
 }
+
+const photo = (slug: string, n: number, alt: string, caption?: string): ServiceImage => ({
+  src: `/assets/services/photos/${slug}-${n}-lg.webp`,
+  srcSmall: `/assets/services/photos/${slug}-${n}-sm.webp`,
+  alt,
+  caption,
+});
+
+const LANGUAGES = 'Telugu, Hindi, English';
 
 export const servicesContent: Record<string, ServiceContent> = {
   'crop-planning': {
     id: 'crop-planning',
     slug: 'crop-planning',
-    title: 'Crop Planning',
-    shortProposition: 'Plan the right crop for the right land, season and goal.',
-    explanation: 'Get practical guidance for selecting crops, planning cultivation and building a better farming strategy to maximize yield and profitability.',
-    primaryCTA: 'Start Crop Planning',
-    secondaryCTA: 'Talk to an Expert',
-    heroImage: ASSETS.SERVICES.ORCHARD_PLANNING,
-    
-    problemHeading: 'Planning a crop is more than choosing a seed.',
+    title: 'Orchard & Crop Planning',
+    titleTe: 'పంట ప్రణాళిక',
+    shortProposition: 'Decide what to grow before you spend on seed.',
+    explanation:
+      'Tell us about your land, water and budget. We help you pick crops that suit your soil and season, plan spacing for orchards, and lay out the whole season from land preparation to harvest.',
+    primaryCTA: 'Start planning in the app',
+    secondaryCTA: 'Talk to an expert',
+    secondaryTarget: 'expert-consultancy',
+
+    hero: photo('crop-planning', 1, 'A ploughed field ready for sowing'),
+    gallery: [
+      photo('crop-planning', 2, 'Green paddy fields divided by bunds', 'Plans account for your water source: borewell, canal or rain.'),
+      photo('crop-planning', 3, 'A farmer working a field with a hoe', 'Small holdings get plans sized for what one family can manage.'),
+    ],
+
+    quickFacts: [
+      { label: 'Covers', value: 'Field crops & orchards' },
+      { label: 'You get', value: 'A season-long plan' },
+      { label: 'Languages', value: LANGUAGES },
+    ],
+
+    problemHeading: 'Most crop losses start with the choice of crop.',
     problems: [
-      'Wrong crop selection for local soil',
-      'Poor planning for climate and water availability',
-      'Unclear planting and harvesting timelines',
-      'Unexpected input costs leading to loss',
-      'Lack of professional expert guidance'
+      'Sowing what the neighbour sowed, without checking your own soil or water.',
+      'Running out of water halfway through the season.',
+      'Orchards planted too close, which cuts yield for years.',
+      'Input costs that turn out higher than the crop earns.',
+      'No one to ask before making a decision that lasts a whole season.',
     ],
-    
-    whatItIs: 'A professional planning service to help you decide what to grow.',
-    whatItDoes: 'Analyzes your farm details to recommend the most profitable and sustainable crops.',
-    whatIsRequired: 'Basic details about your land size, soil type, and location.',
-    whatResult: 'A clear, step-by-step crop establishment and cultivation plan.',
-    
+
     workflowSteps: [
-      'Tell us about your farm',
-      'Add location, crop history, and soil info',
-      'Get tailored crop recommendations',
-      'Review with an agriculture expert if required',
-      'Start farming with a clear plan'
+      { title: 'Add your farm', detail: 'Village, land size, and the crops you grew in the last two seasons.' },
+      { title: 'Describe soil and water', detail: 'Soil type or a soil test report, and whether you rely on borewell, canal or rain.' },
+      { title: 'Compare crop options', detail: 'See suitable crops for the coming season with expected costs, duration and risks.' },
+      { title: 'Check with an expert', detail: 'If you want, an agronomist reviews the plan with you before you commit.' },
+      { title: 'Follow the calendar', detail: 'Get a week-by-week plan: land preparation, sowing, nutrition, protection and harvest.' },
     ],
-    
+
     outputs: [
-      'Crop suitability guidance',
-      'Seasonal recommendations',
-      'Profitable crop selection',
-      'Step-by-step planting plan',
-      'Expected timeline',
-      'Basic input planning',
-      'Expert review options'
+      'Crops that suit your soil, water and season',
+      'Orchard layout with spacing and plant count per acre',
+      'Week-by-week cultivation calendar',
+      'Rough input budget for seed, fertilizer and labour',
+      'Expected harvest window',
+      'Option to have an expert review the plan',
     ],
-    
+
     targetAudience: [
-      'New farmers starting their journey',
-      'Existing farmers looking to diversify',
-      'Orchard farmers establishing long-term crops',
-      'Commercial farmers planning large-scale operations',
-      'Small landholders maximizing limited space',
-      'Farmers changing crops this season'
+      'Farmers deciding on a crop for kharif or rabi',
+      'Anyone planting mango, guava, sweet orange or other orchards',
+      'Farmers moving away from cotton or paddy',
+      'New or young farmers',
+      'Small holders who need to make every acre count',
     ],
-    
-    timing: 'Before the season begins or when considering a change in your farming strategy.',
-    
-    benefits: [
-      'Save time and money by making informed choices',
-      'Reduce uncertainty with data-driven decisions',
-      'Make better, more profitable farming decisions',
-      'Improve season-long planning',
-      'Access agricultural experts directly',
-      'Reduce avoidable losses from bad crop choices'
-    ],
-    
-    exampleProblem: 'Ramesh wants to cultivate a new cash crop on his 3-acre land but doesn\'t know which crop will survive the upcoming dry season.',
-    exampleAction: 'He submits his farm location, soil type, and water availability to Kissan Mithar.',
-    exampleAssistance: 'The system and experts analyze his farm profile and recommend drought-resistant millets, providing a full cultivation timeline.',
-    exampleResult: 'Ramesh successfully grows a high-yield crop with lower water requirements, avoiding the losses his neighbors faced.',
-    
-    provider: 'Agricultural experts + Kissan Mithar platform data',
-    
+
+    timing: 'Four to six weeks before the season, while there is still time to arrange seed, water and labour. For orchards, before you dig the first pit.',
+
+    example: {
+      name: 'Ramesh',
+      place: '3 acres, rainfed, Nalgonda',
+      problem: 'Ramesh had grown cotton for years, but rains were getting less reliable and his costs kept rising.',
+      action: 'He added his farm in the app with his soil type and the fact that he had no borewell.',
+      assistance: 'The plan suggested red gram intercropped with jowar, which needs less water, and gave him a sowing window and spacing.',
+      result: 'He spent less on inputs and still harvested in a dry year when his cotton would likely have struggled.',
+    },
+
+    provider: 'Kissan Mithar agronomists, using crop and soil guidance for Telangana and Andhra Pradesh.',
+
     requirements: [
-      'Farm location and district',
-      'Land size (acres/hectares)',
-      'Current or previous crop planted',
-      'Soil information (if available)',
-      'Water availability (borewell/canal/rainfed)',
-      'Farming objective (commercial/subsistence)'
+      'Village and district',
+      'Land size in acres',
+      'Crops grown in the last one or two seasons',
+      'Soil type, or a soil test report if you have one',
+      'Water source: borewell, canal or rainfed',
+      'Rough budget for the season',
     ],
-    
+
     trustElements: [
-      'Expert verified recommendations',
-      'Data-backed agricultural science',
-      'Transparent planning process',
-      'Your farm data is strictly protected',
-      'Direct human assistance when needed'
+      'Recommendations are reviewed by agriculture experts',
+      'We do not sell seed, so we have no reason to push a particular crop',
+      'Your farm details are not shared without your permission',
     ],
-    
+
     faqs: [
-      { q: 'What information do I need to start?', a: 'Just your farm location, size, and basic soil/water details.' },
-      { q: 'Who can use this service?', a: 'Any farmer, whether small-scale or commercial, looking to optimize their crop choice.' },
-      { q: 'How long does it take to get a plan?', a: 'Initial recommendations are instant, while expert reviews take 24-48 hours.' },
-      { q: 'Is expert consultation included?', a: 'Yes, you can opt for an expert to review your automated plan.' },
-      { q: 'Can I use this from my mobile?', a: 'Absolutely, the entire process is mobile-friendly.' },
-      { q: 'What languages are supported?', a: 'English, Telugu, and Hindi.' },
-      { q: 'Is the service available in my location?', a: 'Yes, it is available for all districts covered by Kissan Mithar.' }
+      { q: 'What do I need to start?', a: 'Your village, land size and water source are enough for a first plan. A soil test report makes it more accurate.' },
+      { q: 'Does it work for orchards?', a: 'Yes. For mango, guava, sweet orange and other fruit trees the plan includes spacing, pit size and plant count per acre.' },
+      { q: 'How quickly do I get a plan?', a: 'Basic recommendations appear in the app right away. An expert review takes longer, depending on demand.' },
+      { q: 'I do not have a soil test. What then?', a: 'Choose your soil type from the list (black, red, sandy and so on). The app also tells you where to get a soil test nearby.' },
+      { q: 'Which languages can I use?', a: `${LANGUAGES}.` },
     ],
-    
-    relatedServices: ['expert-consultancy', 'fertilizer-guide', 'weather', 'disease-help'],
-    
-    metaTitle: 'Crop Planning Services | Kissan Mithar',
-    metaDescription: 'Plan your crops with practical farming guidance, seasonal recommendations and expert support from Kissan Mithar.'
+
+    relatedServices: ['fertilizer-guide', 'weather', 'expert-consultancy'],
+
+    metaTitle: 'Orchard & Crop Planning | Kissan Mithar',
+    metaDescription: 'Choose crops that suit your soil, water and season, plan orchard spacing, and get a week-by-week cultivation calendar from Kissan Mithar.',
   },
-  
+
   'expert-consultancy': {
     id: 'expert-consultancy',
     slug: 'expert-consultancy',
     title: 'Expert Consultancy',
-    shortProposition: 'Direct access to verified agricultural experts.',
-    explanation: 'Skip the guesswork. Talk directly to experienced agronomists and agricultural scientists to solve your farming challenges.',
-    primaryCTA: 'Talk to an Agriculture Expert',
-    heroImage: ASSETS.SERVICES.EXPERT_CONSULTANCY,
-    
-    problemHeading: 'Farming challenges need real expertise, not just internet searches.',
+    titleTe: 'నిపుణుల సలహా',
+    shortProposition: 'Talk to an agriculture scientist, not a shopkeeper.',
+    explanation:
+      'Call, chat or video-call a verified agronomist. Show them the crop, describe what you see, and get clear advice on what to do and what not to spend money on.',
+    primaryCTA: 'Book a call in the app',
+    secondaryCTA: 'Call the helpline',
+    secondaryTarget: 'call',
+
+    hero: photo('expert-consultancy', 1, 'A farmer holding a bunch of harvested crop in a field'),
+    gallery: [
+      photo('expert-consultancy', 2, 'Portrait of an older farmer in a field', 'Experts speak your language and know local crops.'),
+      photo('expert-consultancy', 3, 'A farmer smiling while standing in a green field', 'A short video call can save a full season.'),
+    ],
+
+    quickFacts: [
+      { label: 'Talk by', value: 'Call, chat or video' },
+      { label: 'You get', value: 'Written advice after the call' },
+      { label: 'Languages', value: LANGUAGES },
+    ],
+
+    problemHeading: 'Wrong advice is expensive.',
     problems: [
-      'Conflicting advice from local shops',
-      'Complex disease symptoms that are hard to diagnose',
-      'Uncertainty about new farming techniques',
-      'Lack of access to professional agronomists'
+      'Three shops recommend three different sprays for the same problem.',
+      'Symptoms like yellowing or wilting can have many different causes.',
+      'Agriculture officers are hard to reach when you need them.',
+      'Videos online are often about other crops, other climates or other countries.',
     ],
-    
-    whatItIs: 'A direct communication channel to verified agricultural experts.',
-    whatItDoes: 'Connects you with a professional who can diagnose issues, recommend treatments, and guide your farming strategy.',
-    whatIsRequired: 'A description of your problem and optional photos of your crop.',
-    whatResult: 'Actionable, professional advice tailored to your exact situation.',
-    
+
     workflowSteps: [
-      'Select your topic of concern (disease, fertilizer, etc.)',
-      'Briefly describe the issue and upload photos',
-      'Choose your preferred contact method (Call, Chat, Video)',
-      'Connect with a verified agriculture expert',
-      'Receive a detailed digital prescription/advice'
+      { title: 'Pick a topic', detail: 'Disease, pests, nutrition, irrigation, or planning a new crop.' },
+      { title: 'Describe and upload', detail: 'Write or record what you see and add a few clear photos of the affected plants.' },
+      { title: 'Choose how to talk', detail: 'Phone call, chat or video call, at a time that suits you.' },
+      { title: 'Talk to the expert', detail: 'They ask questions, look at the crop with you, and explain the cause.' },
+      { title: 'Get written advice', detail: 'What to apply, how much, when, and what to watch for next. Saved in the app.' },
     ],
-    
+
     outputs: [
-      'Direct one-to-one consultation',
-      'Professional diagnosis of crop issues',
-      'Written prescription for treatments',
-      'Strategic farming guidance',
-      'Follow-up support options'
+      'One-to-one consultation with a verified expert',
+      'Diagnosis of what is wrong with the crop',
+      'Written prescription with doses and timing',
+      'Advice on what not to buy',
+      'Follow-up if the problem continues',
     ],
-    
+
     targetAudience: [
-      'Farmers facing unidentified crop diseases',
-      'Farmers looking to optimize fertilizer usage',
-      'Anyone needing a second opinion on farming practices',
-      'Commercial growers needing specialized advice'
+      'Farmers with a problem they cannot identify',
+      'Farmers who want a second opinion before a costly spray',
+      'Growers trying a new crop or method',
+      'Orchard and horticulture farmers',
     ],
-    
-    timing: 'Whenever you face a farming challenge you cannot confidently solve yourself, or when planning a major agricultural investment.',
-    
-    benefits: [
-      'Save crops by getting accurate, timely diagnoses',
-      'Reduce money wasted on wrong chemicals or fertilizers',
-      'Access university-level expertise from your phone',
-      'Get advice in your local language',
-      'Build a relationship with trusted advisors'
-    ],
-    
-    exampleProblem: 'Sunita notices sudden yellowing in her tomato crop but local shops recommend three different expensive chemical sprays.',
-    exampleAction: 'She books a video call with a Kissan Mithar expert and shows the affected leaves.',
-    exampleAssistance: 'The expert identifies it as a specific nutrient deficiency, not a disease.',
-    exampleResult: 'Sunita applies a targeted, low-cost micronutrient spray. The crop recovers, and she saves money on unnecessary chemicals.',
-    
-    provider: 'Verified agricultural experts and agronomists',
-    
+
+    timing: 'As soon as you notice something unusual in the crop. Early diagnosis is cheaper to treat. Also before big decisions such as a new orchard or a change of crop.',
+
+    example: {
+      name: 'Sunita',
+      place: 'Tomato, 1.5 acres, Kurnool',
+      problem: 'Her tomato leaves were turning yellow, and local shops recommended three different sprays costing over ₹3,000.',
+      action: 'She booked a video call and showed the expert the leaves and the stems.',
+      assistance: 'The expert identified a magnesium deficiency, not a disease, and recommended a low-cost foliar spray.',
+      result: 'The plants recovered within two weeks and she avoided spending on sprays she did not need.',
+    },
+
+    provider: 'Verified agronomists and agriculture scientists working with Kissan Mithar.',
+
     requirements: [
-      'Clear description of the problem',
-      'Photos or video of the affected crop (if applicable)',
-      'Details of any chemicals/fertilizers already used',
-      'Crop stage and age'
+      'A clear description of the problem',
+      'Photos or a short video of the affected plants',
+      'What you have already sprayed or applied',
+      'Crop name and age (days after sowing)',
     ],
-    
+
     trustElements: [
-      'All experts are strictly verified professionals',
-      'Advice is recorded for your future reference',
-      'Transparent rating and feedback system',
-      'No hidden commissions on recommended products'
+      'Every expert is verified before joining',
+      'Advice is saved in the app for later reference',
+      'Experts do not earn commission on products they recommend',
     ],
-    
+
     faqs: [
-      { q: 'Who are the experts?', a: 'They are verified agronomists, retired agricultural officers, and university researchers.' },
-      { q: 'Can I talk to them in Telugu?', a: 'Yes, you can select experts based on your preferred language.' },
-      { q: 'How long does a consultation last?', a: 'Typically 15-30 minutes, depending on the complexity of the issue.' },
-      { q: 'Is video calling supported?', a: 'Yes, video calls are highly recommended for disease diagnosis.' },
-      { q: 'Will I get a written summary?', a: 'Yes, a digital prescription is provided after the call.' }
+      { q: 'Who are the experts?', a: 'Agronomists and agriculture scientists with field experience in Telangana and Andhra Pradesh crops.' },
+      { q: 'Can I talk in Telugu?', a: 'Yes. You can choose an expert who speaks Telugu, Hindi or English.' },
+      { q: 'How long is a consultation?', a: 'Usually 15 to 30 minutes, depending on the problem.' },
+      { q: 'Should I choose video?', a: 'For diseases and pests, yes. Seeing the plant helps the expert a lot. For planning questions a phone call is enough.' },
+      { q: 'Will I get the advice in writing?', a: 'Yes. A written prescription is saved in the app after the call.' },
     ],
-    
+
     relatedServices: ['disease-help', 'fertilizer-guide', 'crop-planning'],
-    
-    metaTitle: 'Agricultural Expert Consultancy | Kissan Mithar',
-    metaDescription: 'Talk directly to verified agriculture experts via call, chat, or video for professional farming advice.'
+
+    metaTitle: 'Talk to an Agriculture Expert | Kissan Mithar',
+    metaDescription: 'Call, chat or video-call verified agronomists for crop disease diagnosis, nutrition advice and farm planning, in Telugu, Hindi or English.',
   },
 
   'fertilizer-guide': {
     id: 'fertilizer-guide',
     slug: 'fertilizer-guide',
     title: 'Fertilizer Guide',
-    shortProposition: 'The right nutrients, in the right amount, at the right time.',
-    explanation: 'Get crop-specific, growth-stage accurate fertilizer recommendations to boost your yield while saving money on unnecessary inputs.',
-    primaryCTA: 'Get Your Fertilizer Guidance',
-    heroImage: ASSETS.SERVICES.FERTILIZERS,
-    
-    problemHeading: 'Blind fertilizer application hurts your soil and your wallet.',
+    titleTe: 'ఎరువుల మార్గదర్శి',
+    shortProposition: 'The right fertilizer, in the right amount, at the right time.',
+    explanation:
+      'Get crop-wise doses and schedules based on your crop, its age and your soil. Stop guessing, stop over-applying urea, and spend only on what the field actually needs.',
+    primaryCTA: 'Get my fertilizer schedule',
+    secondaryCTA: 'Talk to an expert',
+    secondaryTarget: 'expert-consultancy',
+
+    hero: photo('fertilizer-guide', 1, 'Close-up of white fertilizer granules'),
+    gallery: [
+      photo('fertilizer-guide', 2, 'Hands holding a handful of compost', 'Organic manure and compost are part of every schedule.'),
+      photo('fertilizer-guide', 3, 'Hands planting a seedling in dark soil', 'Basal doses at sowing set up the whole season.'),
+    ],
+
+    quickFacts: [
+      { label: 'Based on', value: 'Crop, stage and soil' },
+      { label: 'You get', value: 'Doses per acre, with dates' },
+      { label: 'Languages', value: LANGUAGES },
+    ],
+
+    problemHeading: 'Too much fertilizer costs money. Too little costs yield.',
     problems: [
-      'Overusing costly chemical fertilizers',
-      'Applying the wrong nutrients for the current growth stage',
-      'Damaging long-term soil health',
-      'Relying on generic advice from fertilizer sellers'
+      'Applying the same dose of urea and DAP to every crop.',
+      'Buying whatever the dealer recommends, including products you may not need.',
+      'Missing micronutrients like zinc and boron, which shows up as poor yield.',
+      'Soil getting harder and less fertile year after year.',
     ],
-    
-    whatItIs: 'A smart calculator and guide for crop nutrition.',
-    whatItDoes: 'Calculates the exact NPK and micronutrient requirements based on your specific crop, age, and soil condition.',
-    whatIsRequired: 'Crop name, planting date, and land size.',
-    whatResult: 'A customized, easy-to-follow fertilizer application schedule.',
-    
+
     workflowSteps: [
-      'Select your crop and its current age/stage',
-      'Input your land size and soil type',
-      'Review the calculated nutrient requirements',
-      'Get a list of recommended fertilizer combinations',
-      'Follow the application schedule for optimal growth'
+      { title: 'Choose your crop', detail: 'Select the crop and the date of sowing or transplanting.' },
+      { title: 'Add soil details', detail: 'Upload a soil health card or choose your soil type.' },
+      { title: 'Get your schedule', detail: 'See basal and top-dressing doses per acre, and when to apply each one.' },
+      { title: 'Get reminders', detail: 'The app reminds you a few days before each application.' },
     ],
-    
+
     outputs: [
-      'Crop-specific fertilizer recommendations',
-      'Growth-stage nutrient planning',
-      'Exact dosage calculations per acre/hectare',
-      'Alternative organic/chemical options',
-      'Application method guidance'
+      'Basal and top-dressing doses per acre',
+      'Application dates based on crop age',
+      'Micronutrient recommendations',
+      'Organic and bio-fertilizer options',
+      'Approximate cost of the full schedule',
     ],
-    
+
     targetAudience: [
-      'Farmers wanting to optimize input costs',
-      'Farmers transitioning to balanced nutrition',
-      'Growers looking to maximize yield potential',
-      'Anyone confused by complex fertilizer formulations'
+      'Paddy, cotton, maize and chilli farmers',
+      'Vegetable and orchard growers',
+      'Farmers with a soil health card who want to use it',
+      'Anyone trying to cut fertilizer costs',
     ],
-    
-    timing: 'Before fertilizer application and during key crop transitions (e.g., vegetative to flowering stage).',
-    
-    benefits: [
-      'Save money by avoiding unnecessary fertilizer use',
-      'Improve crop health with balanced nutrition',
-      'Protect soil health from chemical burn',
-      'Increase yield through precise timing',
-      'Reduce environmental impact'
-    ],
-    
-    exampleProblem: 'Kiran usually applies 3 bags of Urea per acre for his paddy, but his yield has plateaued and costs are rising.',
-    exampleAction: 'He uses the Fertilizer Guide for his specific paddy variety and soil type.',
-    exampleAssistance: 'The guide reveals he is over-applying Nitrogen but completely lacking Zinc.',
-    exampleResult: 'Kiran reduces his Urea application by 30% and adds a small, cheap zinc supplement. His yield increases by 15% while spending less overall.',
-    
-    provider: 'Kissan Mithar Agronomy Engine + Expert Oversight',
-    
+
+    timing: 'Before sowing, so you can plan the basal dose, and then throughout the season for top dressing.',
+
+    example: {
+      name: 'Venkatesh',
+      place: 'Paddy, 4 acres, Nizamabad',
+      problem: 'He was applying four bags of urea per acre because that is what he had always done.',
+      action: 'He entered his crop, transplanting date and soil health card values in the app.',
+      assistance: 'The schedule split nitrogen into three timed doses, added zinc at transplanting, and cut total urea per acre.',
+      result: 'He spent less on fertilizer, the crop lodged less, and his yield held steady.',
+    },
+
+    provider: 'Schedules prepared by agronomists using state agriculture university recommendations.',
+
     requirements: [
-      'Crop type and variety',
-      'Date of sowing / current crop stage',
-      'Total farming area',
-      'Recent soil test results (optional but recommended)'
+      'Crop name and variety, if known',
+      'Date of sowing or transplanting',
+      'Soil health card, or your soil type',
+      'Fertilizers already applied this season',
     ],
-    
+
     trustElements: [
-      'Based on official agricultural university guidelines',
-      'No bias toward specific fertilizer brands',
-      'Calculations adapt to local soil baselines',
-      'Option to have the plan reviewed by a human expert'
+      'Doses follow published agricultural recommendations',
+      'We do not sell fertilizer',
+      'Organic options are shown alongside chemical ones',
     ],
-    
+
     faqs: [
-      { q: 'Do I need a soil test to use this?', a: 'No, but providing a soil test makes the recommendations 100% accurate. Otherwise, we use regional soil averages.' },
-      { q: 'Does it support organic farming?', a: 'Yes, you can choose to receive organic nutrient recommendations (like FYM, Vermicompost).' },
-      { q: 'Can it calculate for mixed crops?', a: 'Yes, it provides balanced guidance for intercropping scenarios.' },
-      { q: 'Does it recommend specific brands?', a: 'No, we recommend nutrient compositions (e.g., NPK 19:19:19), leaving brand choice to you.' }
+      { q: 'Do I need a soil test?', a: 'No, but it helps. Without one, the schedule uses typical values for your soil type and area.' },
+      { q: 'Does it cover organic farming?', a: 'Yes. You can ask for an organic-only schedule using manure, compost and bio-fertilizers.' },
+      { q: 'Which crops are covered?', a: 'Major field crops such as paddy, cotton, maize, chilli and pulses, plus common vegetables and fruit trees.' },
+      { q: 'Are the doses per acre?', a: 'Yes. All doses are shown per acre and in bags, so they are easy to buy and apply.' },
     ],
-    
-    relatedServices: ['crop-planning', 'expert-consultancy', 'disease-help'],
-    
-    metaTitle: 'Crop Fertilizer Guide & Calculator | Kissan Mithar',
-    metaDescription: 'Get accurate, crop-specific fertilizer recommendations to improve yield and reduce unnecessary farming input costs.'
+
+    relatedServices: ['crop-planning', 'disease-help', 'expert-consultancy'],
+
+    metaTitle: 'Crop Fertilizer Guide & Schedule | Kissan Mithar',
+    metaDescription: 'Crop-wise fertilizer doses and schedules per acre, based on your soil, so you apply only what the field needs.',
   },
 
   'disease-help': {
     id: 'disease-help',
     slug: 'disease-help',
-    title: 'Disease Help',
-    shortProposition: 'Identify crop problems fast. Treat them right.',
-    explanation: 'Quickly diagnose pests, diseases, and nutrient deficiencies affecting your crops, and get immediate, effective treatment guidance.',
-    primaryCTA: 'Identify Your Crop Problem',
-    heroImage: ASSETS.SERVICES.DISEASE_HELP,
-    
-    problemHeading: 'A small pest problem today is a destroyed crop tomorrow.',
+    title: 'Disease & Pest Help',
+    titleTe: 'పంట తెగుళ్ల సహాయం',
+    shortProposition: 'Find out what is attacking your crop, and what to do about it.',
+    explanation:
+      'Take a photo of the affected leaf, stem or fruit. The app suggests the likely disease or pest and how to control it, and an expert can confirm before you spray.',
+    primaryCTA: 'Check my crop in the app',
+    secondaryCTA: 'Talk to an expert',
+    secondaryTarget: 'expert-consultancy',
+
+    hero: photo('disease-help', 1, 'A leaf with brown disease spots'),
+    gallery: [
+      photo('disease-help', 2, 'A leaf with holes eaten by pests', 'Clear photos of the damage make diagnosis faster.'),
+      photo('disease-help', 3, 'A farmer spraying a paddy field', 'Spray only what is needed, at the right time and dose.'),
+    ],
+
+    quickFacts: [
+      { label: 'Start with', value: 'A photo of the crop' },
+      { label: 'You get', value: 'Cause and treatment' },
+      { label: 'Backed by', value: 'Expert review' },
+    ],
+
+    problemHeading: 'By the time damage is obvious, it is often late.',
     problems: [
-      'Inability to identify strange spots on leaves',
-      'Applying the wrong pesticide, wasting time and money',
-      'Rapid spread of disease across the farm',
-      'Panic-buying expensive chemicals'
+      'Many diseases and nutrient problems look similar at first.',
+      'Spraying the wrong chemical wastes money and harms the soil.',
+      'Pink bollworm, stem borer and leaf spots can spread fast.',
+      'Dealers may push broad-spectrum sprays that are not needed.',
     ],
-    
-    whatItIs: 'A visual diagnostic tool and expert escalation service.',
-    whatItDoes: 'Helps you identify the exact pest or disease attacking your crop using photos and symptoms.',
-    whatIsRequired: 'Clear photos of the affected plant parts and a brief description.',
-    whatResult: 'Identification of the problem and a step-by-step treatment plan.',
-    
+
     workflowSteps: [
-      'Take clear photos of the affected leaves, fruit, or stem',
-      'Submit the photos with your crop details',
-      'Get an automated initial identification',
-      'Receive a verified treatment direction',
-      'Escalate to a human expert for complex cases'
+      { title: 'Take photos', detail: 'Photograph the affected part in daylight, close up and from a little distance.' },
+      { title: 'Get a likely cause', detail: 'The app suggests the most likely disease or pest, with similar-looking alternatives.' },
+      { title: 'Confirm with an expert', detail: 'If you are unsure, send it to an expert to confirm.' },
+      { title: 'Follow the treatment', detail: 'See organic and chemical options, the dose, and the safe time to spray.' },
     ],
-    
+
     outputs: [
-      'Pest and disease identification',
-      'Recommended treatment direction',
-      'Chemical and organic spray guidance',
-      'Preventative measures for the future',
-      'Direct escalation to human experts'
+      'Likely disease or pest, with photos to compare',
+      'Organic and chemical control options',
+      'Dose and spraying instructions',
+      'How to stop it spreading to the rest of the field',
+      'Expert confirmation when needed',
     ],
-    
+
     targetAudience: [
-      'Farmers noticing unusual changes in their crops',
-      'Growers dealing with sudden pest attacks',
-      'Anyone wanting a second opinion before spraying harsh chemicals'
+      'Cotton, paddy, chilli and vegetable farmers',
+      'Orchard farmers dealing with fruit drop or leaf problems',
+      'Anyone who has noticed spots, holes, wilting or curling',
     ],
-    
-    timing: 'Immediately after noticing any symptoms like yellowing leaves, spots, wilting, or visible insects.',
-    
-    benefits: [
-      'Stop crop loss by acting quickly and correctly',
-      'Save money by buying only the pesticide you actually need',
-      'Prevent diseases from spreading to healthy plants',
-      'Learn how to identify issues yourself in the future'
-    ],
-    
-    exampleProblem: 'Ravi\'s chilli crop develops white powdery spots on the leaves, and the flowers are dropping.',
-    exampleAction: 'He takes three close-up photos and submits them through the Disease Help service.',
-    exampleAssistance: 'The system identifies Powdery Mildew. It provides the exact fungicide composition required and instructions on when to spray.',
-    exampleResult: 'Ravi sprays the correct fungicide that evening. The spread stops within 48 hours, saving his harvest.',
-    
-    provider: 'Kissan Mithar AI Diagnostics + Verified Agronomists',
-    
+
+    timing: 'As soon as you see spots, holes, yellowing, curling or insects. Also during weekly field walks in high-risk weeks.',
+
+    example: {
+      name: 'Suresh',
+      place: 'Cotton, 5 acres, Gadwal',
+      problem: 'He found damaged bolls and was not sure whether it was pink bollworm or something else.',
+      action: 'He photographed opened bolls and sent them through the app.',
+      assistance: 'An expert confirmed pink bollworm and recommended pheromone traps plus a targeted spray, instead of repeated broad sprays.',
+      result: 'Damage stopped spreading and he saved most of the crop.',
+    },
+
+    provider: 'Photo-based identification in the app, confirmed by Kissan Mithar agronomists.',
+
     requirements: [
-      'Clear, in-focus photos of the problem',
-      'Name of the crop and its age',
-      'When the symptoms first appeared',
-      'Any treatments already attempted'
+      'Clear photos of the affected plant parts',
+      'Crop name and age',
+      'Any sprays already used',
+      'How much of the field is affected',
     ],
-    
+
     trustElements: [
-      'Diagnoses are backed by agricultural science',
-      'Seamless escalation to human experts if the AI is unsure',
-      'Treatment recommendations prioritize safety and efficacy'
+      'Experts confirm cases the app is unsure about',
+      'Organic options are always shown first where they work',
+      'Safety and waiting periods are listed for every chemical',
     ],
-    
+
     faqs: [
-      { q: 'How quickly will I get an answer?', a: 'Initial diagnostic results are instant. Expert reviews take less than 4 hours.' },
-      { q: 'What if the photo isn\'t clear?', a: 'The system will ask you to retake it and provide tips for a good photo.' },
-      { q: 'Do you sell the pesticides recommended?', a: 'No, we provide the chemical composition so you can buy locally from any brand.' },
-      { q: 'Can it identify nutrient deficiencies?', a: 'Yes, it can differentiate between pests, diseases, and nutrient issues.' }
+      { q: 'How accurate is the photo check?', a: 'It is good for common problems, but it can be wrong. If the result is uncertain, ask an expert to confirm before you spray.' },
+      { q: 'What makes a good photo?', a: 'Daylight, the affected part filling most of the frame, and one more photo of the whole plant.' },
+      { q: 'Do you recommend organic treatments?', a: 'Yes, wherever they are effective. Chemical options are shown with the correct dose and safety period.' },
+      { q: 'Can I get help in Telugu?', a: 'Yes. The app and the experts work in Telugu, Hindi and English.' },
     ],
-    
+
     relatedServices: ['expert-consultancy', 'ai-farming-assistant', 'fertilizer-guide'],
-    
-    metaTitle: 'Crop Disease Identification & Help | Kissan Mithar',
-    metaDescription: 'Identify crop diseases, pests, and nutrient deficiencies quickly. Get expert treatment guidance to save your harvest.'
+
+    metaTitle: 'Crop Disease & Pest Help | Kissan Mithar',
+    metaDescription: 'Photograph your crop to identify diseases and pests, then get organic and chemical treatment advice confirmed by experts.',
   },
 
-  'weather': {
+  weather: {
     id: 'weather',
     slug: 'weather',
-    title: 'Farming Weather',
-    shortProposition: 'Hyper-local weather for smarter farming decisions.',
-    explanation: 'Don\'t let unexpected rain wash away your expensive fertilizer. Get precise weather forecasts and farming-specific alerts for your exact location.',
-    primaryCTA: 'Check Today\'s Farming Weather',
-    heroImage: ASSETS.SERVICES.WEATHER,
-    
-    problemHeading: 'The weather controls the farm. You need to know what it\'s doing.',
+    title: 'Weather & Alerts',
+    titleTe: 'వాతావరణ సమాచారం',
+    shortProposition: 'Weather for your village, and what it means for your crop.',
+    explanation:
+      'See rain, wind and temperature forecasts for your village, not just your district. Get alerts before heavy rain or heat, and advice on when to spray, irrigate or harvest.',
+    primaryCTA: 'Turn on alerts in the app',
+
+    hero: photo('weather', 1, 'Dark storm clouds over a green crop field'),
+    gallery: [
+      photo('weather', 2, 'A flooded paddy field under a cloudy sky', 'Know when heavy rain is coming, and drain fields in time.'),
+      photo('weather', 3, 'Rain falling on young rice plants', 'Avoid spraying when rain will wash it off.'),
+    ],
+
+    quickFacts: [
+      { label: 'Forecast for', value: 'Your village' },
+      { label: 'Alerts', value: 'Rain, wind, heat' },
+      { label: 'Advice', value: 'Spray & irrigation timing' },
+    ],
+
+    problemHeading: 'A day of rain at the wrong time can waste a week of work.',
     problems: [
-      'Spraying pesticides right before unexpected rain',
-      'Irrigating a day before heavy showers',
-      'Crop damage from unpredicted storms or frost',
-      'Generic weather apps that aren\'t accurate for rural areas'
+      'Pesticide washed off by rain the same evening.',
+      'Harvested crop left out in an unexpected shower.',
+      'District forecasts that miss what happens in your village.',
+      'Heat waves that stress the crop when irrigation is late.',
     ],
-    
-    whatItIs: 'A hyper-local, agriculture-focused weather forecasting tool.',
-    whatItDoes: 'Provides current conditions, 7-day forecasts, and specific advice on whether it is safe to perform farm activities.',
-    whatIsRequired: 'Your farm\'s GPS location or village name.',
-    whatResult: 'Clear "Yes/No" guidance for daily farming activities based on weather.',
-    
+
     workflowSteps: [
-      'Allow location access or search for your village',
-      'View current temperature, humidity, and wind speed',
-      'Check the rain probability for the next 48 hours',
-      'Review activity guidance (e.g., "Not ideal for spraying today")',
-      'Plan your farm labor and operations accordingly'
+      { title: 'Set your location', detail: 'Choose your village or let the app use your phone location.' },
+      { title: 'Check the forecast', detail: 'See the next 7 days: rain, temperature, humidity and wind.' },
+      { title: 'Get alerts', detail: 'Receive a notification before heavy rain, strong wind or extreme heat.' },
+      { title: 'Plan field work', detail: 'See advice on whether today is a good day to spray, irrigate or harvest.' },
     ],
-    
+
     outputs: [
-      'Current hyper-local weather',
-      '7-day detailed forecast',
-      'Farming alerts (heavy rain, heatwave, frost)',
-      'Activity guidance for irrigation',
-      'Activity guidance for spraying',
-      'Activity guidance for harvesting'
+      '7-day village-level forecast',
+      'Heavy rain, wind and heat alerts',
+      'Good and bad days for spraying',
+      'Irrigation suggestions',
+      'Advice for sowing and harvest timing',
     ],
-    
+
     targetAudience: [
-      'Every farmer, every single day',
-      'Farmers planning expensive spraying operations',
-      'Farmers managing critical harvest windows',
-      'Anyone dependent on rain-fed agriculture'
+      'All farmers, especially during sowing and harvest',
+      'Farmers who spray pesticides or fertilizer',
+      'Farmers drying harvested produce in the open',
     ],
-    
-    timing: 'Every morning before assigning labor, and specifically before irrigation, spraying, harvesting, or sowing.',
-    
-    benefits: [
-      'Never waste money spraying chemicals before rain',
-      'Save water and electricity by predicting natural rainfall',
-      'Protect harvested crops from sudden storms',
-      'Improve labor efficiency by planning around extreme heat'
-    ],
-    
-    exampleProblem: 'Prakash has hired labor to spray expensive weedicide across his 5 acres this afternoon.',
-    exampleAction: 'He checks the Kissan Mithar Weather service for his village.',
-    exampleAssistance: 'The service shows an 80% chance of sudden heavy rain at 4 PM and displays a red "Do Not Spray" alert.',
-    exampleResult: 'Prakash postpones the spraying to the next morning. The rain washes the fields that evening. He saves ₹8,000 worth of chemicals from washing away.',
-    
-    provider: 'Premium Meteorological Data + Kissan Mithar Analytics',
-    
+
+    timing: 'Every day during the season, and especially before spraying, sowing or harvesting.',
+
+    example: {
+      name: 'Lakshmi',
+      place: 'Chilli, 2 acres, Khammam',
+      problem: 'Her harvested chillies were drying in the yard when clouds started building up.',
+      action: 'She had village alerts turned on in the app.',
+      assistance: 'An alert warned of heavy rain within a few hours.',
+      result: 'She covered and moved the chillies in time and avoided losing quality and price.',
+    },
+
+    provider: 'Forecasts from weather data providers, with crop advice from Kissan Mithar agronomists.',
+
     requirements: [
-      'Location permission or manual village search'
+      'Your village or phone location',
+      'Notifications turned on in the app',
+      'The crop you are growing, for crop-specific advice',
     ],
-    
+
     trustElements: [
-      'Powered by highly accurate satellite and local meteorological data',
-      'Specifically tuned for agricultural parameters (like wind speed for spraying)',
-      'Real-time severe weather alerts'
+      'Forecasts are updated several times a day',
+      'Advice is tailored to your crop and its stage',
     ],
-    
+
     faqs: [
-      { q: 'Is it more accurate than my phone\'s weather app?', a: 'Yes, it uses hyper-local agricultural data models rather than generic city-level forecasts.' },
-      { q: 'What does "Activity Guidance" mean?', a: 'We analyze wind, rain, and heat to tell you if it\'s physically safe and effective to spray or irrigate.' },
-      { q: 'Will I get alerts for storms?', a: 'Yes, severe weather warnings for your district are highlighted prominently.' }
+      { q: 'How accurate is the forecast?', a: 'Forecasts are most reliable for the next two to three days. Always check again before spraying or harvesting.' },
+      { q: 'Will I get alerts if the app is closed?', a: 'Yes, as long as notifications are allowed for Kissan Mithar on your phone.' },
+      { q: 'Does it cost extra?', a: 'Weather and alerts are part of the app.' },
     ],
-    
-    relatedServices: ['crop-planning', 'disease-help'],
-    
-    metaTitle: 'Agricultural Weather Forecast & Alerts | Kissan Mithar',
-    metaDescription: 'Get hyper-local farming weather, rain forecasts, and activity guidance for spraying, irrigation, and harvesting.'
+
+    relatedServices: ['crop-planning', 'disease-help', 'farm-labour'],
+
+    metaTitle: 'Village Weather Forecast & Farm Alerts | Kissan Mithar',
+    metaDescription: 'Village-level weather forecasts, rain and heat alerts, and advice on the best days to spray, irrigate and harvest.',
   },
 
   'farm-labour': {
     id: 'farm-labour',
     slug: 'farm-labour',
-    title: 'Farm Labour',
-    shortProposition: 'Find the right hands for your farm work, exactly when you need them.',
-    explanation: 'Connect with skilled agricultural workers and labor groups in your area for sowing, weeding, harvesting, and daily farm operations.',
-    primaryCTA: 'Find Farm Labour',
-    secondaryCTA: 'Register as a Worker',
-    heroImage: ASSETS.SERVICES.LABOUR,
-    
-    problemHeading: 'Labor shortages are the biggest bottleneck in modern farming.',
+    title: 'Farm Labour Hub',
+    titleTe: 'వ్యవసాయ కూలీలు',
+    shortProposition: 'Find a labour crew when the work cannot wait.',
+    explanation:
+      'Book verified labour groups for transplanting, weeding, picking and harvest. Agree the work and the rate in advance, and see when the crew will arrive.',
+    primaryCTA: 'Find a crew in the app',
+    secondaryCTA: 'Call the helpline',
+    secondaryTarget: 'call',
+
+    hero: photo('farm-labour', 1, 'A crew transplanting rice seedlings in a flooded field'),
+    gallery: [
+      photo('farm-labour', 2, 'A woman harvesting rice by hand', 'Book crews for harvest before the peak week.'),
+      photo('farm-labour', 3, 'Women working together in a green field', 'Groups are verified, with a group leader you can call.'),
+    ],
+
+    quickFacts: [
+      { label: 'For', value: 'Sowing to harvest' },
+      { label: 'Rates', value: 'Agreed before work' },
+      { label: 'Crews', value: 'Verified groups' },
+    ],
+
+    problemHeading: 'In peak season, finding workers is the hardest job on the farm.',
     problems: [
-      'Inability to find workers during peak harvest season',
-      'Delays in critical operations causing crop loss',
-      'Difficulty finding workers with specific skills',
-      'Unreliable verbal commitments'
+      'Everyone needs labour in the same two weeks.',
+      'Crews that agree to come and then do not turn up.',
+      'Rates that change on the day of work.',
+      'Delays at transplanting or harvest that reduce yield.',
     ],
-    
-    whatItIs: 'A local marketplace connecting farmers with agricultural laborers.',
-    whatItDoes: 'Lets you search for, view profiles of, and contact available workers in your district.',
-    whatIsRequired: 'Your location and the specific type of work you need done.',
-    whatResult: 'Contact details of available, skilled farm workers ready to be hired.',
-    
+
     workflowSteps: [
-      'Enter your location and required dates',
-      'Select the type of work (harvesting, weeding, driving, general)',
-      'Browse profiles of available local workers or labor groups',
-      'Review their experience and past ratings if available',
-      'Contact them directly to negotiate and hire'
+      { title: 'Post the job', detail: 'Work type, acreage, dates, and how many people you need.' },
+      { title: 'See available crews', detail: 'Verified groups near you, with their rates and past ratings.' },
+      { title: 'Confirm the booking', detail: 'Agree the date, rate and work before anyone arrives.' },
+      { title: 'Rate the crew', detail: 'After the work, rate the group so others know who to trust.' },
     ],
-    
+
     outputs: [
-      'Worker profiles and contact details',
-      'Skill and experience tags',
-      'Location-based discovery',
-      'Availability status',
-      'Labor group (Maistry) contacts for large jobs'
+      'Verified labour groups near your village',
+      'Rates agreed before work starts',
+      'Contact for the group leader',
+      'Booking reminders for both sides',
+      'Ratings from other farmers',
     ],
-    
+
     targetAudience: [
-      'Farmers facing labor shortages during peak seasons',
-      'Commercial farms needing large temporary workforces',
-      'Farmers seeking specialized skills',
-      'Agricultural workers looking for consistent employment'
+      'Paddy farmers at transplanting and harvest',
+      'Cotton and chilli farmers at picking time',
+      'Orchard owners needing pruning or harvest help',
+      'Labour groups looking for steady work',
     ],
-    
-    timing: 'Plan at least a few days before peak farm-work periods (sowing, heavy weeding, harvesting).',
-    
-    benefits: [
-      'Complete farm operations on time',
-      'Prevent crop loss due to delayed harvesting',
-      'Find workers with exactly the skills you need',
-      'Expand your network of reliable labor beyond your village'
-    ],
-    
-    exampleProblem: 'Anil\'s mango orchard is ready for harvest, but his regular labor group is busy at another farm.',
-    exampleAction: 'He opens the Farm Labour service and searches for "Fruit Harvesting" in his mandal.',
-    exampleAssistance: 'He finds a labor contractor profile with a team of 15 experienced fruit pickers available starting tomorrow.',
-    exampleResult: 'Anil contacts the contractor, agrees on a rate, and his mangoes are safely harvested and shipped to market on time.',
-    
-    provider: 'Registered local labor providers and individual workers',
-    
+
+    timing: 'One to two weeks before transplanting, weeding or harvest. Earlier for the peak weeks of the season.',
+
+    example: {
+      name: 'Prakash',
+      place: 'Paddy, 6 acres, Mahabubnagar',
+      problem: 'His nursery was ready but local workers were already booked by bigger farms.',
+      action: 'He posted the transplanting job in the app ten days ahead.',
+      assistance: 'A verified group of twelve from a nearby village accepted at an agreed per-acre rate.',
+      result: 'Transplanting finished on time, before the seedlings got too old.',
+    },
+
+    provider: 'Verified labour groups registered on Kissan Mithar.',
+
     requirements: [
-      'Location of the farm',
-      'Type of work required',
-      'Expected duration of the job'
+      'Type of work and acreage',
+      'Dates you need the crew',
+      'Village location',
+      'Rate you are offering, or ask for quotes',
     ],
-    
+
     trustElements: [
-      'Workers and contractors are registered with valid mobile numbers',
-      'Community feedback and ratings help ensure reliability',
-      'Direct communication—we do not take a cut of the wages'
+      'Group leaders are verified with ID',
+      'Ratings come only from farmers who booked the group',
+      'Rates are visible before you confirm',
     ],
-    
+
     faqs: [
-      { q: 'Does Kissan Mithar charge a commission?', a: 'No, we just connect you. You negotiate and pay the workers directly.' },
-      { q: 'Can I find large groups of workers?', a: 'Yes, labor contractors and group leaders are registered on the platform.' },
-      { q: 'How do I know they are reliable?', a: 'Look for profiles with strong ratings and extensive experience listed.' },
-      { q: 'Can workers register themselves?', a: 'Yes, there is a dedicated registration path for agricultural workers to find jobs.' }
+      { q: 'How are groups verified?', a: 'Group leaders register with ID and a phone number, and groups are rated after each job.' },
+      { q: 'How do I pay?', a: 'You pay the group directly at the agreed rate, as you normally would.' },
+      { q: 'Can I book for several days?', a: 'Yes. Add the start and end date when you post the job.' },
+      { q: 'I am a labour group. Can I join?', a: 'Yes. Register in the app as a labour group to receive job requests near you.' },
     ],
-    
-    relatedServices: ['farm-machinery', 'crop-connect'],
-    
-    metaTitle: 'Hire Local Farm Labour & Workers | Kissan Mithar',
-    metaDescription: 'Find and hire skilled agricultural laborers and labor groups in your area for harvesting, sowing, and daily farm work.'
+
+    relatedServices: ['farm-machinery', 'weather', 'crop-planning'],
+
+    metaTitle: 'Book Farm Labour Crews | Kissan Mithar',
+    metaDescription: 'Book verified farm labour groups for transplanting, weeding and harvest, with rates agreed before work starts.',
   },
 
   'farm-machinery': {
     id: 'farm-machinery',
     slug: 'farm-machinery',
     title: 'Farm Machinery',
-    shortProposition: 'Rent the equipment you need. Earn from the equipment you own.',
-    explanation: 'Find tractors, harvesters, drones, and implements available for rent near you. Machinery owners can list their equipment to maximize their earnings.',
-    primaryCTA: 'Find the Right Machine',
-    secondaryCTA: 'List Your Machinery',
-    heroImage: ASSETS.SERVICES.MACHINERY,
-    
-    problemHeading: 'Buying expensive machinery isn\'t always profitable.',
+    titleTe: 'వ్యవసాయ యంత్రాలు',
+    shortProposition: 'Rent a tractor or harvester nearby, at a fair rate.',
+    explanation:
+      'Find tractors, rotavators, seed drills, harvesters and spray drones available near your village. See the rate per acre or per hour before you book.',
+    primaryCTA: 'Find machines in the app',
+    secondaryCTA: 'Call the helpline',
+    secondaryTarget: 'call',
+
+    hero: photo('farm-machinery', 1, 'A red tractor in a dry field'),
+    gallery: [
+      photo('farm-machinery', 2, 'A tractor puddling a flooded paddy field', 'Puddling, ploughing and rotavator work by the acre.'),
+      photo('farm-machinery', 3, 'A combine harvester working in a field', 'Book harvesters early for the peak harvest weeks.'),
+    ],
+
+    quickFacts: [
+      { label: 'Machines', value: 'Tractors to drones' },
+      { label: 'Rates', value: 'Shown before booking' },
+      { label: 'Also', value: 'List your own machine' },
+    ],
+
+    problemHeading: 'Buying a machine you use 20 days a year rarely makes sense.',
     problems: [
-      'High capital cost of buying specialized equipment',
-      'Machinery sitting idle for 90% of the year',
-      'Difficulty finding a specific implement locally',
-      'Delays in land preparation due to lack of tractor availability'
+      'Harvesters arriving late when the crop is ready.',
+      'Rates that change depending on who you know.',
+      'No easy way to find spray drones or seed drills locally.',
+      'Machines lying idle for owners who could rent them out.',
     ],
-    
-    whatItIs: 'A rental marketplace for agricultural machinery and implements.',
-    whatItDoes: 'Connects farmers who need equipment with local owners willing to rent it out on an hourly or daily basis.',
-    whatIsRequired: 'Your location and the type of machinery needed.',
-    whatResult: 'Direct contact with local equipment owners for immediate booking.',
-    
+
     workflowSteps: [
-      'Search for the specific machine (Tractor, Harvester, Drone, etc.)',
-      'Filter by your village or district radius',
-      'View photos, specifications, and rental rates',
-      'Check availability',
-      'Call the owner directly to book'
+      { title: 'Choose the machine', detail: 'Tractor, rotavator, seed drill, harvester, sprayer or drone.' },
+      { title: 'See what is nearby', detail: 'Owners and operators near your village, with rates and ratings.' },
+      { title: 'Book a slot', detail: 'Pick the date and acreage. The owner confirms.' },
+      { title: 'Get the work done', detail: 'Pay the owner after the work at the agreed rate, then rate the service.' },
     ],
-    
+
     outputs: [
-      'Tractor and implement listings',
-      'Harvester availability',
-      'Agricultural drone services',
-      'Owner contact details',
-      'Pricing estimates (hourly/acre-basis)'
+      'Machines available near your village',
+      'Rate per acre or per hour before booking',
+      'Operator included with most machines',
+      'Booking confirmation and reminders',
+      'Ratings from other farmers',
     ],
-    
+
     targetAudience: [
-      'Small to medium farmers who cannot afford to buy heavy machinery',
-      'Large farmers needing extra capacity during peak season',
-      'Machinery owners looking to rent out idle equipment',
-      'Farmers looking to try new tech like spraying drones'
+      'Small and medium farmers who do not own machines',
+      'Paddy and maize farmers at harvest',
+      'Farmers trying drone spraying',
+      'Machine owners who want more bookings',
     ],
-    
-    timing: 'Before land preparation, major sowing operations, heavy spraying, or harvesting.',
-    
-    benefits: [
-      'Access modern farming technology without massive capital investment',
-      'Complete farm work faster and more efficiently',
-      'Machinery owners generate significant passive income',
-      'Reduce delays caused by waiting for the one busy tractor in the village'
-    ],
-    
-    exampleProblem: 'Mahesh needs a rotavator attachment to prepare his field quickly before the rains, but he only owns a basic cultivator.',
-    exampleAction: 'He checks the Farm Machinery service for rotavators near him.',
-    exampleAssistance: 'He finds a neighbor 5km away who owns a heavy-duty rotavator and is willing to rent it out with a driver for ₹1000/hour.',
-    exampleResult: 'Mahesh\'s field is prepared perfectly in half a day, and the neighbor makes extra income from idle equipment.',
-    
-    provider: 'Registered local machinery owners and custom hiring centers',
-    
+
+    timing: 'Before land preparation and before harvest. Harvesters get booked out quickly in peak weeks.',
+
+    example: {
+      name: 'Mahesh',
+      place: 'Paddy, 8 acres, Narayanpet',
+      problem: 'His paddy was ready, but the local harvester operator was busy for the next ten days.',
+      action: 'He searched for combine harvesters within 20 km in the app.',
+      assistance: 'An owner from the next mandal had a free slot and confirmed at the local per-acre rate.',
+      result: 'The crop was harvested on time, before the grain started shattering.',
+    },
+
+    provider: 'Machine owners and operators registered on Kissan Mithar.',
+
     requirements: [
-      'Location',
-      'Specific implement or machine type needed'
+      'Type of machine and the work',
+      'Acreage',
+      'Preferred date',
+      'Field access details for the operator',
     ],
-    
+
     trustElements: [
-      'Owners are registered with verified phone numbers',
-      'Clear equipment specifications and photos',
-      'Direct peer-to-peer negotiation for fair pricing'
+      'Owners are verified before listing',
+      'Rates are visible before you confirm',
+      'Ratings come only from farmers who booked',
     ],
-    
+
     faqs: [
-      { q: 'Do rentals include a driver?', a: 'Most tractor and harvester listings include an operator, but this is negotiated directly with the owner.' },
-      { q: 'How is pricing calculated?', a: 'Owners usually charge per hour or per acre. Rates are visible on their profiles.' },
-      { q: 'Can I list my own tractor?', a: 'Yes! Any farmer can list their equipment to earn extra income when they aren\'t using it.' },
-      { q: 'Are drones available?', a: 'Yes, certified drone operators frequently list their spraying services here.' }
+      { q: 'Does the rate include an operator?', a: 'For most machines, yes. The listing shows whether an operator and fuel are included.' },
+      { q: 'Can I list my own tractor?', a: 'Yes. Register as a machine owner in the app and set your own rates and service area.' },
+      { q: 'Are spray drones available?', a: 'In some districts, yes. Availability depends on operators near you.' },
     ],
-    
-    relatedServices: ['farm-labour', 'crop-planning'],
-    
-    metaTitle: 'Rent Farm Machinery & Tractors | Kissan Mithar',
-    metaDescription: 'Find tractors, harvesters, drones and agricultural implements for rent near you. Machinery owners can list equipment to earn.'
+
+    relatedServices: ['farm-labour', 'crop-planning', 'weather'],
+
+    metaTitle: 'Rent Tractors, Harvesters & Drones | Kissan Mithar',
+    metaDescription: 'Rent tractors, harvesters, seed drills and spray drones near your village, with rates shown before you book.',
   },
 
   'crop-connect': {
     id: 'crop-connect',
     slug: 'crop-connect',
     title: 'Agri Bazaar',
-    shortProposition: 'Agricultural Products Sourcing & Supply — by Kissan Mithar',
-    explanation: 'Your Agricultural Needs, Sourced and Delivered. Agri Bazaar is a managed agricultural product sourcing and supply service operated by Kissan Mithar. We identify suitable growers, verify quantity and quality, coordinate fair pricing, and manage end-to-end delivery.',
-    primaryCTA: 'Request a Product',
-    heroImage: ASSETS.SERVICES.CROP_CONNECT,
-    
-    problemHeading: 'Sourcing bulk agricultural produce directly shouldn\'t involve middlemen risks and quality uncertainty.',
+    titleTe: 'అగ్రి బజార్',
+    shortProposition: 'Sell your produce directly to verified buyers.',
+    explanation:
+      'List your harvest with quantity, quality and price, and get offers from verified traders, processors and FPOs. Compare offers before you sell.',
+    primaryCTA: 'Open Agri Bazaar',
+    secondaryCTA: 'Call the helpline',
+    secondaryTarget: 'call',
+
+    hero: photo('crop-connect', 1, 'A trader sitting among stacked sacks of grain'),
+    gallery: [
+      photo('crop-connect', 2, 'A vendor next to a heap of fresh beans', 'Fresh produce and grain, listed by quantity and grade.'),
+      photo('crop-connect', 3, 'Two men sifting soybeans beside grain sacks', 'Clean, graded produce gets better offers.'),
+    ],
+
+    quickFacts: [
+      { label: 'Buyers', value: 'Verified traders & FPOs' },
+      { label: 'You set', value: 'Quantity, grade, price' },
+      { label: 'Compare', value: 'Several offers' },
+    ],
+
+    problemHeading: 'Growing the crop is half the work. Selling it well is the other half.',
     problems: [
-      'Uncertain produce quality and absence of standardized farm inspection',
-      'Exploitation by multiple intermediaries inflating procurement costs',
-      'Difficulty locating reliable growers with certified bulk volume',
-      'Logistics, transportation, and post-harvest handling headaches'
+      'Selling to the first trader who comes, at whatever price they offer.',
+      'No idea what buyers in other markets are paying.',
+      'Commission and deductions at every step.',
+      'Delayed payments after the produce has left the farm.',
     ],
-    
-    whatItIs: 'A managed agricultural product sourcing and supply service operated by Kissan Mithar.',
-    whatItDoes: 'Kissan Mithar manages the entire sourcing lifecycle between clients and growers. We verify farm availability, inspect quality on-site, coordinate fair pricing, and handle transportation.',
-    whatIsRequired: 'Product name, required fixed quantity, and delivery destination.',
-    whatResult: 'Inspected, high-grade agricultural produce delivered directly to your facility or market.',
-    
+
     workflowSteps: [
-      'Submit your product request specifying exact quantity and delivery destination',
-      'Kissan Mithar sourcing team reviews requirements and identifies certified growers',
-      'Field agronomists conduct physical quantity and quality inspection at the farm gate',
-      'Fair procurement pricing and transportation logistics are coordinated transparently',
-      'Produce is harvested, packed, transported, and delivered with live status tracking'
+      { title: 'List your produce', detail: 'Crop, variety, quantity, grade and photos.' },
+      { title: 'Set your price', detail: 'Enter the price you expect, or ask buyers to quote.' },
+      { title: 'Compare offers', detail: 'See offers from verified buyers and talk to them in the app.' },
+      { title: 'Close the deal', detail: 'Agree the price, pickup and payment terms before the produce leaves.' },
     ],
-    
+
     outputs: [
-      'Dedicated Kissan Mithar managed procurement coordinator',
-      'On-site quality and grade inspection verification',
-      'Transparent pricing without predatory intermediaries',
-      'Doorstep freight and logistics management'
+      'Your produce visible to verified buyers',
+      'Several offers to compare',
+      'Direct contact with buyers',
+      'Clear terms on price, pickup and payment',
     ],
-    
+
     targetAudience: [
-      'Bulk buyers, food processors, and agricultural traders needing verified supplies',
-      'Commercial growers, orchard owners, and nurseries seeking managed demand',
-      'Businesses requiring regular, dependable agricultural raw materials',
-      'Farmers looking to supply produce directly to managed supply chains'
+      'Farmers selling grain, pulses, cotton, chilli or vegetables',
+      'FPOs selling collected produce',
+      'Traders and processors looking for direct supply',
     ],
-    
-    timing: 'Submit requests 1-2 weeks in advance for seasonal produce, or anytime for stored commodities.',
-    
-    benefits: [
-      'Guaranteed produce quality verified by agricultural experts on-site',
-      'End-to-end logistics and transportation managed entirely by Kissan Mithar',
-      'Zero middleman exploitation — fair value for both growers and buyers',
-      'Complete confidentiality — buyer and supplier private details are safely protected'
-    ],
-    
-    exampleProblem: 'A customer needs one ton of fresh lemons for a processing unit, but local mandis offer inconsistent sizes with high broker commissions.',
-    exampleAction: 'The customer submits a product request on Agri Bazaar specifying 1 tonne of Kagzi lemons and delivery to Hyderabad.',
-    exampleAssistance: 'Kissan Mithar team identifies certified lemon orchards in Nalgonda, inspects the crop quality at the farm gate, and negotiates fair procurement pricing.',
-    exampleResult: 'One ton of grade-A lemons is harvested, sorted, and delivered directly to the customer facility with full tracking.',
-    
-    provider: 'Agri Bazaar — by Kissan Mithar',
-    
+
+    timing: 'A week or two before harvest, so buyers can plan pickup, and any time you have stock to sell.',
+
+    example: {
+      name: 'Anjali',
+      place: 'Turmeric, Nizamabad',
+      problem: 'Local traders were offering a low price for her dried turmeric.',
+      action: 'She listed it on Agri Bazaar with photos and the grade.',
+      assistance: 'Three verified buyers made offers, including one processor.',
+      result: 'She sold to the processor at a better price with pickup from her village.',
+    },
+
+    provider: 'Kissan Mithar marketplace, with buyers verified before they can make offers.',
+
     requirements: [
-      'Product name and variety required',
-      'Specific required quantity and unit',
-      'Delivery location and timeframe',
-      'Target quality specifications or grade preference'
+      'Crop and variety',
+      'Quantity and grade',
+      'Clear photos of the produce',
+      'Where the produce can be picked up',
     ],
-    
+
     trustElements: [
-      'Fully managed sourcing — Kissan Mithar inspects quality before dispatch',
-      'No direct contact required — privacy and commercial terms are safely managed',
-      'Transparent status tracking across all 9 sourcing and delivery stages'
+      'Buyers are verified before they can make offers',
+      'No middleman between you and the buyer',
+      'You decide whether to accept an offer',
     ],
-    
+
     faqs: [
-      { q: 'Is Agri Bazaar a direct buyer-to-seller marketplace?', a: 'No. Agri Bazaar is a managed sourcing service operated by Kissan Mithar. We inspect produce, coordinate pricing, and manage transportation directly.' },
-      { q: 'Can buyers contact growers directly?', a: 'No. To guarantee quality standards, fair pricing, and data privacy, Kissan Mithar manages all communication and logistics.' },
-      { q: 'How is produce quality verified?', a: 'Our agricultural field team visits the source farm to physically verify quantity, maturity, and quality grades prior to dispatch.' },
-      { q: 'How do suppliers register their harvest?', a: 'Growers and nurseries can register available produce, quantity ranges, and expected prices through the Agri Bazaar supplier registration form.' }
+      { q: 'Do I have to accept an offer?', a: 'No. You choose which offer to accept, or none.' },
+      { q: 'Who arranges transport?', a: 'This is agreed with the buyer. Many buyers pick up from the village.' },
+      { q: 'Can FPOs sell here?', a: 'Yes. FPOs can list pooled produce from their members.' },
     ],
-    
-    relatedServices: ['expert-consultancy', 'farm-labour'],
-    
-    metaTitle: 'Agri Bazaar — Agricultural Products Sourcing & Supply | Kissan Mithar',
-    metaDescription: 'Your Agricultural Needs, Sourced and Delivered. Managed procurement, quality verification, and delivery by Kissan Mithar.'
+
+    relatedServices: ['crop-planning', 'farm-labour', 'farm-machinery'],
+
+    metaTitle: 'Agri Bazaar: Sell Directly to Buyers | Kissan Mithar',
+    metaDescription: 'List your harvest and get offers from verified traders, processors and FPOs. Compare offers and sell without a middleman.',
   },
 
   'ai-farming-assistant': {
     id: 'ai-farming-assistant',
     slug: 'ai-farming-assistant',
     title: 'AI Farming Assistant',
-    shortProposition: 'Instant answers to all your farming questions, 24/7.',
-    explanation: 'Meet your personal digital agronomist. Ask any question about crops, fertilizers, pests, or techniques in your own language, and get immediate, science-backed answers.',
-    primaryCTA: 'Ask the AI Assistant',
-    secondaryCTA: 'Try Voice Search',
-    heroImage: ASSETS.SERVICES.AI_ASSISTANT,
-    
-    problemHeading: 'Farming questions don\'t wait for business hours.',
+    titleTe: 'AI వ్యవసాయ సహాయకుడు',
+    shortProposition: 'Ask any farming question, any time, in your language.',
+    explanation:
+      'Type or speak your question in Telugu, Hindi or English and get an answer in seconds. For anything serious, the assistant points you to a human expert.',
+    primaryCTA: 'Ask in the app',
+    secondaryCTA: 'Talk to an expert',
+    secondaryTarget: 'expert-consultancy',
+
+    hero: photo('ai-farming-assistant', 1, 'Hands holding a phone showing a field map, next to crops'),
+    gallery: [
+      photo('ai-farming-assistant', 2, 'A man looking at his phone in a mustard field', 'Answers in the field, without waiting for a call back.'),
+      photo('ai-farming-assistant', 3, 'A phone taking a photo of a crop field', 'Add a photo to your question for better answers.'),
+    ],
+
+    quickFacts: [
+      { label: 'Ask by', value: 'Voice or text' },
+      { label: 'Available', value: 'Any time' },
+      { label: 'Languages', value: LANGUAGES },
+    ],
+
+    problemHeading: 'Small questions come up every day. Experts are not always free.',
     problems: [
-      'Need immediate advice while standing in the middle of the field',
-      'Google searches returning generic or irrelevant international results',
-      'Language barriers preventing access to modern farming knowledge',
-      'Human experts aren\'t available at 6 AM or late at night'
+      'A quick doubt about a dose, a spray or a variety, late in the evening.',
+      'Search results in English that do not fit your crop or region.',
+      'Not wanting to wait for an expert call for a simple question.',
     ],
-    
-    whatItIs: 'A highly intelligent, agriculture-trained AI chatbot.',
-    whatItDoes: 'Understands your questions in natural language and provides immediate, context-aware farming advice.',
-    whatIsRequired: 'Just type or speak your question.',
-    whatResult: 'An instant, accurate, and easy-to-understand answer.',
-    
+
     workflowSteps: [
-      'Open the AI Assistant on your phone',
-      'Type or use voice to ask your question in English, Telugu, or Hindi',
-      'The AI instantly analyzes massive agricultural databases',
-      'Read the clear, step-by-step answer provided',
-      'Ask follow-up questions to dig deeper'
+      { title: 'Ask your question', detail: 'Speak or type in Telugu, Hindi or English. Add a photo if it helps.' },
+      { title: 'Get an answer', detail: 'Clear, short advice that takes your crop and location into account.' },
+      { title: 'Ask follow-ups', detail: 'Keep the conversation going until it makes sense.' },
+      { title: 'Escalate if needed', detail: 'For serious problems, book an expert from the same chat.' },
     ],
-    
+
     outputs: [
-      'Instant answers to agronomy questions',
-      'Crop planning advice',
-      'Fertilizer calculation explanations',
-      'Pest control recommendations',
-      'Multilingual conversational UI'
+      'Answers in seconds, at any time',
+      'Voice input for those who prefer not to type',
+      'Advice that uses your crop and location',
+      'One tap to reach a human expert',
     ],
-    
+
     targetAudience: [
-      'Every farmer looking for quick information',
-      'Young, tech-savvy farmers learning new techniques',
-      'Farmers needing immediate advice during off-hours'
+      'Every farmer with a smartphone',
+      'Farmers more comfortable speaking than typing',
+      'Young farmers who want quick answers',
     ],
-    
-    timing: 'Anytime, anywhere. 24 hours a day, 7 days a week.',
-    
-    benefits: [
-      'Never wait for an answer—get immediate guidance in the field',
-      'Communicate naturally in your native language via voice',
-      'Access the combined knowledge of thousands of agricultural manuals instantly',
-      'Free up human experts for only the most complex problems'
-    ],
-    
-    exampleProblem: 'At 5:30 AM, while preparing to fertilize, Siva forgets the exact ratio for mixing his specific foliar spray.',
-    exampleAction: 'He opens the app, taps the microphone, and asks in Telugu: "How much Neem oil should I mix per liter of water for cotton?"',
-    exampleAssistance: 'The AI instantly responds in Telugu with the exact measurement (e.g., 5ml per liter) and adds a tip about spraying during the cooler morning hours.',
-    exampleResult: 'Siva mixes the spray perfectly on the spot without having to wait for a shop to open or a friend to wake up.',
-    
-    provider: 'Kissan Mithar Advanced Agri-AI Engine',
-    
+
+    timing: 'Whenever a question comes up: in the field, in the evening, or before visiting the dealer.',
+
+    example: {
+      name: 'Ravi',
+      place: 'Maize, Karimnagar',
+      problem: 'He wanted to know whether he could mix a weedicide with a fertilizer spray.',
+      action: 'He asked the assistant by voice in Telugu.',
+      assistance: 'The assistant explained that the two should not be mixed and why, and suggested spacing the sprays.',
+      result: 'He avoided crop damage and a wasted spray.',
+    },
+
+    provider: 'Kissan Mithar AI assistant, trained on agricultural guidance and backed by human experts.',
+
     requirements: [
-      'A smartphone with an internet connection',
-      'A clear question'
+      'The Kissan Mithar app',
+      'An internet connection',
+      'Your crop and village, for better answers',
     ],
-    
+
     trustElements: [
-      'Trained specifically on verified Indian agricultural data and university guidelines',
-      'If the AI doesn\'t know or the issue is critical, it will suggest connecting to a human expert',
-      'Always polite, patient, and available'
+      'Serious problems are handed to human experts',
+      'The assistant says when it is not sure',
+      'Your questions are kept private',
     ],
-    
+
     faqs: [
-      { q: 'Does it really understand Telugu/Hindi?', a: 'Yes! You can speak naturally in your language, and it will understand and reply in the same language.' },
-      { q: 'Is the advice accurate?', a: 'The AI is trained on verified agricultural science, but you should always use your best judgment. For critical diseases, use the Expert Consultancy.' },
-      { q: 'Is this a real person?', a: 'No, it is an Artificial Intelligence designed specifically for agriculture.' },
-      { q: 'How much does it cost?', a: 'Basic AI queries are completely free for all Kissan Mithar users.' }
+      { q: 'Can I ask by voice?', a: 'Yes. Tap the microphone and speak in Telugu, Hindi or English.' },
+      { q: 'Is the answer always right?', a: 'Not always. For decisions that could cost money or the crop, confirm with an expert. The assistant will suggest this for serious cases.' },
+      { q: 'Does it need internet?', a: 'Yes, a mobile data connection is needed.' },
     ],
-    
-    relatedServices: ['expert-consultancy', 'disease-help'],
-    
-    metaTitle: 'AI Farming Assistant & Chatbot | Kissan Mithar',
-    metaDescription: 'Ask any farming question in English, Telugu, or Hindi and get instant, science-backed answers from our advanced AI agronomist.'
-  }
+
+    relatedServices: ['expert-consultancy', 'disease-help', 'weather'],
+
+    metaTitle: 'AI Farming Assistant in Telugu & Hindi | Kissan Mithar',
+    metaDescription: 'Ask farming questions by voice or text in Telugu, Hindi or English and get answers any time, with expert backup.',
+  },
 };
