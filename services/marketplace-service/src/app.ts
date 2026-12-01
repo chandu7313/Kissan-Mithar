@@ -3,6 +3,7 @@ import { districtProcurementRouter } from './routes/districtProcurement.routes.j
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { dataViewContext } from './config/dataView.js';
 import { prisma } from './config/db.js';
 import { MarketplaceRequest, requestIdMiddleware } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -41,6 +42,8 @@ export const createApp = (): Express => {
 
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  // Request-scoped PRODUCTION / DEMO view for every DB read (see config/dataView.ts)
+  app.use(dataViewContext);
 
   const healthHandler = (_req: Request, res: Response) => {
     res.status(200).json({

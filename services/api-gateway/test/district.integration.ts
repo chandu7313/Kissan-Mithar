@@ -113,6 +113,32 @@ async function main() {
     const execFarmers = exec.data?.farmers?.total ?? exec.data?.farmers?.totalFarmers ?? exec.data?.totalFarmers;
     assert(exec.status === 200 && (execFarmers === undefined || execFarmers === prodTotal), 'executive KPIs count production farmers only', { execFarmers, prodTotal });
 
+    // Older portal pages query without naming an environment; the services' request-scoped
+    // default must keep demo rows out of the PRODUCTION view and show them in the DEMO view.
+    section('Production view isolation on pre-existing portal pages');
+    const DEMO_MARK = /DEMO-(FARMER|LABREQ|MACHINERY|LABOUR)-|Demo (Farmer|Expert|Buyer) \d/;
+    const legacy: Array<[string, string, boolean]> = [
+      // [label, path, demo rows expected in the DEMO view]
+      ['farmer directory', '/farmers?limit=200', true],
+      ['farmer filter facets', '/farmers/facets', false],
+      ['experts directory', '/experts?limit=200', true],
+      ['labour requests', '/labour-requests?limit=200', true],
+      ['machinery fleet', '/machinery?limit=200', true],
+      ['labour teams', '/labour-groups?limit=200', true],
+    ];
+    for (const [label, path, demoExpected] of legacy) {
+      const prod = await call(T.SUPER_ADMIN, 'GET', path, undefined, 'PRODUCTION');
+      assert(prod.status === 200 && !DEMO_MARK.test(JSON.stringify(prod.body)), `PRODUCTION view: ${label} has no demo rows`, prod.status);
+      if (demoExpected) {
+        const demo = await call(T.SUPER_ADMIN, 'GET', path, undefined, 'DEMO');
+        assert(demo.status === 200 && DEMO_MARK.test(JSON.stringify(demo.body)), `DEMO view: ${label} shows demo rows`, demo.status);
+      }
+    }
+    const since30 = new Date(Date.now() - 30 * 86_400_000);
+    const trends = (await call(T.SUPER_ADMIN, 'GET', '/analytics/trends?months=6', undefined, 'PRODUCTION')).data;
+    const prodNew30 = await p.farmer.count({ where: { dataEnvironment: 'PRODUCTION', createdAt: { gte: since30 } } });
+    assert(trends?.deltas?.farmers?.current === prodNew30, '"Joined in 30 days" counts production farmers only', { api: trends?.deltas?.farmers?.current, prodNew30 });
+
     section('Dashboards are database aggregates');
     const ov = (await call(T.SUPER_ADMIN, 'GET', '/analytics/district-overview?districtId=TG-JGW', undefined, 'DEMO')).data;
     const counts = {

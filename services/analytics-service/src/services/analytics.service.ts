@@ -1,4 +1,4 @@
-import { prisma } from '../config/db.js';
+import { ENV_TABLES, prisma } from '../config/db.js';
 
 export class AnalyticsService {
   /**
@@ -300,6 +300,8 @@ export class AnalyticsService {
    * All figures are computed from live tables (no synthetic data).
    */
   static async getTrends(months = 6) {
+    // Raw SQL bypasses the client's PRODUCTION default, so filter demo / test rows here.
+    const productionOnly = (table: string) => (ENV_TABLES.has(table) ? ` AND "dataEnvironment" = 'PRODUCTION'` : '');
     const span = Math.min(Math.max(Math.floor(months), 3), 24);
     const start = new Date();
     start.setUTCDate(1);
@@ -308,7 +310,7 @@ export class AnalyticsService {
 
     const monthly = async (table: string, column: string) => {
       const rows = await prisma.$queryRawUnsafe<Array<{ m: Date; c: bigint }>>(
-        `SELECT date_trunc('month', "${column}") AS m, COUNT(*)::bigint AS c FROM "${table}" WHERE "${column}" >= $1 GROUP BY 1`,
+        `SELECT date_trunc('month', "${column}") AS m, COUNT(*)::bigint AS c FROM "${table}" WHERE "${column}" >= $1${productionOnly(table)} GROUP BY 1`,
         start
       );
       return new Map(rows.map((r) => [new Date(r.m).toISOString().slice(0, 7), Number(r.c)]));
@@ -349,7 +351,7 @@ export class AnalyticsService {
       const rows = await prisma.$queryRawUnsafe<Array<{ cur: bigint; prev: bigint }>>(
         `SELECT COUNT(*) FILTER (WHERE "${column}" >= $1)::bigint AS cur,
                 COUNT(*) FILTER (WHERE "${column}" >= $2 AND "${column}" < $1)::bigint AS prev
-         FROM "${table}" WHERE "${column}" >= $2`,
+         FROM "${table}" WHERE "${column}" >= $2${productionOnly(table)}`,
         d30,
         d60
       );

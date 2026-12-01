@@ -11,7 +11,9 @@ export const cacheMiddleware = (durationSeconds: number) => {
 
     const authReq = req as AuthenticatedRequest;
     const userPrefix = authReq.user ? `${authReq.user.role}-${authReq.user.userId || authReq.user.expertId || authReq.user.farmerId}-` : '';
-    const key = userPrefix + (req.originalUrl || req.url);
+    // The same URL returns different rows per data view (PRODUCTION / DEMO / TEST), so the view is part of the key.
+    const viewPrefix = `${String(req.headers['x-data-environment'] || 'PRODUCTION').toUpperCase()}-`;
+    const key = viewPrefix + userPrefix + (req.originalUrl || req.url);
     
     const cachedData = cache.get(key);
 

@@ -27,6 +27,10 @@ function getDatabaseUrl(): string {
 const ENV_MODELS = new Set(
   Prisma.dmmf.datamodel.models.filter((m) => m.fields.some((f) => f.name === 'dataEnvironment')).map((m) => m.name)
 );
+/** Database table names of those models, for hand-written SQL (Prisma extensions do not see raw queries). */
+export const ENV_TABLES = new Set(
+  Prisma.dmmf.datamodel.models.filter((m) => m.fields.some((f) => f.name === 'dataEnvironment')).map((m) => m.dbName ?? m.name)
+);
 const READS = new Set(['findMany', 'findFirst', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy']);
 
 /**
