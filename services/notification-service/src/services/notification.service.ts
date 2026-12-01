@@ -3,6 +3,8 @@ import { prisma } from '../config/db.js';
 import { getFirebaseMessaging } from '../config/firebase.js';
 import { logger } from '../config/logger.js';
 import { IdentityClient } from '../clients/identityClient.js';
+import crypto from 'crypto';
+import { broadcastQueueEnabled, enqueueBroadcastBatches, sendBroadcastBatch, toBatches } from '../queue/broadcastQueue.js';
 
 export interface SendNotificationParams {
   farmerId: string;
@@ -288,21 +290,21 @@ export class NotificationService {
       }
     }
 
+    // Push fan-out: queued on SQS in production (no 29 s request limit, per-batch
+    // retries); sent in-process when no queue is configured (local development).
+    const broadcastId = crypto.randomUUID();
+    const batches = toBatches({ broadcastId, title, body, type, deepLink: deepLink || '' }, tokens);
     let fcmSuccess = 0;
     let fcmFailure = 0;
-    const messaging = getFirebaseMessaging();
-
-    if (messaging && tokens.length > 0) {
-      for (let i = 0; i < tokens.length; i += 500) {
-        const tokenChunk = tokens.slice(i, i + 500);
+    let queuedBatches = 0;
+    if (broadcastQueueEnabled()) {
+      queuedBatches = await enqueueBroadcastBatches(batches);
+    } else {
+      for (const b of batches) {
         try {
-          const res = await messaging.sendEachForMulticast({
-            tokens: tokenChunk,
-            notification: { title, body },
-            data: { type, deepLink: deepLink || '', broadcast: 'true' },
-          });
-          fcmSuccess += res.successCount;
-          fcmFailure += res.failureCount;
+          const r = await sendBroadcastBatch(b);
+          fcmSuccess += r.success;
+          fcmFailure += r.failure;
         } catch (err: any) {
           logger.warn({ err: err?.message }, 'Broadcast FCM chunk error');
         }
@@ -326,6 +328,8 @@ export class NotificationService {
           fcmTokensCount: tokens.length,
           fcmSuccess,
           fcmFailure,
+          broadcastId,
+          queuedBatches,
         },
       };
 
@@ -345,11 +349,17 @@ export class NotificationService {
     }
 
     return {
+      broadcastId,
       targetCount: targetFarmers.length,
       deviceTokensCount: tokens.length,
+      delivery: queuedBatches > 0 ? 'QUEUED' : 'SENT',
+      queuedBatches,
       fcmSuccess,
       fcmFailure,
-      message: `Broadcast queued successfully to ${targetFarmers.length} farmers (${tokens.length} devices).`,
+      message:
+        queuedBatches > 0
+          ? `Broadcast saved for ${targetFarmers.length} farmers; push to ${tokens.length} devices queued in ${queuedBatches} batch(es).`
+          : `Broadcast sent to ${targetFarmers.length} farmers (${tokens.length} devices).`,
     };
   }
 }

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AuthController } from '../controllers/auth.controller.js';
 import { validateRequest } from '../middleware/validate.js';
-import { authLimiter, otpSendLimiter, otpVerifyLimiter } from '../middleware/rateLimiter.js';
+import { authLimiter, otpSendIpLimiter, otpSendLimiter, otpVerifyLimiter } from '../middleware/rateLimiter.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
 import { ROLE_KEYS } from '../rbac/catalog.js';
@@ -86,7 +86,7 @@ const verifyPhoneOtpSchema = z.object({
 router.patch('/profile', requireAuth, validateRequest(updateProfileSchema), AuthController.updateProfile);
 router.post('/verify', authLimiter, validateRequest(verifyAuthSchema), AuthController.verify);
 router.post('/login', authLimiter, validateRequest(verifyAuthSchema), AuthController.verify);
-router.post('/send-email-otp', otpSendLimiter, validateRequest(sendEmailOtpSchema), AuthController.sendEmailOtp);
+router.post('/send-email-otp', otpSendIpLimiter, otpSendLimiter, validateRequest(sendEmailOtpSchema), AuthController.sendEmailOtp);
 router.post('/verify-email-otp', otpVerifyLimiter, validateRequest(verifyEmailOtpSchema), AuthController.verifyEmailOtp);
 router.post('/login-password', authLimiter, validateRequest(loginPasswordSchema), AuthController.loginWithPassword);
 router.post('/reset-password', otpVerifyLimiter, validateRequest(resetPasswordSchema), AuthController.resetPassword);
@@ -99,7 +99,7 @@ router.get('/dev-accounts', AuthController.getDevAccounts);
 router.get('/audit-logs', requireAuth, requirePermission('audit_logs.view'), AuthController.getAuditLogs);
 
 // Phone OTP routes for Farmer mobile app
-router.post('/send-phone-otp', otpSendLimiter, validateRequest(sendPhoneOtpSchema), AuthController.sendPhoneOtp);
+router.post('/send-phone-otp', otpSendIpLimiter, otpSendLimiter, validateRequest(sendPhoneOtpSchema), AuthController.sendPhoneOtp);
 router.post('/verify-phone-otp', otpVerifyLimiter, validateRequest(verifyPhoneOtpSchema), AuthController.verifyPhoneOtp);
 
 export default router;

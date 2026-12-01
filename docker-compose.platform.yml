@@ -9,6 +9,22 @@
 # ==============================================================================
 
 services:
+  # Shared cache + rate-limit counters (production uses Upstash via REDIS_URL)
+  redis:
+    image: redis:7.4-alpine
+    container_name: km-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - kissan-platform-net
+
   api-gateway:
     build:
       context: ./services/api-gateway
@@ -20,6 +36,7 @@ services:
     env_file:
       - ./services/api-gateway/.env
     environment:
+      - REDIS_URL=redis://redis:6379
       - NODE_ENV=production
       - PORT=4000
       - MEDIA_SERVICE_URL=http://media-service:4010
@@ -107,6 +124,7 @@ services:
     env_file:
       - ./services/api-gateway/.env
     environment:
+      - REDIS_URL=redis://redis:6379
       - NODE_ENV=production
       - PORT=4012
       - MEDIA_SERVICE_URL=http://media-service:4010
@@ -156,6 +174,7 @@ services:
     env_file:
       - ./services/api-gateway/.env
     environment:
+      - REDIS_URL=redis://redis:6379
       - NODE_ENV=production
       - PORT=4014
       - ML_SERVICE_URL=http://ml-service:8000
@@ -184,6 +203,7 @@ services:
     env_file:
       - ./services/api-gateway/.env
     environment:
+      - REDIS_URL=redis://redis:6379
       - NODE_ENV=production
       - PORT=4015
     healthcheck:
@@ -206,6 +226,7 @@ services:
     env_file:
       - ./services/api-gateway/.env
     environment:
+      - REDIS_URL=redis://redis:6379
       - NODE_ENV=production
       - PORT=4016
     healthcheck:

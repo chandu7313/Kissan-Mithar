@@ -10,7 +10,7 @@ export interface IdentityRequest extends AuthenticatedRequest {
   callerService?: string;
 }
 
-const verifyHmacSignature = (req: Request): string | null => {
+export const verifyHmacSignature = (req: Request): string | null => {
   const serviceName = req.headers['x-service-name'];
   const timestamp = req.headers['x-service-timestamp'];
   const signature = req.headers['x-service-signature'];

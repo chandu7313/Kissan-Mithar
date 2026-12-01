@@ -1,64 +1,102 @@
+import type { Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
+import { getRedis } from '../config/redis.js';
+import { verifyHmacSignature } from './auth.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
+/**
+ * Counters shared by every Lambda copy via Redis; without Redis (or while it is
+ * unreachable, see passOnStoreError) each copy counts on its own.
+ */
+function sharedStore(name: string): RedisStore | undefined {
+  const redis = getRedis();
+  if (!redis) return undefined;
+  const store = new RedisStore({
+    prefix: `km:rl:identity:${name}:`,
+    // Fail fast while Redis is down; passOnStoreError then lets the request through.
+    sendCommand: (command: string, ...args: string[]) =>
+      redis.status === 'ready' ? (redis.call(command, ...args) as Promise<any>) : Promise.reject(new Error('redis not ready')),
+  });
+  // Scripts load eagerly; observe the promises so an unreachable Redis at start-up
+  // cannot crash the process (the store reloads them on the next request).
+  for (const p of [(store as any).incrementScriptSha, (store as any).getScriptSha]) p?.catch?.(() => {});
+  return store;
+}
+
+/**
+ * The caller's IP. Requests arrive through the API gateway, so req.ip is the
+ * gateway's address; the gateway forwards the real one in x-client-ip, which is
+ * trusted only when the request carries a valid gateway HMAC signature.
+ */
+export function clientIp(req: Request): string {
+  const forwarded = req.headers['x-client-ip'];
+  if (typeof forwarded === 'string' && forwarded && verifyHmacSignature(req)) return forwarded;
+  return req.ip || 'unknown';
+}
+
+/** Phone number (last 10 digits) or e-mail the OTP is for, so limits follow the target, not the IP. */
+function otpTarget(req: Request): string | null {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof body.phoneNumber === 'string') {
+    const digits = body.phoneNumber.replace(/\D/g, '').slice(-10);
+    if (digits) return `phone:${digits}`;
+  }
+  if (typeof body.email === 'string' && body.email.trim()) return `email:${body.email.trim().toLowerCase()}`;
+  return null;
+}
+
+const message = (text: string) => ({ success: false, error: { message: text, statusCode: 429 } });
+const common = { standardHeaders: true, legacyHeaders: false, passOnStoreError: true } as const;
+
 export const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  ...common,
+  store: sharedStore('global'),
+  windowMs: 15 * 60 * 1000,
   max: isDev ? 5000 : 600,
   skip: () => isDev,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: {
-      message: 'Too many requests from this IP, please try again after 15 minutes.',
-      statusCode: 429,
-    },
-  },
+  keyGenerator: (req) => `ip:${clientIp(req)}`,
+  message: message('Too many requests from this IP, please try again after 15 minutes.'),
 });
 
-// Strict limiter for OTP send endpoints — 5 requests per 10 minutes per IP
+/** OTP sends per phone / e-mail — 5 per 10 minutes, whichever IPs they come from. */
 export const otpSendLimiter = rateLimit({
+  ...common,
+  store: sharedStore('otp-send'),
   windowMs: 10 * 60 * 1000,
   max: 5,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: {
-      message: 'Too many OTP requests. Please wait 10 minutes before trying again.',
-      statusCode: 429,
-    },
-  },
+  keyGenerator: (req) => otpTarget(req) ?? `ip:${clientIp(req)}`,
+  message: message('Too many OTP requests. Please wait 10 minutes before trying again.'),
 });
 
-// Strict limiter for OTP verify endpoints — 10 attempts per 10 minutes per IP
+/** OTP sends per IP across all numbers — 20 per 10 minutes (stops SMS pumping). */
+export const otpSendIpLimiter = rateLimit({
+  ...common,
+  store: sharedStore('otp-send-ip'),
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => `ip:${clientIp(req)}`,
+  message: message('Too many OTP requests from this network. Please wait 10 minutes before trying again.'),
+});
+
+/** OTP / reset verification attempts per phone / e-mail — 10 per 10 minutes. */
 export const otpVerifyLimiter = rateLimit({
+  ...common,
+  store: sharedStore('otp-verify'),
   windowMs: 10 * 60 * 1000,
   max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: {
-      message: 'Too many verification attempts. Please request a new OTP.',
-      statusCode: 429,
-    },
-  },
+  keyGenerator: (req) => otpTarget(req) ?? `ip:${clientIp(req)}`,
+  message: message('Too many verification attempts. Please request a new OTP.'),
 });
 
-// General auth limiter — for login-password, etc
+/** Password and token logins per IP — 60 per 10 minutes. */
 export const authLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 60, // 60 auth requests per 10 minutes
+  ...common,
+  store: sharedStore('auth'),
+  windowMs: 10 * 60 * 1000,
+  max: 60,
   skip: () => isDev,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: {
-      message: 'Too many authentication attempts, please try again shortly.',
-      statusCode: 429,
-    },
-  },
+  keyGenerator: (req) => `ip:${clientIp(req)}`,
+  message: message('Too many authentication attempts, please try again shortly.'),
 });

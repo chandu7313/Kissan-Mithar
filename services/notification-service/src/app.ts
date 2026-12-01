@@ -11,6 +11,7 @@ import {
   publicNotificationRouter,
   internalNotificationRouter,
 } from './routes/notification.routes.js';
+import { handleBroadcastEvent } from './queue/broadcastQueue.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -69,6 +70,12 @@ export const createApp = (): Express => {
         reason: 'database_unavailable',
       });
     }
+  });
+
+  // SQS broadcast batches, delivered by the Lambda Web Adapter (AWS_LWA_PASS_THROUGH_PATH,
+  // default /events). Each message is HMAC-signed, so a direct call cannot inject work.
+  app.post('/events', async (req: Request, res: Response) => {
+    res.status(200).json(await handleBroadcastEvent(req.body ?? {}));
   });
 
   app.use(`${env.API_PREFIX}/notifications`, publicNotificationRouter);

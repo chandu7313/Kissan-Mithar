@@ -11,6 +11,10 @@ Globals:
     MemorySize: 512
     Timeout: 29
     Tracing: Active
+    Environment:
+      Variables:
+        # Shared cache + rate-limit counters (Upstash). Empty = in-process fallback.
+        REDIS_URL: !Ref RedisUrl
 
 Parameters:
   Environment:
@@ -92,6 +96,11 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  RedisUrl:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: rediss:// URL of the shared Redis (Upstash). Leave empty to run without Redis.
   AllowDemoLogin:
     Type: String
     Default: "true"
@@ -221,6 +230,23 @@ Resources:
       DockerTag: latest
 
   # 5. Notification Service
+  # Push-notification fan-out for admin broadcasts (see notification-service/src/queue/broadcastQueue.ts)
+  BroadcastDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub kissan-mithar-broadcast-dlq-${Environment}
+      MessageRetentionPeriod: 1209600 # 14 days to inspect / redrive failed batches
+
+  BroadcastQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub kissan-mithar-broadcast-${Environment}
+      VisibilityTimeout: 180 # 6x the 29 s function timeout
+      MessageRetentionPeriod: 345600 # 4 days
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt BroadcastDeadLetterQueue.Arn
+        maxReceiveCount: 3
+
   NotificationServiceFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -242,6 +268,21 @@ Resources:
           FIREBASE_PRIVATE_KEY: !Ref FirebasePrivateKey
           MOCK_FIREBASE_AUTH: !Ref MockFirebaseAuth
           IDENTITY_SERVICE_URL: !GetAtt IdentityServiceFunctionUrl.FunctionUrl
+          BROADCAST_QUEUE_URL: !Ref BroadcastQueue
+          AWS_LWA_PASS_THROUGH_PATH: /events # SQS batches → POST /events (Lambda Web Adapter)
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt BroadcastQueue.QueueName
+      Events:
+        BroadcastBatches:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt BroadcastQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+            ScalingConfig:
+              MaximumConcurrency: 2 # keep headroom in the account's Lambda concurrency
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./services/notification-service
@@ -391,6 +432,12 @@ Resources:
       DockerTag: latest
 
 Outputs:
+  BroadcastQueueUrl:
+    Description: SQS queue for broadcast push batches
+    Value: !Ref BroadcastQueue
+  BroadcastDeadLetterQueueUrl:
+    Description: Failed broadcast batches (after 3 attempts)
+    Value: !Ref BroadcastDeadLetterQueue
   WebAppUrl:
     Description: Live HTTPS URL for React Web Portal & Admin Dashboard
     Value: !GetAtt WebAppFunctionUrl.FunctionUrl

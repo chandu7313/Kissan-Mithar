@@ -69,6 +69,10 @@ export const createGatewayProxy = (options: GatewayProxyOptions) => {
     // Which data environment a read should show (DEMO / TEST / PRODUCTION). Normalised
     // here so services only ever see one of the three values; never mixes environments.
     forwardHeaders[DATA_ENVIRONMENT_HEADER] = parseDataEnvironment(req.headers[DATA_ENVIRONMENT_HEADER]);
+    // The caller's IP (resolved via trust proxy). Downstream per-IP limits (OTP, login)
+    // otherwise only ever see the gateway's own address; services trust this header
+    // only on HMAC-signed gateway requests.
+    if (req.ip) forwardHeaders['x-client-ip'] = req.ip;
 
     const idempotencyKey =
       typeof req.headers['idempotency-key'] === 'string' ? req.headers['idempotency-key'] : undefined;

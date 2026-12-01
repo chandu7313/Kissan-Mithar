@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { env } from '../config/env.js';
 import { AgricultureAlert, WeatherResponseDto } from '../types/index.js';
+import { cacheGetJson, cacheSetJson } from '../config/redis.js';
 
 interface CacheEntry {
   data: WeatherResponseDto;
@@ -8,7 +9,6 @@ interface CacheEntry {
 }
 
 export class WeatherService {
-  private static cache = new Map<string, CacheEntry>();
   private static CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
   /**
@@ -199,12 +199,10 @@ export class WeatherService {
    * Fetches weather data with 10-minute in-memory caching and agriculture alerts
    */
   static async getWeather(lat: number, lng: number): Promise<WeatherResponseDto> {
-    const cacheKey = this.getCacheKey(lat, lng);
-    const cached = this.cache.get(cacheKey);
-
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.data;
-    }
+    // Shared through Redis across Lambda copies (memory fallback without Redis)
+    const cacheKey = `weather:${this.getCacheKey(lat, lng)}`;
+    const cached = await cacheGetJson<WeatherResponseDto>(cacheKey);
+    if (cached) return cached;
 
     let weatherData: WeatherResponseDto;
 
@@ -307,11 +305,8 @@ export class WeatherService {
       weatherData = { ...this.generateSimulatedWeather(lat, lng), source: 'simulated' };
     }
 
-    // Cache the response
-    this.cache.set(cacheKey, {
-      data: weatherData,
-      expiresAt: Date.now() + this.CACHE_TTL_MS,
-    });
+    // Live data for 10 minutes; a simulated fallback only briefly, so the live feed returns as soon as it recovers
+    await cacheSetJson(cacheKey, weatherData, (weatherData as any).source === 'simulated' ? 60 : this.CACHE_TTL_MS / 1000);
 
     return weatherData;
   }

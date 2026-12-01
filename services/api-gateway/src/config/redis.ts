@@ -1,0 +1,106 @@
+import { Redis } from 'ioredis';
+
+/*
+ * Optional shared Redis (Upstash in production, a local container in development).
+ *
+ * Lambda runs many short-lived copies of each service; anything kept in process
+ * memory (response caches, rate-limit counters) is per copy and lost on a cold
+ * start. Redis gives every copy the same view.
+ *
+ * Redis is never required: with REDIS_URL unset, or while Redis is unreachable,
+ * callers fall back to in-process behaviour. Commands time out quickly so a slow
+ * Redis cannot stall a request.
+ *
+ * Identical copies live in each service that uses Redis (src/config/redis.ts).
+ */
+
+let client: Redis | null | undefined;
+let reportedDown = false;
+
+export function getRedis(): Redis | null {
+  if (client !== undefined) return client;
+  const url = process.env.REDIS_URL?.trim();
+  if (!url) {
+    client = null;
+    return client;
+  }
+  client = new Redis(url, {
+    connectTimeout: 3000,
+    commandTimeout: 800,
+    maxRetriesPerRequest: 1,
+    retryStrategy: (times) => Math.min(times * 500, 5000),
+  });
+  client.on('error', (err) => {
+    if (!reportedDown) {
+      reportedDown = true;
+      console.warn(`[redis] unavailable, using in-process fallback: ${err.message}`);
+    }
+  });
+  client.on('ready', () => {
+    reportedDown = false;
+  });
+  return client;
+}
+
+/** True when a Redis client is configured (it may still be temporarily unreachable). */
+export const redisConfigured = (): boolean => getRedis() !== null;
+
+/**
+ * The client only when its connection is up. While Redis is connecting or down,
+ * callers skip it immediately instead of waiting for a command timeout.
+ */
+export function readyRedis(): Redis | null {
+  const redis = getRedis();
+  return redis && redis.status === 'ready' ? redis : null;
+}
+
+const memory = new Map<string, { value: string; expiresAt: number }>();
+const MAX_MEMORY_KEYS = 500;
+const PREFIX = 'km:';
+
+/** Read a cached string; Redis first, then this process's memory. Never throws. */
+export async function cacheGet(key: string): Promise<string | null> {
+  const redis = readyRedis();
+  if (redis) {
+    try {
+      return await redis.get(PREFIX + key);
+    } catch {
+      /* fall back to memory */
+    }
+  }
+  const hit = memory.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt > Date.now()) return hit.value;
+  memory.delete(key);
+  return null;
+}
+
+/** Store a string for ttlSeconds; Redis when reachable, otherwise this process's memory. Never throws. */
+export async function cacheSet(key: string, value: string, ttlSeconds: number): Promise<void> {
+  const redis = readyRedis();
+  if (redis) {
+    try {
+      await redis.set(PREFIX + key, value, 'EX', Math.max(1, Math.round(ttlSeconds)));
+      return;
+    } catch {
+      /* fall back to memory */
+    }
+  }
+  if (memory.size >= MAX_MEMORY_KEYS) {
+    const oldest = memory.keys().next().value;
+    if (oldest !== undefined) memory.delete(oldest);
+  }
+  memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+}
+
+export async function cacheGetJson<T>(key: string): Promise<T | null> {
+  const raw = await cacheGet(key);
+  if (raw === null) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export const cacheSetJson = (key: string, value: unknown, ttlSeconds: number) => cacheSet(key, JSON.stringify(value), ttlSeconds);

@@ -115,6 +115,37 @@ async function runNotificationTests() {
       signedBadPayload.status === 400,
       'POST /internal/notifications/send accepts valid HMAC signature and validates DTO (400)'
     );
+
+    // Broadcast queue (SQS batches delivered to POST /events by the Lambda Web Adapter)
+    const { toBatches, FCM_BATCH_SIZE } = await import('../src/queue/broadcastQueue.js');
+    const tokens = Array.from({ length: 1201 }, (_, i) => `tok-${i}`);
+    const batches = toBatches({ broadcastId: 'b-1', title: 't', body: 'b', type: 'INFO', deepLink: '' }, tokens);
+    assert(
+      batches.length === 3 && batches[0].tokens.length === FCM_BATCH_SIZE && batches[2].tokens.length === 201 && batches.every((b) => b.totalBatches === 3),
+      'Broadcast tokens split into FCM-sized batches (500, 500, 201)'
+    );
+
+    const signedBody = (payload: string) =>
+      JSON.stringify({ payload, signature: crypto.createHmac('sha256', env.INTERNAL_SERVICE_SECRET).update(payload).digest('hex') });
+    const sqsEvent = (records: Array<{ messageId: string; body: string }>) =>
+      fetch(`${baseUrl}/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ Records: records }) }).then(
+        async (r) => ({ status: r.status, json: (await r.json()) as any })
+      );
+
+    const forged = await sqsEvent([{ messageId: 'm-forged', body: JSON.stringify({ payload: JSON.stringify(batches[0]), signature: 'not-a-signature' }) }]);
+    assert(forged.status === 200 && forged.json.batchItemFailures.length === 0, 'Forged queue message is dropped (not sent, not retried)');
+
+    const valid = await sqsEvent([{ messageId: 'm-valid', body: signedBody(JSON.stringify(batches[2])) }]);
+    assert(valid.status === 200 && valid.json.batchItemFailures.length === 0, 'Signed queue message is processed');
+
+    const broken = await sqsEvent([
+      { messageId: 'm-ok', body: signedBody(JSON.stringify(batches[1])) },
+      { messageId: 'm-broken', body: '{not json' },
+    ]);
+    assert(
+      broken.status === 200 && broken.json.batchItemFailures.length === 1 && broken.json.batchItemFailures[0].itemIdentifier === 'm-broken',
+      'Only the failed message in a batch is reported back to SQS for retry'
+    );
   } finally {
     server.close();
   }

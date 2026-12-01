@@ -489,6 +489,7 @@ jobs:
           SEC_FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
           SEC_WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
           SEC_SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
+          SEC_REDIS_URL: ${{ secrets.REDIS_URL }}
         run: |
           python3 - <<'PY'
           import os, subprocess, sys
@@ -514,6 +515,7 @@ jobs:
               ("FirebasePrivateKey", os.environ.get("SEC_FIREBASE_PRIVATE_KEY", "").replace("\r\n", "\\n").replace("\n", "\\n")),
               ("WeatherApiKey", os.environ.get("SEC_WEATHER_API_KEY", "")),
               ("SmsApiKey", os.environ.get("SEC_SMS_API_KEY", "")),
+              ("RedisUrl", os.environ.get("SEC_REDIS_URL", "")),
           ]
 
           overrides = [f"{k}={v}" for k, v in mapping if v.strip() != ""]

@@ -12,6 +12,7 @@
     "test": "tsx test/notification.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sqs": "3.1163.0",
     "@prisma/client": "^5.19.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
