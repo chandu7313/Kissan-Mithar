@@ -108,10 +108,18 @@ async function main() {
     assert(dirProd.status === 200 && JSON.stringify(dirProd.body).indexOf('DEMO-FARMER') === -1, 'farmer directory (production) never lists demo farmers');
     const prods = await call(null, 'GET', '/commerce/products?limit=200', undefined, 'DEMO');
     assert(prods.status === 200 && !JSON.stringify(prods.body).includes('DEMO-PRD-'), 'public catalogue ignores the header and never shows demo products');
-    const exec = await call(T.SUPER_ADMIN, 'GET', '/analytics/executive-summary', undefined, 'DEMO');
+    // Executive KPIs follow the selected view and never mix environments.
+    const execFarmerTotal = (r: any) => r.data?.farmers?.total ?? r.data?.farmers?.totalFarmers ?? r.data?.totalFarmers;
+    const execDemo = await call(T.SUPER_ADMIN, 'GET', '/analytics/executive-summary', undefined, 'DEMO');
+    const execProd = await call(T.SUPER_ADMIN, 'GET', '/analytics/executive-summary', undefined, 'PRODUCTION');
     const prodTotal = await p.farmer.count({ where: { dataEnvironment: 'PRODUCTION' } });
-    const execFarmers = exec.data?.farmers?.total ?? exec.data?.farmers?.totalFarmers ?? exec.data?.totalFarmers;
-    assert(exec.status === 200 && (execFarmers === undefined || execFarmers === prodTotal), 'executive KPIs count production farmers only', { execFarmers, prodTotal });
+    const demoTotal = await p.farmer.count({ where: { dataEnvironment: 'DEMO' } });
+    assert(execProd.status === 200 && execFarmerTotal(execProd) === prodTotal, 'executive KPIs (production view) count production farmers only', { got: execFarmerTotal(execProd), prodTotal });
+    assert(execDemo.status === 200 && execFarmerTotal(execDemo) === demoTotal, 'executive KPIs (demo view) count demo farmers only', { got: execFarmerTotal(execDemo), demoTotal });
+    // (the PRODUCTION side of "Joined in 30 days" is checked under "Production view isolation")
+    const trendsDemo = await call(T.SUPER_ADMIN, 'GET', '/analytics/trends?months=6', undefined, 'DEMO');
+    const demoNew30 = await p.farmer.count({ where: { dataEnvironment: 'DEMO', createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } });
+    assert(trendsDemo.data?.deltas?.farmers?.current === demoNew30, '"Joined in 30 days" (demo view) counts demo farmers', { api: trendsDemo.data?.deltas?.farmers, demoNew30 });
 
     // Older portal pages query without naming an environment; the services' request-scoped
     // default must keep demo rows out of the PRODUCTION view and show them in the DEMO view.

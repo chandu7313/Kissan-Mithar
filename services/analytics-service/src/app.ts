@@ -6,6 +6,7 @@ import { prisma } from './config/db.js';
 import { AnalyticsRequest, requestIdMiddleware } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import analyticsRoutes from './routes/analytics.routes.js';
+import { dataViewContext } from './middleware/dataView.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -50,6 +51,7 @@ export const createApp = (): Express => {
   );
 
   app.use(express.json({ limit: '5mb' }));
+  app.use(dataViewContext);
 
   const healthHandler = (_req: Request, res: Response) => {
     res.status(200).json({

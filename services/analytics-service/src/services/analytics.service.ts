@@ -1,4 +1,5 @@
 import { ENV_TABLES, prisma } from '../config/db.js';
+import { requestDataEnvironment } from '../middleware/dataView.js';
 
 export class AnalyticsService {
   /**
@@ -54,7 +55,7 @@ export class AnalyticsService {
     // Get true crop demand from orchard report recommendations
     // Reports carry no provenance of their own; follow the parent request's environment
     const reports = await prisma.orchardReport.findMany({
-      where: { orchardRequest: { dataEnvironment: 'PRODUCTION' } },
+      where: { orchardRequest: { dataEnvironment: requestDataEnvironment() } },
       select: { recommendedVarieties: true },
     });
 
@@ -171,7 +172,7 @@ export class AnalyticsService {
           status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'SOURCING_IN_PROGRESS', 'SUPPLIER_IDENTIFIED'] },
         },
       }),
-      prisma.agriProductRequestMatch.count({ where: { request: { dataEnvironment: 'PRODUCTION' } } }), // via the parent request's environment
+      prisma.agriProductRequestMatch.count({ where: { request: { dataEnvironment: requestDataEnvironment() } } }), // via the parent request's environment
     ]);
 
     // 4. Staffing
@@ -302,8 +303,13 @@ export class AnalyticsService {
    * All figures are computed from live tables (no synthetic data).
    */
   static async getTrends(months = 6) {
-    // Raw SQL bypasses the client's PRODUCTION default, so filter demo / test rows here.
-    const productionOnly = (table: string) => (ENV_TABLES.has(table) ? ` AND "dataEnvironment" = 'PRODUCTION'` : '');
+    // Raw SQL bypasses the client's environment default, so filter by the current view here.
+    // requestDataEnvironment() only ever returns PRODUCTION, DEMO or TEST, so it is safe to inline.
+    const environment = requestDataEnvironment();
+    const viewOnly = (table: string) => (ENV_TABLES.has(table) ? ` AND "dataEnvironment" = '${environment}'` : '');
+    // Timestamp columns are stored as UTC without a time zone, while a JS Date parameter
+    // arrives as timestamptz and would be shifted into the session time zone; pin it to UTC.
+    const utc = (n: number) => `($${n}::timestamptz AT TIME ZONE 'UTC')`;
     const span = Math.min(Math.max(Math.floor(months), 3), 24);
     const start = new Date();
     start.setUTCDate(1);
@@ -312,7 +318,7 @@ export class AnalyticsService {
 
     const monthly = async (table: string, column: string) => {
       const rows = await prisma.$queryRawUnsafe<Array<{ m: Date; c: bigint }>>(
-        `SELECT date_trunc('month', "${column}") AS m, COUNT(*)::bigint AS c FROM "${table}" WHERE "${column}" >= $1${productionOnly(table)} GROUP BY 1`,
+        `SELECT date_trunc('month', "${column}") AS m, COUNT(*)::bigint AS c FROM "${table}" WHERE "${column}" >= ${utc(1)}${viewOnly(table)} GROUP BY 1`,
         start
       );
       return new Map(rows.map((r) => [new Date(r.m).toISOString().slice(0, 7), Number(r.c)]));
@@ -351,9 +357,9 @@ export class AnalyticsService {
     const d60 = new Date(now - 60 * 86_400_000);
     const windowCount = async (table: string, column: string) => {
       const rows = await prisma.$queryRawUnsafe<Array<{ cur: bigint; prev: bigint }>>(
-        `SELECT COUNT(*) FILTER (WHERE "${column}" >= $1)::bigint AS cur,
-                COUNT(*) FILTER (WHERE "${column}" >= $2 AND "${column}" < $1)::bigint AS prev
-         FROM "${table}" WHERE "${column}" >= $2${productionOnly(table)}`,
+        `SELECT COUNT(*) FILTER (WHERE "${column}" >= ${utc(1)})::bigint AS cur,
+                COUNT(*) FILTER (WHERE "${column}" >= ${utc(2)} AND "${column}" < ${utc(1)})::bigint AS prev
+         FROM "${table}" WHERE "${column}" >= ${utc(2)}${viewOnly(table)}`,
         d30,
         d60
       );

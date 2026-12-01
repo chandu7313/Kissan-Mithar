@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { env } from './env.js';
+import { requestDataEnvironment } from '../middleware/dataView.js';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -33,11 +34,24 @@ export const ENV_TABLES = new Set(
 );
 const READS = new Set(['findMany', 'findFirst', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy']);
 
+/** Reference data shared by every view (staff experts, crop catalogue): not narrowed in DEMO / TEST views. */
+const SHARED_MODELS = new Set(['Crop', 'Expert']);
+
+function namesEnvironment(where: any): boolean {
+  if (!where || typeof where !== 'object') return false;
+  if ('dataEnvironment' in where) return true;
+  for (const key of ['AND', 'OR', 'NOT'] as const) {
+    const v = where[key];
+    if (Array.isArray(v) ? v.some(namesEnvironment) : namesEnvironment(v)) return true;
+  }
+  return false;
+}
+
 /**
- * Demo / test rows must never enter production KPIs. Every read on a
- * provenance-tracked model defaults to dataEnvironment = 'PRODUCTION' unless
- * the query explicitly names an environment (the district dashboards do, from
- * the environment the portal selected).
+ * KPIs never mix environments. Every read on a provenance-tracked model defaults
+ * to the current request's environment (PRODUCTION unless a staff member chose
+ * the DEMO / TEST view through the gateway), unless the query names an
+ * environment itself (the district dashboards do).
  */
 function createClient() {
   return new PrismaClient({
@@ -49,8 +63,10 @@ function createClient() {
         async $allOperations({ model, operation, args, query }) {
           if (ENV_MODELS.has(model) && READS.has(operation)) {
             const a: any = args ?? {};
-            if (!a.where || !('dataEnvironment' in a.where)) a.where = { ...(a.where ?? {}), dataEnvironment: 'PRODUCTION' };
-            return query(a);
+            if (namesEnvironment(a.where)) return query(a);
+            const environment = requestDataEnvironment();
+            if (environment !== 'PRODUCTION' && SHARED_MODELS.has(model)) return query(a);
+            return query({ ...a, where: { ...(a.where ?? {}), dataEnvironment: environment } });
           }
           return query(args);
         },
