@@ -16,7 +16,7 @@ import { DATA_ENVIRONMENT_HEADER, parseDataEnvironment } from '../rbac/catalog.j
  * A query that names `dataEnvironment` itself (district operations does) or
  * looks records up by `id` is left untouched.
  *
- * Identical copies live in identity-, field- and marketplace-service.
+ * Identical copies live in identity-, field-, marketplace- and agricultural-ai-service.
  */
 
 const requestStore = new AsyncLocalStorage<{ req: any }>();

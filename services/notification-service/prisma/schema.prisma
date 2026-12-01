@@ -77,9 +77,15 @@ model Device {
   updatedAt  DateTime @updatedAt
 
   farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([farmerId])
   @@map("devices")
+  @@index([dataEnvironment], map: "devices_data_env_idx")
+  @@index([demoBatchId], map: "devices_demo_batch_idx")
 }
 
 /// Transitional audit log write for ADMIN_BROADCAST_SENT until Stage 5 audit API

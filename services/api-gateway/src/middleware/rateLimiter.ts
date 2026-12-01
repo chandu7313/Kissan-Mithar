@@ -1,10 +1,40 @@
+import type { Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
+/**
+ * Signed-in callers are limited per account, everyone else per IP. A staff
+ * dashboard fires ~15 calls per load plus periodic refreshes, and an office
+ * shares one IP, so a per-IP budget made the portal return 429s. The token is
+ * verified (not just decoded), so a forged token only gets the anonymous budget.
+ */
+function verifiedUser(req: Request): { userId: string; role: string } | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return null;
+  try {
+    const p = jwt.verify(header.slice(7), env.JWT_SECRET) as { userId?: string; role?: string };
+    return p?.userId ? { userId: String(p.userId), role: String(p.role ?? '') } : null;
+  } catch {
+    return null;
+  }
+}
+
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: isDev ? 5000 : 600,
+  keyGenerator: (req) => {
+    const user = verifiedUser(req);
+    return user ? `user:${user.role}:${user.userId}` : `ip:${req.ip}`;
+  },
+  // Per account: staff 3000 / 15 min (≈3.3 req/s sustained), farmers 1200; anonymous per IP 600.
+  max: (req) => {
+    if (isDev) return 5000;
+    const user = verifiedUser(req);
+    if (!user) return 600;
+    return user.role === 'ADMIN' || user.role === 'EXPERT' ? 3000 : 1200;
+  },
   skip: () => isDev,
   standardHeaders: true,
   legacyHeaders: false,

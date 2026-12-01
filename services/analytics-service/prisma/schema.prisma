@@ -171,11 +171,17 @@ model OrchardRequest {
   farmer Farmer         @relation(fields: [farmerId], references: [id], onDelete: Cascade)
   expert Expert?        @relation(fields: [expertId], references: [id], onDelete: SetNull)
   report OrchardReport?
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([farmerId])
   @@index([expertId])
   @@index([status])
   @@map("orchard_requests")
+  @@index([dataEnvironment], map: "orchard_requests_data_env_idx")
+  @@index([demoBatchId], map: "orchard_requests_demo_batch_idx")
 }
 
 model OrchardReport {
@@ -221,11 +227,17 @@ model Consultation {
 
   farmer Farmer  @relation(fields: [farmerId], references: [id], onDelete: Cascade)
   expert Expert? @relation(fields: [expertId], references: [id], onDelete: SetNull)
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([farmerId])
   @@index([expertId])
   @@index([status])
   @@map("consultations")
+  @@index([dataEnvironment], map: "consultations_data_env_idx")
+  @@index([demoBatchId], map: "consultations_demo_batch_idx")
 }
 
 model Notification {
@@ -263,9 +275,15 @@ model Device {
   updatedAt  DateTime @updatedAt
 
   farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([farmerId])
   @@map("devices")
+  @@index([dataEnvironment], map: "devices_data_env_idx")
+  @@index([demoBatchId], map: "devices_demo_batch_idx")
 }
 
 enum AuthAction {
