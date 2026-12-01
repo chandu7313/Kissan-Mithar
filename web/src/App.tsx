@@ -35,6 +35,7 @@ import { FinancePage } from './pages/admin/FinancePage.js';
 import { DistrictOperationsPage } from './pages/admin/DistrictOperationsPage.js';
 import { DistrictsAdminPage } from './pages/admin/DistrictsAdminPage.js';
 import { DataEnvironmentProvider, useDataEnvironment } from './context/DataEnvironmentContext.js';
+import { useI18n } from './i18n/index.js';
 
 /** Reads the workspace tab from /admin/<tab> so direct URLs are guarded too. */
 const tabFromPath = (): string | null => {
@@ -68,6 +69,12 @@ export const App: React.FC = () => {
   const [serviceSlug, setServiceSlug] = useState<string>(
     window.location.pathname.startsWith('/services/') ? window.location.pathname.split('/services/')[1] : ''
   );
+
+  // The chosen language applies to the public site only; the admin portal stays English.
+  const { lang } = useI18n();
+  useEffect(() => {
+    document.documentElement.lang = view === 'app' ? 'en' : lang;
+  }, [view, lang]);
 
   // Keep URL in sync with state
   useEffect(() => {

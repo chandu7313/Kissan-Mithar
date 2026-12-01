@@ -1,5 +1,6 @@
 import React from 'react';
 import { Home, ShoppingBag, LayoutGrid, Bot, Download } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import './MobileBottomNav.css';
 
 export interface MobileBottomNavProps {
@@ -18,6 +19,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onNavigateService,
 }) => {
   const downloadLink = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
+  const t = useI18n().m.bottomNav;
 
   const handleHomeClick = () => {
     if (onNavigateSection) {
@@ -70,17 +72,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   };
 
   return (
-    <nav className="mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
+    <nav className="mobile-bottom-nav" aria-label={t.ariaLabel}>
       <button 
         type="button" 
         className={`mobile-nav-item ${activeTab === 'home' ? 'active' : ''}`}
         onClick={handleHomeClick}
-        aria-label="Home"
+        aria-label={t.home}
       >
         <div className="nav-icon-box">
           <Home size={20} />
         </div>
-        <span className="nav-label">Home</span>
+        <span className="nav-label">{t.home}</span>
         {activeTab === 'home' && <span className="active-dot" />}
       </button>
 
@@ -88,13 +90,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         type="button" 
         className={`mobile-nav-item ${activeTab === 'bazaar' ? 'active' : ''}`}
         onClick={handleBazaarClick}
-        aria-label="Agri Bazaar"
+        aria-label={t.bazaarAria}
       >
         <div className="nav-icon-box">
-          <span className="nav-badge-pill">Hot</span>
+          <span className="nav-badge-pill">{t.hot}</span>
           <ShoppingBag size={20} />
         </div>
-        <span className="nav-label">Bazaar</span>
+        <span className="nav-label">{t.bazaar}</span>
         {activeTab === 'bazaar' && <span className="active-dot" />}
       </button>
 
@@ -102,12 +104,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         type="button" 
         className={`mobile-nav-item ${activeTab === 'services' ? 'active' : ''}`}
         onClick={handleServicesClick}
-        aria-label="Services"
+        aria-label={t.services}
       >
         <div className="nav-icon-box">
           <LayoutGrid size={20} />
         </div>
-        <span className="nav-label">Services</span>
+        <span className="nav-label">{t.services}</span>
         {activeTab === 'services' && <span className="active-dot" />}
       </button>
 
@@ -115,12 +117,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         type="button" 
         className={`mobile-nav-item ${activeTab === 'ai' ? 'active' : ''}`}
         onClick={handleAiClick}
-        aria-label="AI Mithar Assistant"
+        aria-label={t.aiAria}
       >
         <div className="nav-icon-box ai-icon-box">
           <Bot size={20} />
         </div>
-        <span className="nav-label">AI Mithar</span>
+        <span className="nav-label">{t.ai}</span>
         {activeTab === 'ai' && <span className="active-dot" />}
       </button>
 
@@ -129,12 +131,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         target="_blank"
         rel="noopener noreferrer"
         className={`mobile-nav-item ${activeTab === 'app' ? 'active' : ''}`}
-        aria-label="Download Mobile App"
+        aria-label={t.getAppAria}
       >
         <div className="nav-icon-box app-icon-box">
           <Download size={20} />
         </div>
-        <span className="nav-label">Get App</span>
+        <span className="nav-label">{t.getApp}</span>
         {activeTab === 'app' && <span className="active-dot" />}
       </a>
     </nav>

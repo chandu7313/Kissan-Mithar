@@ -10,6 +10,14 @@ import {
 import { ASSETS } from '../../assets';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PartnershipSection } from '../../components/public/PartnershipSection';
+import { useI18n, fmt } from '../../i18n';
+
+// Avatar initials stay in Latin script whatever the page language.
+const STORY_AVATARS = [
+  { name: 'Ramesh+Goud', bg: '166534' },
+  { name: 'Suresh+Reddy', bg: 'ea580c' },
+  { name: 'Mahesh+K', bg: '2563eb' },
+];
 
 interface LandingPageProps {
   onAdminLogin: () => void;
@@ -46,85 +54,69 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }, []);
 
   const downloadUrl = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
+  const { m } = useI18n();
+  const t = m.landing;
 
   const services = [
     {
       slug: 'crop-planning',
-      title: 'Orchard & Crop Planning',
-      desc: 'Plan and establish all types of crops and orchards with location-specific recommendations.',
       image: ASSETS.SERVICES.ORCHARD_PLANNING,
       icon: <Leaf size={22} />,
-      tags: ['Soil Analysis', 'Crop Selection', 'Yield Planning'],
       popular: true,
       span: 4
     },
     {
       slug: 'expert-consultancy',
-      title: 'Expert Consultancy',
-      desc: 'Get advice directly from certified agriculture scientists via call, video or chat.',
       image: ASSETS.SERVICES.EXPERT_CONSULTANCY,
       icon: <Briefcase size={22} />,
-      tags: ['Crop Advisory', 'Live Call', 'Field Visit'],
       span: 4
     },
     {
       slug: 'fertilizer-guide',
-      title: 'Fertilizer Guide',
-      desc: 'Crop-specific dosage and nutrient schedules for maximum soil health and higher harvest.',
       image: ASSETS.SERVICES.FERTILIZERS,
       icon: <Package size={22} />,
-      tags: ['Balanced Nutrition', 'Dosage Guide', 'Cost Saving'],
       span: 4
     },
     {
       slug: 'disease-help',
-      title: 'Disease Help',
-      desc: 'Identify crop infections, pests and fungal issues with AI diagnosis and cure advice.',
       image: ASSETS.SERVICES.DISEASE_HELP,
       icon: <ShieldCheck size={22} />,
       span: 3
     },
     {
       slug: 'weather',
-      title: 'Weather & Alerts',
-      desc: 'Village-level live weather forecasts, rain radars and agronomic spray timings.',
       image: ASSETS.SERVICES.WEATHER,
       icon: <CloudSun size={22} />,
       span: 3
     },
     {
       slug: 'farm-labour',
-      title: 'Farm Labour Hub',
-      desc: 'Connect with verified agricultural labour groups for sowing, weeding and harvest.',
       image: ASSETS.SERVICES.LABOUR,
       icon: <Users size={22} />,
       span: 3
     },
     {
       slug: 'farm-machinery',
-      title: 'Farm Machinery',
-      desc: 'Rent or buy modern tractors, harvesters, seeders and spraying drones nearby.',
       image: ASSETS.SERVICES.MACHINERY,
       icon: <Tractor size={22} />,
       span: 3
     },
     {
       slug: 'crop-connect',
-      title: 'Agri Bazaar',
-      desc: 'Agricultural Products Sourcing & Direct Farmer Marketplace — by Kissan Mithar.',
       image: ASSETS.SERVICES.CROP_CONNECT,
       icon: <ShoppingCart size={22} />,
       span: 3
     },
     {
       slug: 'ai-farming-assistant',
-      title: 'AI Farming Assistant',
-      desc: 'Ask any farming query 24/7 in Telugu, Hindi or English for instant advisory.',
       image: ASSETS.SERVICES.AI_ASSISTANT,
       icon: <Bot size={22} />,
       span: 3
     }
-  ];
+  ].map((svc) => {
+    const card = t.serviceCards[svc.slug as keyof typeof t.serviceCards];
+    return { ...svc, title: card.title, desc: card.desc, tags: card.tags.length ? card.tags : undefined };
+  });
 
   return (
     <div className="landing-container">
@@ -146,17 +138,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="hero-text-block">
             <div className="hero-app-badge">
               <Sparkles size={14} className="badge-sparkle-icon" />
-              <span>Smart Agri Tech • Telangana & AP</span>
+              <span>{t.heroBadge}</span>
             </div>
 
             <h1 className="hero-main-title">
-              Everything Your<br />
-              Farm Needs.<br />
-              <span className="hero-title-highlight">One Trusted Platform.</span>
+              {t.heroTitle1}<br />
+              {t.heroTitle2}<br />
+              <span className="hero-title-highlight">{t.heroTitleHighlight}</span>
             </h1>
 
             <p className="hero-main-desc">
-              Expert agronomy advisory, weather radar, machinery rental, skilled labour, disease diagnosis, and direct market connections — all built for Indian farmers.
+              {t.heroDesc}
             </p>
 
             <div className="hero-cta-group">
@@ -167,7 +159,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="hero-btn-primary"
               >
                 <Play size={18} fill="white" />
-                <span>Download App</span>
+                <span>{t.downloadApp}</span>
               </a>
               <a
                 href="#services"
@@ -178,19 +170,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
               >
-                <span>Explore Services</span>
+                <span>{t.exploreServices}</span>
                 <ArrowRight size={18} />
               </a>
             </div>
 
             <div className="hero-trust-badge">
               <div className="hero-avatar-stack">
-                <img src="https://ui-avatars.com/api/?name=Farmer&background=166534&color=fff&size=32" alt="Farmer" />
-                <img src="https://ui-avatars.com/api/?name=User&background=ea580c&color=fff&size=32" alt="User" />
-                <img src="https://ui-avatars.com/api/?name=Agri&background=2563eb&color=fff&size=32" alt="Agri" />
-                <img src="https://ui-avatars.com/api/?name=Plus&background=64748b&color=fff&size=32" alt="Community" />
+                <img src="https://ui-avatars.com/api/?name=Farmer&background=166534&color=fff&size=32" alt="" />
+                <img src="https://ui-avatars.com/api/?name=User&background=ea580c&color=fff&size=32" alt="" />
+                <img src="https://ui-avatars.com/api/?name=Agri&background=2563eb&color=fff&size=32" alt="" />
+                <img src="https://ui-avatars.com/api/?name=Plus&background=64748b&color=fff&size=32" alt="" />
               </div>
-              <span className="hero-trust-text">50,000+ Farmers Trust Us</span>
+              <span className="hero-trust-text">{t.trustText}</span>
             </div>
           </div>
 
@@ -198,7 +190,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div id="ai-assistant-widget" className="hero-ai-card">
             {/* The AI Bot Image */}
             <div className="hero-ai-bot-avatar">
-              <img src="/assets/ai-bot.png" alt="AI Farming Assistant" className="ai-bot-animated" />
+              <img src="/assets/ai-bot.png" alt={t.aiImageAlt} className="ai-bot-animated" />
             </div>
 
             <div className="hero-ai-card-content">
@@ -207,8 +199,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <Bot size={20} />
                 </div>
                 <div>
-                  <h4 className="hero-ai-title">Ask AI Farming Assistant</h4>
-                  <span className="hero-ai-subtitle">Instant voice & text advisory in your language</span>
+                  <h4 className="hero-ai-title">{t.aiTitle}</h4>
+                  <span className="hero-ai-subtitle">{t.aiSubtitle}</span>
                 </div>
               </div>
 
@@ -217,12 +209,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={() => onNavigateService && onNavigateService('ai-farming-assistant')}
               >
                 <p className="hero-ai-placeholder">
-                  Ask about crops, diseases, fertilizers, weather, mandi rates...
+                  {t.aiPlaceholder}
                 </p>
                 <button
                   type="button"
                   className="hero-ai-submit"
-                  aria-label="Ask AI"
+                  aria-label={t.aiAsk}
                 >
                   <ArrowRight size={18} />
                 </button>
@@ -234,21 +226,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className="hero-ai-tag-pill"
                   onClick={() => onNavigateService && onNavigateService('fertilizer-guide')}
                 >
-                  🌱 Fertilizer dose
+                  🌱 {t.aiTagFertilizer}
                 </button>
                 <button
                   type="button"
                   className="hero-ai-tag-pill"
                   onClick={() => onNavigateService && onNavigateService('disease-help')}
                 >
-                  🔍 Leaf spot cure
+                  🔍 {t.aiTagLeafSpot}
                 </button>
                 <button
                   type="button"
                   className="hero-ai-tag-pill"
                   onClick={() => onNavigateService && onNavigateService('weather')}
                 >
-                  🌦️ Rain forecast
+                  🌦️ {t.aiTagRain}
                 </button>
               </div>
             </div>
@@ -263,42 +255,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="stat-icon"><Users size={22} /></div>
             <div className="stat-text">
               <div className="stat-number">50K+</div>
-              <div className="stat-label">Active Farmers</div>
+              <div className="stat-label">{t.stats.activeFarmers}</div>
             </div>
           </div>
           <div className="stat-item">
             <div className="stat-icon"><Award size={22} /></div>
             <div className="stat-text">
               <div className="stat-number">500+</div>
-              <div className="stat-label">Agri Scientists</div>
+              <div className="stat-label">{t.stats.agriScientists}</div>
             </div>
           </div>
           <div className="stat-item">
             <div className="stat-icon"><Handshake size={22} /></div>
             <div className="stat-text">
               <div className="stat-number">2K+</div>
-              <div className="stat-label">Labour Crews</div>
+              <div className="stat-label">{t.stats.labourCrews}</div>
             </div>
           </div>
           <div className="stat-item">
             <div className="stat-icon"><Tractor size={22} /></div>
             <div className="stat-text">
               <div className="stat-number">800+</div>
-              <div className="stat-label">Machinery Units</div>
+              <div className="stat-label">{t.stats.machineryUnits}</div>
             </div>
           </div>
           <div className="stat-item">
             <div className="stat-icon"><ShieldCheck size={22} /></div>
             <div className="stat-text">
               <div className="stat-number">1K+</div>
-              <div className="stat-label">Verified Buyers</div>
+              <div className="stat-label">{t.stats.verifiedBuyers}</div>
             </div>
           </div>
           <div className="stat-item">
             <div className="stat-icon"><MapPin size={22} /></div>
             <div className="stat-text">
               <div className="stat-number">25+</div>
-              <div className="stat-label">Agri Districts</div>
+              <div className="stat-label">{t.stats.agriDistricts}</div>
             </div>
           </div>
         </div>
@@ -309,11 +301,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="bento-header-grid">
           <div className="bento-header-text">
             <div className="services-badge">
-              <Leaf size={16} fill="#166534" /> OUR SERVICES
+              <Leaf size={16} fill="#166534" /> {t.servicesBadge}
             </div>
-            <h2 className="bento-header-title">Complete Support for<br />Your Farming Journey</h2>
+            <h2 className="bento-header-title">{t.servicesTitle1}<br />{t.servicesTitle2}</h2>
             <p className="bento-header-desc">
-              From soil testing to harvest sales, Kissan Mithar equips farmers with precision agronomy and transparent resources.
+              {t.servicesDesc}
             </p>
           </div>
         </div>
@@ -327,7 +319,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               <div className="bento-image-wrapper">
                 {service.popular && (
-                  <div className="popular-badge"><Star size={12} fill="#166534" /> Popular</div>
+                  <div className="popular-badge"><Star size={12} fill="#166534" /> {t.popular}</div>
                 )}
                 <img src={service.image} alt={service.title} loading="lazy" />
               </div>
@@ -358,28 +350,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* Our Commitment Card */}
           <div className="commitment-card bento-span-6">
             <div className="commitment-content">
-              <div className="commitment-badge"><Leaf size={12} fill="#166534" /> OUR COMMITMENT</div>
-              <h3 className="commitment-title">Better Tools. Better Advice.<br />A Brighter Farming Future.</h3>
+              <div className="commitment-badge"><Leaf size={12} fill="#166534" /> {t.commitmentBadge}</div>
+              <h3 className="commitment-title">{t.commitmentTitle1}<br />{t.commitmentTitle2}</h3>
               <div className="commitment-stats">
                 <div className="commitment-stat">
                   <div className="commitment-stat-icon"><Users size={24} /></div>
                   <div className="commitment-stat-text">
                     <strong>50K+</strong>
-                    <span>Farmers</span>
+                    <span>{t.commitmentFarmers}</span>
                   </div>
                 </div>
                 <div className="commitment-stat">
                   <div className="commitment-stat-icon"><Award size={24} /></div>
                   <div className="commitment-stat-text">
                     <strong>500+</strong>
-                    <span>Scientists</span>
+                    <span>{t.commitmentScientists}</span>
                   </div>
                 </div>
                 <div className="commitment-stat">
                   <div className="commitment-stat-icon"><MapPin size={24} /></div>
                   <div className="commitment-stat-text">
                     <strong>25+</strong>
-                    <span>Districts</span>
+                    <span>{t.commitmentDistricts}</span>
                   </div>
                 </div>
               </div>
@@ -394,17 +386,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Seed to Sale Journey Section */}
       <section id="about" className="journey-section">
         <div className="section-header">
-          <div className="section-badge"><Sprout size={14} /> COMPLETE LIFECYCLE</div>
-          <h2 className="section-title">From Seed to Harvest & Sale</h2>
+          <div className="section-badge"><Sprout size={14} /> {t.journeyBadge}</div>
+          <h2 className="section-title">{t.journeyTitle}</h2>
           <p className="section-subtitle">
-            An end-to-end scientific workflow designed to maximize your yield, lower input costs, and get guaranteed market reach.
+            {t.journeySubtitle}
           </p>
         </div>
 
         <div className="journey-image-wrapper">
           <img
             src={ASSETS.WORKFLOW_IMAGE}
-            alt="Agricultural Workflow from Plan to Sell"
+            alt={t.journeyImageAlt}
             className="journey-workflow-img"
             loading="lazy"
           />
@@ -440,11 +432,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="how-it-works-header">
           <div className="how-it-works-badge">
             <Tractor size={16} className="how-it-works-badge-icon" />
-            <span>SIMPLE 4-STEP PROCESS</span>
+            <span>{t.howBadge}</span>
           </div>
-          <h2 className="how-it-works-title">How It Works</h2>
+          <h2 className="how-it-works-title">{t.howTitle}</h2>
           <p className="how-it-works-subtitle">
-            Get personalized farm advisory and market access in four easy steps
+            {t.howSubtitle}
           </p>
         </div>
 
@@ -455,13 +447,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="how-it-works-visual">
               <img
                 src={ASSETS.STEPS.DOWNLOAD}
-                alt="Download App"
+                alt={t.howSteps[0].title}
                 className="step-illustration-img"
               />
             </div>
-            <h3 className="how-it-works-card-title">Download App</h3>
+            <h3 className="how-it-works-card-title">{t.howSteps[0].title}</h3>
             <p className="how-it-works-card-desc">
-              Install the lightweight Kissan Mithar Android App
+              {t.howSteps[0].desc}
             </p>
           </div>
 
@@ -471,13 +463,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="how-it-works-visual">
               <img
                 src={ASSETS.STEPS.FARM_SETUP}
-                alt="Set Up Your Farm"
+                alt={t.howSteps[1].title}
                 className="step-illustration-img"
               />
             </div>
-            <h3 className="how-it-works-card-title">Set Up Your Farm</h3>
+            <h3 className="how-it-works-card-title">{t.howSteps[1].title}</h3>
             <p className="how-it-works-card-desc">
-              Add land acreage, soil type and current crop details
+              {t.howSteps[1].desc}
             </p>
           </div>
 
@@ -487,13 +479,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="how-it-works-visual">
               <img
                 src={ASSETS.STEPS.CHOOSE_SERVICE}
-                alt="Choose a Service"
+                alt={t.howSteps[2].title}
                 className="step-illustration-img"
               />
             </div>
-            <h3 className="how-it-works-card-title">Choose a Service</h3>
+            <h3 className="how-it-works-card-title">{t.howSteps[2].title}</h3>
             <p className="how-it-works-card-desc">
-              Get instant scientist advisory, labour, machinery or sell crops
+              {t.howSteps[2].desc}
             </p>
           </div>
 
@@ -503,13 +495,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="how-it-works-visual">
               <img
                 src={ASSETS.STEPS.GROW_EARN}
-                alt="Grow & Earn More"
+                alt={t.howSteps[3].title}
                 className="step-illustration-img"
               />
             </div>
-            <h3 className="how-it-works-card-title">Grow & Earn More</h3>
+            <h3 className="how-it-works-card-title">{t.howSteps[3].title}</h3>
             <p className="how-it-works-card-desc">
-              Achieve higher yield, save input costs and connect with buyers
+              {t.howSteps[3].desc}
             </p>
           </div>
         </div>
@@ -520,40 +512,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="app-promo-inner">
           {/* Left Text Column */}
           <div className="app-promo-text-col">
-            <div className="section-badge"><Sparkles size={14} /> OFFICIAL MOBILE APP</div>
+            <div className="section-badge"><Sparkles size={14} /> {t.appBadge}</div>
             <h2 className="app-promo-headline">
-              Your Farm Assistant.<br />
-              In Your Pocket.
+              {t.appTitle1}<br />
+              {t.appTitle2}
             </h2>
             <p className="app-promo-sub">
-              Get live crop guidance, hyperlocal weather alarms, disease diagnosis, and reliable mandi prices in Telugu, Hindi and English.
+              {t.appSub}
             </p>
 
             <div className="app-features-grid">
-              <div className="app-feature-item">
-                <CheckCircle2 size={18} className="feat-check" />
-                <span>Scientist Video Advisory</span>
-              </div>
-              <div className="app-feature-item">
-                <CheckCircle2 size={18} className="feat-check" />
-                <span>Hyperlocal Weather Alarms</span>
-              </div>
-              <div className="app-feature-item">
-                <CheckCircle2 size={18} className="feat-check" />
-                <span>Soil & Orchard Blueprint</span>
-              </div>
-              <div className="app-feature-item">
-                <CheckCircle2 size={18} className="feat-check" />
-                <span>Labour & Machinery Hub</span>
-              </div>
-              <div className="app-feature-item">
-                <CheckCircle2 size={18} className="feat-check" />
-                <span>Agri Bazaar Direct Selling</span>
-              </div>
-              <div className="app-feature-item">
-                <CheckCircle2 size={18} className="feat-check" />
-                <span>24/7 AI Farming Chatbot</span>
-              </div>
+              {t.appFeatures.map((feature) => (
+                <div key={feature} className="app-feature-item">
+                  <CheckCircle2 size={18} className="feat-check" />
+                  <span>{feature}</span>
+                </div>
+              ))}
             </div>
 
             <div className="app-download-actions">
@@ -565,7 +539,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 <img
                   src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
-                  alt="Get it on Google Play"
+                  alt={t.playBadgeAlt}
                   className="play-badge-img"
                 />
               </a>
@@ -573,12 +547,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="app-qr-card">
                 <img
                   src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fplay.google.com"
-                  alt="Scan to Download QR"
+                  alt={t.qrAlt}
                   className="qr-code-img"
                 />
                 <div className="qr-text">
-                  <strong>Scan QR Code</strong>
-                  <span>Direct APK Download</span>
+                  <strong>{t.scanQr}</strong>
+                  <span>{t.directApk}</span>
                 </div>
               </div>
             </div>
@@ -588,7 +562,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="app-promo-visual-col">
             <img
               src={ASSETS.MOBILE_APP}
-              alt="Kissan Mithar Mobile Application Preview"
+              alt={t.appImageAlt}
               className="app-promo-phone-mockup"
               loading="lazy"
             />
@@ -600,87 +574,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section id="partners" className="stories-section">
         <div className="section-header left-align">
           <div className="header-row">
-            <h2 className="section-title">What Farmers Say</h2>
+            <h2 className="section-title">{t.storiesTitle}</h2>
             <div className="verified-farmers-pill">
               <ShieldCheck size={16} />
-              <span>Verified Grower Feedback</span>
+              <span>{t.storiesVerified}</span>
             </div>
           </div>
-          <p className="section-subtitle">Real farmers. Real results across Telangana & Andhra Pradesh.</p>
+          <p className="section-subtitle">{t.storiesSubtitle}</p>
         </div>
 
         <div className="stories-grid">
-          <div className="story-card">
-            <div className="stars">
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-            </div>
-            <p className="story-quote">
-              "మొబైల్ యాప్‌లో ఆర్కిడ్ ప్లానింగ్ ద్వారా నా మామిడి తోటలో రెండు అడుగుల స్థలం ఎలా ఉపయోగించుకోవాలో తెలిసింది. దిగుబడి 30% పెరిగింది."
-            </p>
-            <div className="story-author">
-              <img
-                src="https://ui-avatars.com/api/?name=Ramesh+Goud&background=166534&color=fff"
-                className="author-avatar-img"
-                alt="Ramesh Goud"
-              />
-              <div className="author-info">
-                <strong>Ramesh Goud</strong>
-                <span>Mango Grower • Nalgonda</span>
+          {t.stories.map((story, i) => (
+            <div key={i} className="story-card">
+              <div className="stars">
+                {[0, 1, 2, 3, 4].map((n) => (
+                  <Star key={n} size={16} fill="#F59E0B" color="#F59E0B" />
+                ))}
+              </div>
+              <p className="story-quote">"{story.quote}"</p>
+              <div className="story-author">
+                <img
+                  src={`https://ui-avatars.com/api/?name=${STORY_AVATARS[i].name}&background=${STORY_AVATARS[i].bg}&color=fff`}
+                  className="author-avatar-img"
+                  alt=""
+                />
+                <div className="author-info">
+                  <strong>{story.name}</strong>
+                  <span>{story.role}</span>
+                </div>
               </div>
             </div>
-          </div>
-
-          <div className="story-card">
-            <div className="stars">
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-            </div>
-            <p className="story-quote">
-              "When pink bollworm struck our cotton field, the live scientist chat identified the exact bio-spray within minutes. Saved our crop!"
-            </p>
-            <div className="story-author">
-              <img
-                src="https://ui-avatars.com/api/?name=Suresh+Reddy&background=ea580c&color=fff"
-                className="author-avatar-img"
-                alt="Suresh Reddy"
-              />
-              <div className="author-info">
-                <strong>Suresh Reddy</strong>
-                <span>Cotton Farmer • Gadwal</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="story-card">
-            <div className="stars">
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-              <Star size={16} fill="#F59E0B" color="#F59E0B" />
-            </div>
-            <p className="story-quote">
-              "We booked a paddy combine harvester directly on Kissan Mithar. Arrived right on time at reasonable local rates without middleman cuts."
-            </p>
-            <div className="story-author">
-              <img
-                src="https://ui-avatars.com/api/?name=Mahesh+K&background=2563eb&color=fff"
-                className="author-avatar-img"
-                alt="Mahesh K"
-              />
-              <div className="author-info">
-                <strong>Mahesh K.</strong>
-                <span>Paddy Farmer • Narayanpet</span>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -698,8 +622,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section className="cta-section">
         <div className="cta-container">
           <div className="cta-content">
-            <h2>Let's Build a Stronger Farming Future Together</h2>
-            <p>Join over 50,000 farmers growing smarter and earning higher harvests with Kissan Mithar.</p>
+            <h2>{t.ctaTitle}</h2>
+            <p>{t.ctaDesc}</p>
           </div>
           <div className="cta-buttons">
             <a
@@ -709,7 +633,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               className="btn-light"
             >
               <Play size={18} fill="#166534" />
-              <span>Download App</span>
+              <span>{t.downloadApp}</span>
             </a>
             <a
               href="#contact"
@@ -720,7 +644,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 if (el) el.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              Contact Us
+              {t.ctaContact}
             </a>
           </div>
         </div>
@@ -731,44 +655,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="footer-content">
           <div className="footer-col brand-col">
             <div className="logo-container white">
-              <img src="/kissan_mithar_logo_v2.png" alt="Kissan Mithar Logo" className="logo-image" />
+              <img src="/kissan_mithar_logo_v2.png" alt={m.brand.logoAlt} className="logo-image" />
               <div className="logo-text-wrapper">
                 <span className="logo-name-top">KISSAN</span>
                 <span className="logo-name-bottom">MITHAR</span>
-                <span className="logo-slogan">• SOW • GROW •</span>
+                <span className="logo-slogan">{m.brand.slogan}</span>
               </div>
             </div>
             <p>
-              Empowering millions of Indian farmers with accurate, soil-verified data tailored for maximum harvest. Farm smarter, farm with Mithar.
+              {t.footerDesc}
             </p>
             <div className="contact-details">
-              <strong>Kissan Mithar Private Limited.</strong><br />
-              Founder & CEO: Ranjith<br />
-              Headquarters: Gadwal, Telangana, India<br />
-              Farmer Helpline: <a href="tel:+919392699963">+91 9392699963</a>
+              <strong>{t.footerCompany}</strong><br />
+              {t.footerFounder}<br />
+              {t.footerHq}<br />
+              {t.footerHelpline} <a href="tel:+919392699963">{m.brand.helplineDisplay}</a>
             </div>
           </div>
 
           <div className="footer-col">
-            <h4>FARMER SERVICES</h4>
-            <a href="#services" onClick={() => onNavigateService && onNavigateService('crop-planning')}>Orchard Planning</a>
-            <a href="#services" onClick={() => onNavigateService && onNavigateService('fertilizer-guide')}>Soil Nutrition Blueprints</a>
-            <a href="#services" onClick={() => onNavigateService && onNavigateService('disease-help')}>Pest Advisory & Control</a>
-            <a href="#services" onClick={() => onNavigateService && onNavigateService('expert-consultancy')}>Agri Scientist Live Call</a>
-            <a href="#services" onClick={() => onNavigateService && onNavigateService('weather')}>Hyperlocal Village Weather</a>
-            <a href="/agri-bazaar">Agri Bazaar Produce Trading</a>
+            <h4>{t.footerServicesHeading}</h4>
+            <a href="#services" onClick={() => onNavigateService && onNavigateService('crop-planning')}>{t.footerServiceLinks.orchard}</a>
+            <a href="#services" onClick={() => onNavigateService && onNavigateService('fertilizer-guide')}>{t.footerServiceLinks.nutrition}</a>
+            <a href="#services" onClick={() => onNavigateService && onNavigateService('disease-help')}>{t.footerServiceLinks.pest}</a>
+            <a href="#services" onClick={() => onNavigateService && onNavigateService('expert-consultancy')}>{t.footerServiceLinks.scientist}</a>
+            <a href="#services" onClick={() => onNavigateService && onNavigateService('weather')}>{t.footerServiceLinks.weather}</a>
+            <a href="/agri-bazaar">{t.footerServiceLinks.bazaar}</a>
           </div>
 
           <div className="footer-col">
-            <h4>SUPPORTED DIALECTS</h4>
-            <span>• English (Global)</span>
-            <span>• हिन्दी (Hindi)</span>
-            <span>• తెలుగు (Telugu)</span>
-            <span>• ಕನ್ನಡ (Kannada)</span>
+            <h4>{t.footerDialectsHeading}</h4>
+            <span>• English</span>
+            <span lang="te">• తెలుగు (Telugu)</span>
+            <span lang="hi">• हिन्दी (Hindi)</span>
+            <span lang="kn">• ಕನ್ನಡ (Kannada)</span>
           </div>
 
           <div className="footer-col">
-            <h4>QUICK LINKS & TRUST</h4>
+            <h4>{t.footerLinksHeading}</h4>
             <a
               href="/about"
               onClick={(e) => {
@@ -777,10 +701,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 else window.location.href = '/about';
               }}
             >
-              About Kissan Mithar
+              {t.footerLinks.about}
             </a>
-            <a href="#experts">Agronomist Network</a>
-            <a href="/agri-bazaar">Agri Bazaar</a>
+            <a href="#experts">{t.footerLinks.agronomists}</a>
+            <a href="/agri-bazaar">{t.footerLinks.bazaar}</a>
             <a
               href="/partnerships"
               onClick={(e) => {
@@ -789,17 +713,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 else window.location.href = '/partnerships';
               }}
             >
-              Partnership Opportunities
+              {t.footerLinks.partnerships}
             </a>
-            <a href={downloadUrl} target="_blank" rel="noopener noreferrer">Download Android App</a>
+            <a href={downloadUrl} target="_blank" rel="noopener noreferrer">{t.footerLinks.download}</a>
             <button type="button" className="footer-admin-link" onClick={onAdminLogin}>
-              Admin Desk Login &rarr;
+              {t.footerLinks.admin} &rarr;
             </button>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <p>&copy; 2026 Kissan Mithar Private Limited. All rights reserved.</p>
+          <p>{fmt(t.footerCopyright, { year: new Date().getFullYear() })}</p>
         </div>
       </footer>
     </div>

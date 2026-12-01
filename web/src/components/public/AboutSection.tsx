@@ -7,12 +7,14 @@ import {
   Lightbulb, ShieldCheck, Map
 } from 'lucide-react';
 import { ASSETS } from '../../assets';
+import { useI18n } from '../../i18n';
 
 interface AboutSectionProps {
   onNavigatePartnerships?: () => void;
 }
 
 export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnerships }) => {
+  const t = useI18n().m.about;
   const handleScrollToStory = (e: React.MouseEvent) => {
     e.preventDefault();
     const el = document.getElementById('our-story');
@@ -49,33 +51,31 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
 
           {/* Slogan in top right */}
           <div className="about-hero-slogan-decor">
-            <div>Stronger Farmers</div>
-            <div>Healthier Communities</div>
-            <div>Greener Tomorrow</div>
+            {t.sloganLines.map((line) => <div key={line}>{line}</div>)}
           </div>
 
           <div className="about-hero-content">
             <div className="about-hero-badge">
               <Sprout size={14} />
-              <span>ABOUT KISSAN MITHAR</span>
+              <span>{t.heroBadge}</span>
             </div>
 
             <h1 className="about-hero-title">
-              Empowering Farmers<br />
-              for a <span className="about-hero-title-highlight">Brighter Tomorrow</span>
+              {t.heroTitle1}<br />
+              {t.heroTitle2} <span className="about-hero-title-highlight">{t.heroTitleHighlight}</span>
             </h1>
 
             <p className="about-hero-desc">
-              Kissan Mithar is an agriculture technology and services company building a connected ecosystem to support farmers, strengthen agricultural supply chains, and create sustainable opportunities across the farming community.
+              {t.heroDesc}
             </p>
 
             <div className="about-hero-ctas">
               <a href="#our-story" onClick={handleScrollToStory} className="about-btn-primary">
-                <span>Our Story</span>
+                <span>{t.ourStory}</span>
                 <ArrowDown size={16} />
               </a>
               <a href="#partners" onClick={handlePartnerClick} className="about-btn-secondary">
-                <span>Partner With Us</span>
+                <span>{t.partnerWithUs}</span>
               </a>
             </div>
 
@@ -85,8 +85,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   <Wheat size={17} />
                 </div>
                 <div className="about-pillar-label">
-                  <strong>Farmers</strong>
-                  <span>Focused</span>
+                  <strong>{t.heroPillars[0][0]}</strong>
+                  <span>{t.heroPillars[0][1]}</span>
                 </div>
               </div>
 
@@ -95,8 +95,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   <TrendingUp size={17} />
                 </div>
                 <div className="about-pillar-label">
-                  <strong>Sustainable</strong>
-                  <span>Growth</span>
+                  <strong>{t.heroPillars[1][0]}</strong>
+                  <span>{t.heroPillars[1][1]}</span>
                 </div>
               </div>
 
@@ -105,8 +105,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   <Lightbulb size={17} />
                 </div>
                 <div className="about-pillar-label">
-                  <strong>Technology</strong>
-                  <span>Enabled</span>
+                  <strong>{t.heroPillars[2][0]}</strong>
+                  <span>{t.heroPillars[2][1]}</span>
                 </div>
               </div>
 
@@ -115,8 +115,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   <Handshake size={17} />
                 </div>
                 <div className="about-pillar-label">
-                  <strong>Community</strong>
-                  <span>Driven</span>
+                  <strong>{t.heroPillars[3][0]}</strong>
+                  <span>{t.heroPillars[3][1]}</span>
                 </div>
               </div>
             </div>
@@ -132,9 +132,9 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-card-icon-circle vision">
               <Eye size={22} />
             </div>
-            <h3>Our Vision</h3>
+            <h3>{t.visionTitle}</h3>
             <p>
-              A prosperous farming ecosystem where every farmer has access to knowledge, services, markets and opportunities.
+              {t.visionText}
             </p>
           </div>
 
@@ -143,9 +143,9 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-card-icon-circle mission">
               <Target size={22} />
             </div>
-            <h3>Our Mission</h3>
+            <h3>{t.missionTitle}</h3>
             <p>
-              To make agricultural services, market connections and technology accessible and useful for farmers and agri-businesses.
+              {t.missionText}
             </p>
           </div>
 
@@ -154,9 +154,9 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-card-icon-circle purpose">
               <TrendingUp size={22} />
             </div>
-            <h3>Our Purpose</h3>
+            <h3>{t.purposeTitle}</h3>
             <p>
-              To create meaningful impact for farmers, rural communities and the wider agricultural ecosystem through reliable and innovative solutions.
+              {t.purposeText}
             </p>
           </div>
 
@@ -165,28 +165,14 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-card-icon-circle values">
               <Sprout size={22} />
             </div>
-            <h3>Our Values</h3>
+            <h3>{t.valuesTitle}</h3>
             <ul className="about-values-list">
-              <li>
-                <span className="about-values-check"><Check size={11} strokeWidth={3} /></span>
-                <span>Farmer-centric</span>
-              </li>
-              <li>
-                <span className="about-values-check"><Check size={11} strokeWidth={3} /></span>
-                <span>Trustworthy</span>
-              </li>
-              <li>
-                <span className="about-values-check"><Check size={11} strokeWidth={3} /></span>
-                <span>Inclusive</span>
-              </li>
-              <li>
-                <span className="about-values-check"><Check size={11} strokeWidth={3} /></span>
-                <span>Innovative</span>
-              </li>
-              <li>
-                <span className="about-values-check"><Check size={11} strokeWidth={3} /></span>
-                <span>Committed to sustainable growth</span>
-              </li>
+              {t.values.map((value) => (
+                <li key={value}>
+                  <span className="about-values-check"><Check size={11} strokeWidth={3} /></span>
+                  <span>{value}</span>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
@@ -197,15 +183,15 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
         <div id="our-story" className="about-story-grid">
           <div className="about-story-text">
             <div className="about-tag">
-              <span>OUR STORY</span>
+              <span>{t.storyTag}</span>
             </div>
-            <h2 className="about-heading">Built on Trust, Driven by Farmers</h2>
+            <h2 className="about-heading">{t.storyTitle}</h2>
             <p className="about-story-desc">
-              Kissan Mithar was founded with a simple belief — farmers deserve better access to information, services and market opportunities. We bring technology, expertise and strong partnerships together to support farmers at every step of their journey, from crop planning and cultivation to harvesting, selling and business growth.
+              {t.storyText}
             </p>
             <div>
               <a href="#about" className="about-btn-primary">
-                <span>Read Our Full Story</span>
+                <span>{t.readFullStory}</span>
                 <ArrowRight size={16} />
               </a>
             </div>
@@ -217,7 +203,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-story-quote-inner">
               <div className="about-quote-mark">“</div>
               <p className="about-quote-text">
-                When farmers grow, communities grow and the future grows brighter.
+                {t.storyQuote}
               </p>
             </div>
           </div>
@@ -230,21 +216,21 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
           {/* Leadership */}
           <div>
             <div className="about-tag">
-              <span>OUR LEADERSHIP</span>
+              <span>{t.leadershipTag}</span>
             </div>
-            <h2 className="about-heading">CEO & Founder</h2>
+            <h2 className="about-heading">{t.leadershipTitle}</h2>
 
             <div className="about-founder-composite-card">
               <div className="about-founder-profile-card">
                 <img
                   src={ASSETS.ABOUT.FOUNDER}
-                  alt="G. Chandu - CEO & Founder"
+                  alt={t.founderAlt}
                   className="about-founder-avatar-img"
                 />
-                <h3 className="about-founder-name">G. Chandu</h3>
-                <div className="about-founder-title">CEO & Founder</div>
+                <h3 className="about-founder-name">{t.founderName}</h3>
+                <div className="about-founder-title">{t.founderRole}</div>
                 <p className="about-founder-bio">
-                  Passionate about using technology to solve real problems in agriculture and create meaningful opportunities for farmers and rural communities.
+                  {t.founderBio}
                 </p>
                 <div className="about-founder-socials">
                   <a
@@ -268,7 +254,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   <a
                     href="mailto:contact@kissanmithar.com"
                     className="about-social-btn"
-                    aria-label="Email"
+                    aria-label={t.email}
                   >
                     <Mail size={15} />
                   </a>
@@ -278,11 +264,11 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
               <div className="about-founder-quote-bubble">
                 <div className="about-bubble-quote-mark">“</div>
                 <p className="about-founder-quote-msg">
-                  My goal is to build a connected agricultural ecosystem where every farmer can access the right knowledge, services and market opportunities, and create a more sustainable future for our farming community.
+                  {t.founderQuote}
                 </p>
                 <div className="about-founder-signature">
-                  <strong>— G. Chandu</strong>
-                  <span>CEO & Founder, Kissan Mithar</span>
+                  <strong>— {t.founderName}</strong>
+                  <span>{t.founderSignatureRole}</span>
                 </div>
               </div>
             </div>
@@ -291,51 +277,51 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
           {/* Company Snapshot */}
           <div>
             <div className="about-tag">
-              <span>COMPANY SNAPSHOT</span>
+              <span>{t.snapshotTag}</span>
             </div>
-            <h2 className="about-heading">Kissan Mithar Private Limited</h2>
+            <h2 className="about-heading">{t.snapshotTitle}</h2>
 
             <div className="about-snapshot-card">
               <div className="about-snapshot-list">
                 <div className="about-snapshot-row">
                   <Building2 size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Company Name</span>
-                  <span className="about-snapshot-value">Kissan Mithar Private Limited</span>
+                  <span className="about-snapshot-label">{t.snapshot.companyName}</span>
+                  <span className="about-snapshot-value">{t.snapshot.companyNameValue}</span>
                 </div>
 
                 <div className="about-snapshot-row">
                   <Calendar size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Incorporation Year</span>
+                  <span className="about-snapshot-label">{t.snapshot.year}</span>
                   <span className="about-snapshot-value">2024</span>
                 </div>
 
                 <div className="about-snapshot-row">
                   <Landmark size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Company Type</span>
-                  <span className="about-snapshot-value">Private Limited (India)</span>
+                  <span className="about-snapshot-label">{t.snapshot.type}</span>
+                  <span className="about-snapshot-value">{t.snapshot.typeValue}</span>
                 </div>
 
                 <div className="about-snapshot-row">
                   <MapPin size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Registered Address</span>
-                  <span className="about-snapshot-value">Telangana, India</span>
+                  <span className="about-snapshot-label">{t.snapshot.address}</span>
+                  <span className="about-snapshot-value">{t.snapshot.addressValue}</span>
                 </div>
 
                 <div className="about-snapshot-row">
                   <Wheat size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Industry</span>
-                  <span className="about-snapshot-value">Agriculture Technology, Farmer Services & Agri-Commerce</span>
+                  <span className="about-snapshot-label">{t.snapshot.industry}</span>
+                  <span className="about-snapshot-value">{t.snapshot.industryValue}</span>
                 </div>
 
                 <div className="about-snapshot-row">
                   <Users size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Focus Areas</span>
-                  <span className="about-snapshot-value">Farmer Services, Agri Bazaar, Agri Products, Digital Platform</span>
+                  <span className="about-snapshot-label">{t.snapshot.focus}</span>
+                  <span className="about-snapshot-value">{t.snapshot.focusValue}</span>
                 </div>
 
                 <div className="about-snapshot-row">
                   <Globe size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">Website</span>
+                  <span className="about-snapshot-label">{t.snapshot.website}</span>
                   <span className="about-snapshot-value">
                     <a href="https://www.kissanmithar.com" target="_blank" rel="noopener noreferrer">
                       www.kissanmithar.com
@@ -355,10 +341,10 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
 
           <div className="about-impact-header">
             <div className="about-tag">
-              <span>OUR IMPACT</span>
+              <span>{t.impactTag}</span>
             </div>
             <h2 className="about-heading" style={{ marginBottom: 0 }}>
-              Driving Positive Change in Agriculture
+              {t.impactTitle}
             </h2>
           </div>
 
@@ -370,8 +356,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 </div>
                 <div className="about-impact-num">12K+</div>
               </div>
-              <h4 className="about-impact-title">Farmers Reached</h4>
-              <p className="about-impact-sub">Through our services and platform</p>
+              <h4 className="about-impact-title">{t.impact[0].title}</h4>
+              <p className="about-impact-sub">{t.impact[0].sub}</p>
             </div>
 
             <div className="about-impact-card">
@@ -381,8 +367,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 </div>
                 <div className="about-impact-num">20+</div>
               </div>
-              <h4 className="about-impact-title">Service Categories</h4>
-              <p className="about-impact-sub">From advisory to market access</p>
+              <h4 className="about-impact-title">{t.impact[1].title}</h4>
+              <p className="about-impact-sub">{t.impact[1].sub}</p>
             </div>
 
             <div className="about-impact-card">
@@ -392,8 +378,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 </div>
                 <div className="about-impact-num">6+</div>
               </div>
-              <h4 className="about-impact-title">States Covered</h4>
-              <p className="about-impact-sub">Expanding across India</p>
+              <h4 className="about-impact-title">{t.impact[2].title}</h4>
+              <p className="about-impact-sub">{t.impact[2].sub}</p>
             </div>
 
             <div className="about-impact-card">
@@ -403,8 +389,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 </div>
                 <div className="about-impact-num">50+</div>
               </div>
-              <h4 className="about-impact-title">Partner Organizations</h4>
-              <p className="about-impact-sub">FPOs, businesses, NGOs and institutions</p>
+              <h4 className="about-impact-title">{t.impact[3].title}</h4>
+              <p className="about-impact-sub">{t.impact[3].sub}</p>
             </div>
           </div>
         </div>
@@ -414,16 +400,16 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             =================================================== */}
         <div>
           <div className="about-tag">
-            <span>OUR LOCATION</span>
+            <span>{t.locationTag}</span>
           </div>
-          <h2 className="about-heading">Headquartered in Telangana, India</h2>
+          <h2 className="about-heading">{t.locationTitle}</h2>
 
           <div className="about-location-card">
             {/* Left: Office Building Image */}
             <div className="about-office-image-box">
               <img
                 src={ASSETS.ABOUT.OFFICE}
-                alt="Kissan Mithar Headquarters Office"
+                alt={t.officeAlt}
                 className="about-office-image"
               />
             </div>
@@ -432,12 +418,12 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-office-details">
               <div className="about-office-pin-header">
                 <MapPin size={20} />
-                <strong>Our Office</strong>
+                <strong>{t.ourOffice}</strong>
               </div>
-              <h3 className="about-office-name">Kissan Mithar Private Limited</h3>
-              <div className="about-office-city">Telangana, India</div>
+              <h3 className="about-office-name">{t.officeName}</h3>
+              <div className="about-office-city">{t.officeCity}</div>
               <p className="about-office-desc">
-                Strategically located to serve farmers and partners across Telangana and nearby regions.
+                {t.officeDesc}
               </p>
               <div>
                 <button
@@ -447,7 +433,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   style={{ padding: '0.55rem 1rem', fontSize: '0.85rem' }}
                 >
                   <Map size={15} />
-                  <span>View on Map</span>
+                  <span>{t.viewOnMap}</span>
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -457,7 +443,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
             <div className="about-map-box">
               <img
                 src={ASSETS.ABOUT.MAP}
-                alt="Telangana India Map Location"
+                alt={t.mapAlt}
                 className="about-map-img"
               />
             </div>

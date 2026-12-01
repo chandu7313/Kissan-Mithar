@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar.js';
 import { AboutSection } from '../../components/public/AboutSection.js';
 import './LandingPage.css';
+import { useI18n, fmt } from '../../i18n';
 
 interface AboutPageProps {
   onNavigateHome: () => void;
@@ -18,10 +19,17 @@ export const AboutPage: React.FC<AboutPageProps> = ({
   onNavigateService,
   onNavigatePartnerships,
 }) => {
+  const { m } = useI18n();
+  const t = m.about;
+  const f = m.landing;
+
   useEffect(() => {
-    document.title = 'About Us | Kissan Mithar - Empowering Farmers for a Brighter Tomorrow';
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    document.title = t.metaTitle;
+  }, [t.metaTitle]);
 
   const downloadUrl = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
 
@@ -46,48 +54,48 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         <div className="footer-content">
           <div className="footer-col brand-col">
             <div className="logo-container white">
-              <img src="/kissan_mithar_logo_v2.png" alt="Kissan Mithar Logo" className="logo-image" />
+              <img src="/kissan_mithar_logo_v2.png" alt={m.brand.logoAlt} className="logo-image" />
               <div className="logo-text-wrapper">
                 <span className="logo-name-top">KISSAN</span>
                 <span className="logo-name-bottom">MITHAR</span>
-                <span className="logo-slogan">• SOW • GROW •</span>
+                <span className="logo-slogan">{m.brand.slogan}</span>
               </div>
             </div>
             <p>
-              Empowering millions of Indian farmers with accurate, soil-verified data tailored for maximum harvest. Farm smarter, farm with Mithar.
+              {f.footerDesc}
             </p>
             <div className="contact-details">
-              <strong>Kissan Mithar Private Limited.</strong><br />
-              CEO & Founder: G. Chandu<br />
-              Headquarters: Telangana, India<br />
-              Farmer Helpline: <a href="tel:+919392699963">+91 9392699963</a><br />
-              Email: <a href="mailto:contact@kissanmithar.com">contact@kissanmithar.com</a>
+              <strong>{f.footerCompany}</strong><br />
+              {t.footerFounder}<br />
+              {t.footerHq}<br />
+              {f.footerHelpline} <a href="tel:+919392699963">{m.brand.helplineDisplay}</a><br />
+              {t.footerEmail} <a href="mailto:contact@kissanmithar.com">contact@kissanmithar.com</a>
             </div>
           </div>
 
           <div className="footer-col">
-            <h4>FARMER SERVICES</h4>
-            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('crop-planning'); }}>Orchard Planning</a>
-            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('fertilizer-guide'); }}>Soil Nutrition Blueprints</a>
-            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('disease-help'); }}>Pest Advisory & Control</a>
-            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('expert-consultancy'); }}>Agri Scientist Live Call</a>
-            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('weather'); }}>Hyperlocal Village Weather</a>
-            <a href="/agri-bazaar" onClick={(e) => { e.preventDefault(); onNavigateSection && onNavigateSection('agri-bazaar'); }}>Agri Bazaar Produce Trading</a>
+            <h4>{f.footerServicesHeading}</h4>
+            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('crop-planning'); }}>{f.footerServiceLinks.orchard}</a>
+            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('fertilizer-guide'); }}>{f.footerServiceLinks.nutrition}</a>
+            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('disease-help'); }}>{f.footerServiceLinks.pest}</a>
+            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('expert-consultancy'); }}>{f.footerServiceLinks.scientist}</a>
+            <a href="#services" onClick={(e) => { e.preventDefault(); onNavigateService && onNavigateService('weather'); }}>{f.footerServiceLinks.weather}</a>
+            <a href="/agri-bazaar" onClick={(e) => { e.preventDefault(); onNavigateSection && onNavigateSection('agri-bazaar'); }}>{f.footerServiceLinks.bazaar}</a>
           </div>
 
           <div className="footer-col">
-            <h4>SUPPORTED DIALECTS</h4>
-            <span>• English (Global)</span>
-            <span>• हिन्दी (Hindi)</span>
-            <span>• తెలుగు (Telugu)</span>
-            <span>• ಕನ್ನಡ (Kannada)</span>
+            <h4>{f.footerDialectsHeading}</h4>
+            <span>• English</span>
+            <span lang="te">• తెలుగు (Telugu)</span>
+            <span lang="hi">• हिन्दी (Hindi)</span>
+            <span lang="kn">• ಕನ್ನಡ (Kannada)</span>
           </div>
 
           <div className="footer-col">
-            <h4>QUICK LINKS & TRUST</h4>
-            <a href="/" onClick={(e) => { e.preventDefault(); onNavigateHome(); }}>Home</a>
-            <a href="/about" style={{ color: '#22c55e', fontWeight: 700 }}>About Kissan Mithar</a>
-            <a href="/agri-bazaar" onClick={(e) => { e.preventDefault(); onNavigateSection && onNavigateSection('agri-bazaar'); }}>Agri Bazaar</a>
+            <h4>{f.footerLinksHeading}</h4>
+            <a href="/" onClick={(e) => { e.preventDefault(); onNavigateHome(); }}>{t.footerHome}</a>
+            <a href="/about" style={{ color: '#22c55e', fontWeight: 700 }}>{f.footerLinks.about}</a>
+            <a href="/agri-bazaar" onClick={(e) => { e.preventDefault(); onNavigateSection && onNavigateSection('agri-bazaar'); }}>{f.footerLinks.bazaar}</a>
             <a
               href="/partnerships"
               onClick={(e) => {
@@ -96,23 +104,23 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                 else if (onNavigateSection) onNavigateSection('partnerships');
               }}
             >
-              Partnership Opportunities
+              {f.footerLinks.partnerships}
             </a>
-            <a href={downloadUrl} target="_blank" rel="noopener noreferrer">Download Android App</a>
+            <a href={downloadUrl} target="_blank" rel="noopener noreferrer">{f.footerLinks.download}</a>
             <button type="button" className="footer-admin-link" onClick={onAdminLogin}>
-              Staff / Admin Portal →
+              {t.footerStaffPortal} →
             </button>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} Kissan Mithar Private Limited. All rights reserved.</p>
+          <p>{fmt(f.footerCopyright, { year: new Date().getFullYear() })}</p>
           <div className="footer-links">
-            <a href="#privacy">Privacy Policy</a>
+            <a href="#privacy">{t.footerPrivacy}</a>
             <span>•</span>
-            <a href="#terms">Terms of Service</a>
+            <a href="#terms">{t.footerTerms}</a>
             <span>•</span>
-            <a href="#security">Security</a>
+            <a href="#security">{t.footerSecurity}</a>
           </div>
         </div>
       </footer>
