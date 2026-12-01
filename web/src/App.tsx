@@ -26,6 +26,9 @@ import { LandingPage } from './pages/public/LandingPage.js';
 import { ServiceDetailPage } from './pages/public/ServiceDetailPage.js';
 import { PartnershipsPage } from './pages/public/PartnershipsPage.js';
 import { AboutPage } from './pages/public/AboutPage.js';
+import { LegalPage } from './pages/public/LegalPage.js';
+import { ContactPage } from './pages/public/ContactPage.js';
+import { NotFoundPage } from './pages/public/NotFoundPage.js';
 import { FarmerChatDrawer } from './components/chat/FarmerChatDrawer.js';
 import { AccessProvider, useAccess } from './context/AccessContext.js';
 import { AccessDenied, AccessLoading, PaneErrorBoundary } from './components/rbac/Can.js';
@@ -61,11 +64,19 @@ export const App: React.FC = () => {
     if (path.startsWith('/partnerships') || path === '/partners') return 'partnerships';
     if (path === '/about' || path.startsWith('/about')) return 'about';
     if (path.startsWith('/services/')) return 'service-detail';
-    return 'landing';
+    if (path === '/privacy' || path === '/privacy-policy') return 'privacy';
+    if (path === '/terms' || path === '/terms-of-use') return 'terms';
+    if (path === '/contact') return 'contact';
+    // Landing page and the sections it scrolls to; anything else is a 404.
+    if (['/', '/index.html', '/services', '/farmers', '/experts', '/home'].includes(path)) return 'landing';
+    return 'not-found';
   };
 
   // App routing state (Landing vs Admin Dashboard vs Service Detail vs Agri Bazaar vs Partnerships vs About)
-  const [view, setView] = useState<'landing' | 'app' | 'service-detail' | 'agri-bazaar' | 'partnerships' | 'about'>(getInitialView());
+  type View =
+    | 'landing' | 'app' | 'service-detail' | 'agri-bazaar' | 'partnerships' | 'about'
+    | 'privacy' | 'terms' | 'contact' | 'not-found';
+  const [view, setView] = useState<View>(getInitialView());
   const [serviceSlug, setServiceSlug] = useState<string>(
     window.location.pathname.startsWith('/services/') ? window.location.pathname.split('/services/')[1] : ''
   );
@@ -79,7 +90,7 @@ export const App: React.FC = () => {
   // Keep URL in sync with state
   useEffect(() => {
     if (view === 'landing') {
-      const validLandingPaths = ['/', '/contact', '/services'];
+      const validLandingPaths = ['/', '/services', '/farmers', '/experts'];
       if (!validLandingPaths.includes(window.location.pathname)) {
         window.history.replaceState({}, '', '/');
       }
@@ -159,6 +170,12 @@ export const App: React.FC = () => {
   };
 
   const navigateToSection = (sectionId: string) => {
+    if (sectionId === 'privacy' || sectionId === 'terms' || sectionId === 'contact') {
+      setView(sectionId);
+      window.history.pushState({}, '', `/${sectionId}`);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     if (sectionId === 'about') {
       navigateToAbout();
       return;
@@ -252,6 +269,40 @@ export const App: React.FC = () => {
 
   if (view === 'service-detail') {
     return <ServiceDetailPage slug={serviceSlug} onNavigateHome={navigateToHome} onNavigateService={navigateToService} onAdminLogin={navigateToAdminLogin} onNavigateSection={navigateToSection} />;
+  }
+
+  if (view === 'privacy' || view === 'terms') {
+    return (
+      <LegalPage
+        kind={view}
+        onNavigateHome={navigateToHome}
+        onAdminLogin={navigateToAdminLogin}
+        onNavigateSection={navigateToSection}
+        onNavigateService={navigateToService}
+      />
+    );
+  }
+
+  if (view === 'contact') {
+    return (
+      <ContactPage
+        onNavigateHome={navigateToHome}
+        onAdminLogin={navigateToAdminLogin}
+        onNavigateSection={navigateToSection}
+        onNavigateService={navigateToService}
+      />
+    );
+  }
+
+  if (view === 'not-found') {
+    return (
+      <NotFoundPage
+        onNavigateHome={navigateToHome}
+        onAdminLogin={navigateToAdminLogin}
+        onNavigateSection={navigateToSection}
+        onNavigateService={navigateToService}
+      />
+    );
   }
 
   // Always show landing page if view === 'landing'

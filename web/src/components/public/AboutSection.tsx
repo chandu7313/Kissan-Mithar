@@ -2,12 +2,13 @@ import React from 'react';
 import './AboutSection.css';
 import {
   ArrowDown, ArrowRight, Eye, Target, TrendingUp, Sprout,
-  Check, Linkedin, Github, Mail, Building2, Calendar,
+  Check, Mail, Phone, Building2, Calendar, FileText,
   Landmark, MapPin, Wheat, Users, Globe, Layers, Handshake,
   Lightbulb, ShieldCheck, Map
 } from 'lucide-react';
 import { ASSETS } from '../../assets';
 import { useI18n } from '../../i18n';
+import { COMPANY } from '../../config/company';
 
 interface AboutSectionProps {
   onNavigatePartnerships?: () => void;
@@ -233,30 +234,11 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   {t.founderBio}
                 </p>
                 <div className="about-founder-socials">
-                  <a
-                    href="https://linkedin.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="about-social-btn"
-                    aria-label="LinkedIn"
-                  >
-                    <Linkedin size={15} />
-                  </a>
-                  <a
-                    href="https://github.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="about-social-btn"
-                    aria-label="GitHub"
-                  >
-                    <Github size={15} />
-                  </a>
-                  <a
-                    href="mailto:contact@kissanmithar.com"
-                    className="about-social-btn"
-                    aria-label={t.email}
-                  >
+                  <a href={`mailto:${COMPANY.supportEmail}`} className="about-social-btn" aria-label={t.email}>
                     <Mail size={15} />
+                  </a>
+                  <a href={`tel:${COMPANY.helplineTel}`} className="about-social-btn" aria-label={COMPANY.helplineDisplay}>
+                    <Phone size={15} />
                   </a>
                 </div>
               </div>
@@ -289,11 +271,21 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                   <span className="about-snapshot-value">{t.snapshot.companyNameValue}</span>
                 </div>
 
-                <div className="about-snapshot-row">
-                  <Calendar size={16} className="about-snapshot-icon" />
-                  <span className="about-snapshot-label">{t.snapshot.year}</span>
-                  <span className="about-snapshot-value">2024</span>
-                </div>
+                {COMPANY.incorporationDate && (
+                  <div className="about-snapshot-row">
+                    <Calendar size={16} className="about-snapshot-icon" />
+                    <span className="about-snapshot-label">{t.snapshot.year}</span>
+                    <span className="about-snapshot-value">{COMPANY.incorporationDate.slice(0, 4)}</span>
+                  </div>
+                )}
+
+                {COMPANY.cin && (
+                  <div className="about-snapshot-row">
+                    <FileText size={16} className="about-snapshot-icon" />
+                    <span className="about-snapshot-label">CIN</span>
+                    <span className="about-snapshot-value">{COMPANY.cin}</span>
+                  </div>
+                )}
 
                 <div className="about-snapshot-row">
                   <Landmark size={16} className="about-snapshot-icon" />
@@ -354,7 +346,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 <div className="about-impact-icon green">
                   <Users size={20} />
                 </div>
-                <div className="about-impact-num">12K+</div>
+                <div className="about-impact-num">{t.impact[0].value}</div>
               </div>
               <h4 className="about-impact-title">{t.impact[0].title}</h4>
               <p className="about-impact-sub">{t.impact[0].sub}</p>
@@ -365,7 +357,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 <div className="about-impact-icon orange">
                   <Layers size={20} />
                 </div>
-                <div className="about-impact-num">20+</div>
+                <div className="about-impact-num">{t.impact[1].value}</div>
               </div>
               <h4 className="about-impact-title">{t.impact[1].title}</h4>
               <p className="about-impact-sub">{t.impact[1].sub}</p>
@@ -376,7 +368,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 <div className="about-impact-icon blue">
                   <MapPin size={20} />
                 </div>
-                <div className="about-impact-num">6+</div>
+                <div className="about-impact-num">{t.impact[2].value}</div>
               </div>
               <h4 className="about-impact-title">{t.impact[2].title}</h4>
               <p className="about-impact-sub">{t.impact[2].sub}</p>
@@ -387,7 +379,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigatePartnershi
                 <div className="about-impact-icon purple">
                   <Handshake size={20} />
                 </div>
-                <div className="about-impact-num">50+</div>
+                <div className="about-impact-num">{t.impact[3].value}</div>
               </div>
               <h4 className="about-impact-title">{t.impact[3].title}</h4>
               <p className="about-impact-sub">{t.impact[3].sub}</p>

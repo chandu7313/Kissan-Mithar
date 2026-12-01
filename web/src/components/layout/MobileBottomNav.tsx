@@ -2,6 +2,7 @@ import React from 'react';
 import { Home, ShoppingBag, LayoutGrid, Bot, Download } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import './MobileBottomNav.css';
+import { COMPANY } from '../../config/company';
 
 export interface MobileBottomNavProps {
   activeTab?: 'home' | 'bazaar' | 'services' | 'ai' | 'app';
@@ -18,7 +19,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onNavigateBazaar,
   onNavigateService,
 }) => {
-  const downloadLink = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
+  const downloadLink = COMPANY.appDownloadUrl;
   const t = useI18n().m.bottomNav;
 
   const handleHomeClick = () => {

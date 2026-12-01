@@ -4,20 +4,18 @@ import {
   MapPin, ShieldCheck, Star, Play, ArrowRight,
   Users, Award, Tractor, Handshake, Sprout,
   Briefcase, Package, CloudSun, Bot, Leaf,
-  ShoppingCart, Sparkles, CheckCircle2
+  ShoppingCart, Sparkles, CheckCircle2, Languages, BadgeCheck, Lock, Heart, Landmark
 } from 'lucide-react';
 
 import { ASSETS } from '../../assets';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PartnershipSection } from '../../components/public/PartnershipSection';
 import { useI18n, fmt } from '../../i18n';
+import { COMPANY } from '../../config/company';
 
-// Avatar initials stay in Latin script whatever the page language.
-const STORY_AVATARS = [
-  { name: 'Ramesh+Goud', bg: '166534' },
-  { name: 'Suresh+Reddy', bg: 'ea580c' },
-  { name: 'Mahesh+K', bg: '2563eb' },
-];
+const FACT_ICONS = [Heart, Leaf, Languages, BadgeCheck, Handshake, MapPin];
+const COMMITMENT_ICONS = [Heart, Leaf, Languages];
+const PROMISE_ICONS = [Languages, ShieldCheck, Lock];
 
 interface LandingPageProps {
   onAdminLogin: () => void;
@@ -53,7 +51,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   }, []);
 
-  const downloadUrl = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
+  const downloadUrl = COMPANY.appDownloadUrl;
   const { m } = useI18n();
   const t = m.landing;
 
@@ -111,6 +109,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       slug: 'ai-farming-assistant',
       image: ASSETS.SERVICES.AI_ASSISTANT,
       icon: <Bot size={22} />,
+      span: 3
+    },
+    {
+      slug: 'govt-schemes',
+      image: '/assets/services/photos/crop-planning-2-sm.webp',
+      icon: <Landmark size={22} />,
       span: 3
     }
   ].map((svc) => {
@@ -176,12 +180,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="hero-trust-badge">
-              <div className="hero-avatar-stack">
-                <img src="https://ui-avatars.com/api/?name=Farmer&background=166534&color=fff&size=32" alt="" />
-                <img src="https://ui-avatars.com/api/?name=User&background=ea580c&color=fff&size=32" alt="" />
-                <img src="https://ui-avatars.com/api/?name=Agri&background=2563eb&color=fff&size=32" alt="" />
-                <img src="https://ui-avatars.com/api/?name=Plus&background=64748b&color=fff&size=32" alt="" />
-              </div>
+              <CheckCircle2 size={18} color="#166534" aria-hidden="true" />
               <span className="hero-trust-text">{t.trustText}</span>
             </div>
           </div>
@@ -251,48 +250,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Stats Bar */}
       <section className="stats-bar">
         <div className="stats-bar-inner">
-          <div className="stat-item">
-            <div className="stat-icon"><Users size={22} /></div>
-            <div className="stat-text">
-              <div className="stat-number">50K+</div>
-              <div className="stat-label">{t.stats.activeFarmers}</div>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><Award size={22} /></div>
-            <div className="stat-text">
-              <div className="stat-number">500+</div>
-              <div className="stat-label">{t.stats.agriScientists}</div>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><Handshake size={22} /></div>
-            <div className="stat-text">
-              <div className="stat-number">2K+</div>
-              <div className="stat-label">{t.stats.labourCrews}</div>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><Tractor size={22} /></div>
-            <div className="stat-text">
-              <div className="stat-number">800+</div>
-              <div className="stat-label">{t.stats.machineryUnits}</div>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><ShieldCheck size={22} /></div>
-            <div className="stat-text">
-              <div className="stat-number">1K+</div>
-              <div className="stat-label">{t.stats.verifiedBuyers}</div>
-            </div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-icon"><MapPin size={22} /></div>
-            <div className="stat-text">
-              <div className="stat-number">25+</div>
-              <div className="stat-label">{t.stats.agriDistricts}</div>
-            </div>
-          </div>
+          {t.facts.map((fact, i) => {
+            const Icon = FACT_ICONS[i % FACT_ICONS.length];
+            return (
+              <div key={fact.label} className="stat-item">
+                <div className="stat-icon"><Icon size={22} /></div>
+                <div className="stat-text">
+                  <div className="stat-number">{fact.value}</div>
+                  <div className="stat-label">{fact.label}</div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -348,32 +317,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           ))}
 
           {/* Our Commitment Card */}
-          <div className="commitment-card bento-span-6">
+          <div className="commitment-card bento-span-3">
             <div className="commitment-content">
               <div className="commitment-badge"><Leaf size={12} fill="#166534" /> {t.commitmentBadge}</div>
               <h3 className="commitment-title">{t.commitmentTitle1}<br />{t.commitmentTitle2}</h3>
               <div className="commitment-stats">
-                <div className="commitment-stat">
-                  <div className="commitment-stat-icon"><Users size={24} /></div>
-                  <div className="commitment-stat-text">
-                    <strong>50K+</strong>
-                    <span>{t.commitmentFarmers}</span>
-                  </div>
-                </div>
-                <div className="commitment-stat">
-                  <div className="commitment-stat-icon"><Award size={24} /></div>
-                  <div className="commitment-stat-text">
-                    <strong>500+</strong>
-                    <span>{t.commitmentScientists}</span>
-                  </div>
-                </div>
-                <div className="commitment-stat">
-                  <div className="commitment-stat-icon"><MapPin size={24} /></div>
-                  <div className="commitment-stat-text">
-                    <strong>25+</strong>
-                    <span>{t.commitmentDistricts}</span>
-                  </div>
-                </div>
+                {t.commitmentFacts.map((fact, i) => {
+                  const Icon = COMMITMENT_ICONS[i % COMMITMENT_ICONS.length];
+                  return (
+                    <div key={fact.label} className="commitment-stat">
+                      <div className="commitment-stat-icon"><Icon size={24} /></div>
+                      <div className="commitment-stat-text">
+                        <strong>{fact.value}</strong>
+                        <span>{fact.label}</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <div className="commitment-image">
@@ -574,37 +534,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section id="partners" className="stories-section">
         <div className="section-header left-align">
           <div className="header-row">
-            <h2 className="section-title">{t.storiesTitle}</h2>
+            <h2 className="section-title">{t.promiseTitle}</h2>
             <div className="verified-farmers-pill">
-              <ShieldCheck size={16} />
-              <span>{t.storiesVerified}</span>
+              <Heart size={16} />
+              <span>{t.promiseBadge}</span>
             </div>
           </div>
-          <p className="section-subtitle">{t.storiesSubtitle}</p>
+          <p className="section-subtitle">{t.promiseSubtitle}</p>
         </div>
 
         <div className="stories-grid">
-          {t.stories.map((story, i) => (
-            <div key={i} className="story-card">
-              <div className="stars">
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <Star key={n} size={16} fill="#F59E0B" color="#F59E0B" />
-                ))}
+          {t.promises.map((promise, i) => {
+            const Icon = PROMISE_ICONS[i % PROMISE_ICONS.length];
+            return (
+              <div key={promise.title} className="story-card">
+                <div className="stat-icon" style={{ marginBottom: '0.75rem' }}><Icon size={22} /></div>
+                <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem' }}>{promise.title}</h3>
+                <p className="story-quote" style={{ fontStyle: 'normal' }}>{promise.text}</p>
               </div>
-              <p className="story-quote">"{story.quote}"</p>
-              <div className="story-author">
-                <img
-                  src={`https://ui-avatars.com/api/?name=${STORY_AVATARS[i].name}&background=${STORY_AVATARS[i].bg}&color=fff`}
-                  className="author-avatar-img"
-                  alt=""
-                />
-                <div className="author-info">
-                  <strong>{story.name}</strong>
-                  <span>{story.role}</span>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -617,6 +566,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           })
         }
       />
+
+      {/* FAQ */}
+      <section className="landing-faq" id="faq" aria-labelledby="landing-faq-title">
+        <h2 id="landing-faq-title" className="section-title">{t.faqTitle}</h2>
+        <div className="landing-faq-list">
+          {t.faqs.map((item, i) => (
+            <details key={item.q} open={i === 0}>
+              <summary>{item.q}</summary>
+              <p>{fmt(item.a, { helpline: COMPANY.helplineDisplay })}</p>
+            </details>
+          ))}
+        </div>
+        <p className="landing-faq-more">
+          {t.faqMore}{' '}
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              if (onNavigateSection) onNavigateSection('privacy');
+              else window.location.href = '/privacy';
+            }}
+          >
+            {m.siteFooter.privacy}
+          </a>
+        </p>
+      </section>
 
       {/* CTA Section */}
       <section className="cta-section">
@@ -724,6 +699,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
         <div className="footer-bottom">
           <p>{fmt(t.footerCopyright, { year: new Date().getFullYear() })}</p>
+          <div className="footer-links">
+            {(['privacy', 'terms', 'contact'] as const).map((id, i) => (
+              <React.Fragment key={id}>
+                {i > 0 && <span>•</span>}
+                <a
+                  href={`/${id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (onNavigateSection) onNavigateSection(id);
+                    else window.location.href = `/${id}`;
+                  }}
+                >
+                  {m.siteFooter[id]}
+                </a>
+              </React.Fragment>
+            ))}
+          </div>
         </div>
       </footer>
     </div>

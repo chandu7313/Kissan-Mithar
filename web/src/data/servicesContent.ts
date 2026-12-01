@@ -178,7 +178,7 @@ export const servicesContent: Record<string, ServiceContent> = {
       { q: 'Which languages can I use?', a: `${LANGUAGES}.` },
     ],
 
-    relatedServices: ['fertilizer-guide', 'weather', 'expert-consultancy'],
+    relatedServices: ['govt-schemes', 'fertilizer-guide', 'expert-consultancy'],
 
     metaTitle: 'Orchard & Crop Planning | Kissan Mithar',
     metaDescription: 'Choose crops that suit your soil, water and season, plan orchard spacing, and get a week-by-week cultivation calendar from Kissan Mithar.',
@@ -824,6 +824,102 @@ export const servicesContent: Record<string, ServiceContent> = {
 
     metaTitle: 'Agri Bazaar: Sell Directly to Buyers | Kissan Mithar',
     metaDescription: 'List your harvest and get offers from verified traders, processors and FPOs. Compare offers and sell without a middleman.',
+  },
+
+  'govt-schemes': {
+    id: 'govt-schemes',
+    slug: 'govt-schemes',
+    title: 'Government Schemes & Subsidies',
+    titleTe: 'ప్రభుత్వ పథకాలు & సబ్సిడీలు',
+    shortProposition: 'Find the schemes you qualify for, and apply without running around.',
+    explanation:
+      'Central and state governments support farmers with subsidies for new orchards, drip irrigation, crop insurance and more. We help you find the schemes that fit your farm, prepare the documents, and apply through the official channel.',
+    primaryCTA: 'Check my schemes in the app',
+    secondaryCTA: 'Call the helpline',
+    secondaryTarget: 'call',
+
+    hero: photo('crop-planning', 2, 'Green paddy fields divided by bunds'),
+    gallery: [
+      photo('crop-planning', 3, 'A farmer working a field with a hoe', 'Small and marginal farmers often qualify for higher subsidy rates.'),
+      photo('expert-consultancy', 3, 'A farmer smiling while standing in a green field', 'We explain each step in your language.'),
+    ],
+
+    quickFacts: [
+      { label: 'Covers', value: 'Orchards, drip, insurance' },
+      { label: 'You get', value: 'Eligibility & document help' },
+      { label: 'Our fee', value: 'Free for farmers' },
+    ],
+
+    problemHeading: 'Many farmers miss out on support they are entitled to.',
+    problems: [
+      'Not knowing which schemes exist, or which ones apply to your farm.',
+      'Applications rejected because of a missing or wrong document.',
+      'Repeated trips to offices without knowing what to bring.',
+      'Middlemen charging a fee for something that is free.',
+    ],
+
+    workflowSteps: [
+      { title: 'Add your farm', detail: 'Land size, crops, water source and whether you plan an orchard or drip system.' },
+      { title: 'See matching schemes', detail: 'A short list of central and state schemes that fit your farm, with what each one supports.' },
+      { title: 'Get the document checklist', detail: 'Exactly which papers you need, such as land records, Aadhaar and bank details.' },
+      { title: 'Apply through the official channel', detail: 'We guide you through the government portal or office application, step by step.' },
+      { title: 'Track and follow up', detail: 'Reminders for inspections and next steps until the department decides.' },
+    ],
+
+    outputs: [
+      'A list of schemes that fit your farm',
+      'What each scheme supports and who decides',
+      'A document checklist in your language',
+      'Step-by-step application guidance',
+      'Reminders for inspections and follow-ups',
+    ],
+
+    targetAudience: [
+      'Farmers planting a new orchard (MIDH area expansion)',
+      'Farmers installing drip or sprinkler irrigation (PMKSY – Per Drop More Crop)',
+      'Farmers who want crop insurance (PMFBY)',
+      'Small and marginal farmers',
+      'FPOs applying for group support',
+    ],
+
+    timing: 'Before you buy saplings or a drip system — most subsidies must be approved before you spend. Also at the start of each season for crop insurance.',
+
+    example: {
+      name: 'Srinivas',
+      place: 'Sweet orange, 4 acres, Nalgonda',
+      problem: 'He wanted to install drip irrigation in his new orchard but did not know a subsidy was available.',
+      action: 'He added his farm and orchard plan in the app.',
+      assistance: 'The app matched him to the state micro-irrigation scheme under PMKSY and gave him the document checklist and the steps to apply before buying.',
+      result: 'He applied through the official channel before installing, instead of paying the full cost himself.',
+    },
+
+    provider: 'Kissan Mithar support team, using publicly available scheme guidelines. Approvals and amounts are decided by government departments.',
+
+    requirements: [
+      'Land records (pattadar passbook or equivalent)',
+      'Aadhaar card',
+      'Bank account linked to Aadhaar',
+      'Details of the crop, orchard or irrigation you plan',
+      'Quotations, if the scheme asks for them',
+    ],
+
+    trustElements: [
+      'Kissan Mithar is not a government body and does not approve subsidies',
+      'We never charge farmers for scheme guidance',
+      'Applications go through official government channels only',
+    ],
+
+    faqs: [
+      { q: 'Do you guarantee I will get the subsidy?', a: 'No. The government department checks eligibility and decides. We help you apply correctly so your application is not rejected for avoidable reasons.' },
+      { q: 'Do I pay Kissan Mithar for this?', a: 'No. Scheme guidance is free for farmers. Be careful of anyone who asks for money to get you a subsidy.' },
+      { q: 'Which schemes do you cover?', a: 'Major central schemes such as MIDH, PMKSY – Per Drop More Crop, PMFBY crop insurance, PM-KISAN and the Soil Health Card scheme, plus state horticulture and agriculture department schemes in Telangana and Andhra Pradesh.' },
+      { q: 'Should I buy saplings or drip equipment first?', a: 'Usually not. Many subsidies need approval before you buy. Check the scheme rules with us first.' },
+    ],
+
+    relatedServices: ['crop-planning', 'expert-consultancy', 'fertilizer-guide'],
+
+    metaTitle: 'Government Schemes & Subsidies for Farmers | Kissan Mithar',
+    metaDescription: 'Find government schemes and subsidies for orchards, drip irrigation and crop insurance, get a document checklist, and apply through official channels — free for farmers.',
   },
 
   'ai-farming-assistant': {
