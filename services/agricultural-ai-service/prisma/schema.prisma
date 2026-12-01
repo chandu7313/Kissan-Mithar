@@ -168,10 +168,16 @@ model CropAdvisory {
   createdAt   DateTime @default(now())
 
   expert Expert? @relation(fields: [expertId], references: [id], onDelete: SetNull)
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([crop])
   @@index([alertLevel])
   @@map("crop_advisories")
+  @@index([dataEnvironment], map: "crop_advisories_data_env_idx")
+  @@index([demoBatchId], map: "crop_advisories_demo_batch_idx")
 }
 
 model FertilizerRequest {

@@ -25,33 +25,17 @@ interface Props {
   landAcres?: number | null;
 }
 
+/*
+ * The schedule starts empty. Products, doses and methods must come from the
+ * expert's assessment and a cited source (soil test, label, ICAR/SAU advisory),
+ * never from a template.
+ */
 const DEFAULT_STAGES: FertilizerScheduleStage[] = [
   {
-    stage: 'Silver Tip to Green Tip',
-    timing: 'Early Spring (March)',
-    fertilizers: [
-      { name: 'Urea (46% N)', dosage: '250g per mature tree', method: 'Soil broadcast around drip line' },
-      { name: 'Zinc Sulphate 0.5%', dosage: '500g / 100L water', method: 'Foliar spray' },
-    ],
-    notes: 'Apply soil fertilizer when rootzone soil moisture is adequate.',
-  },
-  {
-    stage: 'Petal Fall & Fruit Set',
-    timing: 'May',
-    fertilizers: [
-      { name: 'NPK 12:32:16 Complex', dosage: '350g per mature tree', method: 'Circular ring trench placement' },
-      { name: 'Solubor / Boron 20%', dosage: '100g / 100L water', method: 'Foliar spray' },
-    ],
-    notes: 'Improves cell division and prevents premature fruitlet drop.',
-  },
-  {
-    stage: 'Fruit Development & Sizing',
-    timing: 'Late June - July',
-    fertilizers: [
-      { name: 'Potassium Nitrate (13-0-45)', dosage: '1.5 kg / 100L water', method: 'Foliar spray' },
-      { name: 'Calcium Nitrate', dosage: '200g / 100L water', method: 'Foliar spray' },
-    ],
-    notes: 'Enhances fruit firmness, color intensity, and storage shelf-life.',
+    stage: '',
+    timing: '',
+    fertilizers: [{ name: '', dosage: '', method: '' }],
+    notes: '',
   },
 ];
 

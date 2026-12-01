@@ -52,7 +52,9 @@ export class AnalyticsService {
     }
 
     // Get true crop demand from orchard report recommendations
+    // Reports carry no provenance of their own; follow the parent request's environment
     const reports = await prisma.orchardReport.findMany({
+      where: { orchardRequest: { dataEnvironment: 'PRODUCTION' } },
       select: { recommendedVarieties: true },
     });
 
@@ -169,7 +171,7 @@ export class AnalyticsService {
           status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'SOURCING_IN_PROGRESS', 'SUPPLIER_IDENTIFIED'] },
         },
       }),
-      prisma.agriProductRequestMatch.count(),
+      prisma.agriProductRequestMatch.count({ where: { request: { dataEnvironment: 'PRODUCTION' } } }), // via the parent request's environment
     ]);
 
     // 4. Staffing

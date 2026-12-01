@@ -110,11 +110,17 @@ model MandiPrice {
   priceDate  DateTime @default(now())
   trend      String   @default("STABLE")
   createdAt  DateTime @default(now())
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([commodity])
   @@index([market])
   @@index([state])
   @@map("mandi_prices")
+  @@index([dataEnvironment], map: "mandi_prices_data_env_idx")
+  @@index([demoBatchId], map: "mandi_prices_demo_batch_idx")
 }
 
 model ProductCatalog {

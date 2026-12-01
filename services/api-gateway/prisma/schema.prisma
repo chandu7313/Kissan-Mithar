@@ -341,11 +341,17 @@ model MandiPrice {
   priceDate  DateTime @default(now())
   trend      String   @default("STABLE") // "UP" | "DOWN" | "STABLE"
   createdAt  DateTime @default(now())
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([commodity])
   @@index([market])
   @@index([state])
   @@map("mandi_prices")
+  @@index([dataEnvironment], map: "mandi_prices_data_env_idx")
+  @@index([demoBatchId], map: "mandi_prices_demo_batch_idx")
 }
 
 model CropAdvisory {
@@ -360,10 +366,16 @@ model CropAdvisory {
   createdAt   DateTime @default(now())
 
   expert Expert? @relation(fields: [expertId], references: [id], onDelete: SetNull)
+  dataEnvironment String  @default("PRODUCTION")
+  sourceType      String?
+  sourceReference String?
+  demoBatchId     String?
 
   @@index([crop])
   @@index([alertLevel])
   @@map("crop_advisories")
+  @@index([dataEnvironment], map: "crop_advisories_data_env_idx")
+  @@index([demoBatchId], map: "crop_advisories_demo_batch_idx")
 }
 
 model OfflineDraft {

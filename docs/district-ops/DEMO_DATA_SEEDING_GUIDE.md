@@ -51,7 +51,7 @@ Dates are relative to the first seed run. To re-anchor them to today, run cleanu
 
 ## Legacy sample batch (`DEMO-LEGACY-SAMPLE`)
 
-Six farmer profiles created on 2026-10-21 by an early sample seed predate data provenance and were defaulted to PRODUCTION by `20261202_district_operations.sql`. On 2026-12-01 the owner confirmed they are sample data, so `scripts/sql/retag-legacy-sample-as-demo.sql` moved them, with their notifications, consultations, orchard requests and app device, into the separate demo batch `DEMO-LEGACY-SAMPLE`. That migration step required `20261203_provenance_consultations_orchards_devices.sql` first. The three expert accounts from that seed are staff sign-in accounts and stay PRODUCTION.
+Six farmer profiles created on 2026-10-21 by an early sample seed predate data provenance and were defaulted to PRODUCTION by `20261202_district_operations.sql`. On 2026-12-01 the owner confirmed they are sample data, so `scripts/sql/retag-legacy-sample-as-demo.sql` moved them, with their notifications, consultations, orchard requests and app device, into the separate demo batch `DEMO-LEGACY-SAMPLE`. The same batch also holds that seed's three crop advisories, which included an invented spray schedule, and its seven illustrative mandi prices. Their tables gained provenance columns in `20261204_provenance_advisories_mandi.sql`. After this, the only production rows are the reference crop list and the expert staff sign-in accounts. That migration step required `20261203_provenance_consultations_orchards_devices.sql` first. The three expert accounts from that seed are staff sign-in accounts and stay PRODUCTION.
 
 - `npm run db:seed:demo:cleanup` removes only `DEMO-GADWAL-V1`. It never touches this batch.
 - To undo the retag: `psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/sql/retag-legacy-sample-revert.sql`.
@@ -59,3 +59,7 @@ Six farmer profiles created on 2026-10-21 by an early sample seed predate data p
 ## How the PRODUCTION / DEMO view is enforced
 
 The identity, field, marketplace and agricultural-AI services use a Prisma client extension, `src/config/dataView.ts`. It defaults every list or count read on a table with a `dataEnvironment` column to the request's view. Farmers, anonymous callers and internal calls always get PRODUCTION. Staff calling through the signed gateway get the view selected in the portal header. The notification and analytics services read PRODUCTION only. Response caches include the view in their cache key.
+
+## No sample values in the portal
+
+The Services Desk (overview, advisories, soil reports, weather and mandi) and Agri Bazaar (overview, procurement, suppliers, reports) render only API data, with empty states when there is none. Earlier builds hard-coded sample KPIs, rows, suppliers and prices on these pages. The fertilizer-plan and disease-treatment forms start blank: they no longer pre-fill product doses or pesticide rates.
