@@ -5,6 +5,7 @@ import {
   Globe, ShieldCheck, ChevronRight, Play, Info
 } from 'lucide-react';
 import { MobileBottomNav } from './MobileBottomNav';
+import { LANGUAGES, useI18n, type Lang } from '../../i18n';
 import '../../pages/public/LandingPage.css';
 
 interface PublicNavbarProps {
@@ -25,7 +26,9 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
-  const [activeLang, setActiveLang] = useState<'EN' | 'TE' | 'HI'>('EN');
+  const { lang: activeLang, setLang: setActiveLang, m } = useI18n();
+  const t = m.nav;
+  const currentLang = LANGUAGES.find((l) => l.code === activeLang) ?? LANGUAGES[0];
   const lastScrollY = useRef(0);
 
   const downloadLink = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
@@ -96,11 +99,11 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
               handleNavClick('home');
             }}
           >
-            <img src="/kissan_mithar_logo_v2.png" alt="Kissan Mithar Logo" className="logo-image" />
+            <img src="/kissan_mithar_logo_v2.png" alt={m.brand.logoAlt} className="logo-image" />
             <div className="logo-text-wrapper">
               <span className="logo-name-top">KISSAN</span>
               <span className="logo-name-bottom">MITHAR</span>
-              <span className="logo-slogan">• SOW • GROW •</span>
+              <span className="logo-slogan">{m.brand.slogan}</span>
             </div>
           </a>
 
@@ -113,7 +116,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 handleNavClick('home');
               }}
             >
-              Home
+              {t.home}
             </a>
             <a
               href="/agri-bazaar"
@@ -123,7 +126,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 handleNavClick('agri-bazaar');
               }}
             >
-              Agri Bazaar
+              {t.agriBazaar}
             </a>
             <a
               href="/services"
@@ -132,7 +135,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 handleNavClick('services');
               }}
             >
-              Services
+              {t.services}
             </a>
             <a
               href="/about"
@@ -141,7 +144,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 handleNavClick('about');
               }}
             >
-              About
+              {t.about}
             </a>
 
 
@@ -152,7 +155,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 handleNavClick('partners');
               }}
             >
-              Partners
+              {t.partners}
             </a>
             <a
               href="/contact"
@@ -161,7 +164,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 handleNavClick('contact');
               }}
             >
-              Contact
+              {t.contact}
             </a>
           </nav>
 
@@ -172,13 +175,13 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
               <Globe size={14} className="navbar-lang-icon" />
               <select
                 value={activeLang}
-                onChange={(e) => setActiveLang(e.target.value as 'EN' | 'TE' | 'HI')}
+                onChange={(e) => setActiveLang(e.target.value as Lang)}
                 className="navbar-lang-select"
-                aria-label="Select Language"
+                aria-label={t.selectLanguage}
               >
-                <option value="EN">EN</option>
-                <option value="TE">తెలుగు</option>
-                <option value="HI">हिंदी</option>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>{l.code === 'en' ? l.short : l.label}</option>
+                ))}
               </select>
             </div>
 
@@ -189,7 +192,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
               className="btn-primary get-app-btn"
             >
               <Download size={16} />
-              <span>Download App</span>
+              <span>{t.downloadApp}</span>
             </a>
 
             {onAdminLogin && (
@@ -198,7 +201,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 className="btn-secondary admin-login-btn"
                 onClick={onAdminLogin}
               >
-                Admin Login
+                {t.adminLogin}
               </button>
             )}
           </div>
@@ -209,20 +212,21 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
               type="button"
               className="mobile-lang-chip"
               onClick={() => {
-                const next = activeLang === 'EN' ? 'TE' : activeLang === 'TE' ? 'HI' : 'EN';
-                setActiveLang(next);
+                const i = LANGUAGES.findIndex((l) => l.code === activeLang);
+                setActiveLang(LANGUAGES[(i + 1) % LANGUAGES.length].code);
               }}
-              title="Change Dialect"
+              title={t.selectLanguage}
+              aria-label={t.selectLanguage}
             >
               <Globe size={14} />
-              <span>{activeLang === 'EN' ? 'EN' : activeLang === 'TE' ? 'తెలుగు' : 'हिंदी'}</span>
+              <span>{currentLang.code === 'en' ? currentLang.short : currentLang.label}</span>
             </button>
 
             <button
               type="button"
               className="mobile-menu-btn"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle Navigation Drawer"
+              aria-label={t.toggleMenu}
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -235,16 +239,17 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
             <div className="mobile-drawer" onClick={(e) => e.stopPropagation()}>
               <div className="drawer-header">
                 <div className="drawer-brand">
-                  <img src="/kissan_mithar_logo_v2.png" alt="Logo" className="drawer-logo" />
+                  <img src="/kissan_mithar_logo_v2.png" alt="" className="drawer-logo" />
                   <div>
                     <h3 className="drawer-title">KISSAN MITHAR</h3>
-                    <span className="drawer-subtitle">Farmer-First Smart Agritech</span>
+                    <span className="drawer-subtitle">{m.brand.tagline}</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="drawer-close-btn"
                   onClick={() => setMobileMenuOpen(false)}
+                  aria-label={t.closeMenu}
                 >
                   <X size={20} />
                 </button>
@@ -252,29 +257,19 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
 
               {/* Language Selector Inside Drawer */}
               <div className="drawer-lang-selector">
-                <span className="drawer-section-label">Select Dialect / భాష</span>
+                <span className="drawer-section-label">{t.languageLabel}</span>
                 <div className="drawer-lang-row">
-                  <button
-                    type="button"
-                    className={`drawer-lang-btn ${activeLang === 'EN' ? 'active' : ''}`}
-                    onClick={() => setActiveLang('EN')}
-                  >
-                    English
-                  </button>
-                  <button
-                    type="button"
-                    className={`drawer-lang-btn ${activeLang === 'TE' ? 'active' : ''}`}
-                    onClick={() => setActiveLang('TE')}
-                  >
-                    తెలుగు
-                  </button>
-                  <button
-                    type="button"
-                    className={`drawer-lang-btn ${activeLang === 'HI' ? 'active' : ''}`}
-                    onClick={() => setActiveLang('HI')}
-                  >
-                    हिंदी
-                  </button>
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      lang={l.code}
+                      className={`drawer-lang-btn ${activeLang === l.code ? 'active' : ''}`}
+                      onClick={() => setActiveLang(l.code)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -286,7 +281,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   onClick={() => handleNavClick('home')}
                 >
                   <Home size={18} className="drawer-item-icon" />
-                  <span>Home</span>
+                  <span>{t.home}</span>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
 
@@ -297,8 +292,8 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                 >
                   <ShoppingBag size={18} className="drawer-item-icon" />
                   <div className="drawer-nav-item-text">
-                    <span>Agri Bazaar</span>
-                    <span className="drawer-badge-hot">Marketplace</span>
+                    <span>{t.agriBazaar}</span>
+                    <span className="drawer-badge-hot">{t.marketplace}</span>
                   </div>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
@@ -309,7 +304,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   onClick={() => handleNavClick('services')}
                 >
                   <LayoutGrid size={18} className="drawer-item-icon" />
-                  <span>All Services</span>
+                  <span>{t.allServices}</span>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
 
@@ -319,7 +314,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   onClick={() => handleNavClick('about')}
                 >
                   <Info size={18} className="drawer-item-icon" />
-                  <span>About Kissan Mithar</span>
+                  <span>{t.aboutKissanMithar}</span>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
 
@@ -329,7 +324,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   onClick={() => handleNavClick('farmers')}
                 >
                   <Sprout size={18} className="drawer-item-icon" />
-                  <span>For Farmers</span>
+                  <span>{t.forFarmers}</span>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
 
@@ -339,7 +334,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   onClick={() => handleNavClick('experts')}
                 >
                   <Users size={18} className="drawer-item-icon" />
-                  <span>Experts & Agronomists</span>
+                  <span>{t.experts}</span>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
 
@@ -349,7 +344,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   onClick={() => handleNavClick('contact')}
                 >
                   <Phone size={18} className="drawer-item-icon" />
-                  <span>Contact & Support</span>
+                  <span>{t.contactSupport}</span>
                   <ChevronRight size={16} className="drawer-arrow" />
                 </button>
               </div>
@@ -363,7 +358,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                   className="btn-primary drawer-download-btn"
                 >
                   <Play size={18} fill="white" />
-                  <span>Download Mobile App (APK)</span>
+                  <span>{t.downloadApk}</span>
                 </a>
 
                 {onAdminLogin && (
@@ -376,12 +371,12 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
                     }}
                   >
                     <ShieldCheck size={16} />
-                    <span>Admin Desk Login</span>
+                    <span>{t.adminDeskLogin}</span>
                   </button>
                 )}
 
                 <div className="drawer-support-note">
-                  Need direct assistance? Call <strong>+91 9392699963</strong>
+                  {t.needHelp} <strong>{m.brand.helplineDisplay}</strong>
                 </div>
               </div>
             </div>

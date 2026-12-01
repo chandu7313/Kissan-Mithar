@@ -1504,3 +1504,52 @@
     border-radius: 16px;
   }
 }
+
+/* ---------- Header fit (all languages) ----------
+   Every header item stays on one line. When the full nav doesn't fit, the page adds
+   .bz-header--compact (measured in AgriBazaarPage) and the nav moves into the menu. */
+.bz-header-container {
+  max-width: 1480px;
+}
+
+.bz-header-container > * {
+  flex-shrink: 0;
+}
+
+.bz-brand-title,
+.bz-nav-link,
+.bz-header-actions > * {
+  white-space: nowrap;
+}
+
+/* The long "— by Kissan Mithar" suffix and descriptor made the header width depend on
+   the language; the footer and hero still carry them. */
+.bz-header .bz-brand-title span.bz-accent,
+.bz-header .bz-brand-descriptor {
+  display: none;
+}
+
+.bz-nav-desktop {
+  gap: 22px;
+}
+
+.bz-header--compact .bz-nav-desktop {
+  display: none;
+}
+
+.bz-header--compact .bz-mobile-toggle {
+  display: flex;
+}
+
+/* One switch point for every language (the widest, English, needs ~1212px), so the
+   header looks the same whichever language is picked. The measured
+   .bz-header--compact above stays as a safety net if a label ever grows. */
+@media (max-width: 1239px) {
+  .bz-nav-desktop {
+    display: none;
+  }
+
+  .bz-mobile-toggle {
+    display: flex;
+  }
+}

@@ -1,0 +1,30 @@
+.km-lang-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #166534;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.km-lang-select:hover,
+.km-lang-select:focus-within {
+  background: #fff;
+  border-color: #166534;
+}
+
+.km-lang-select select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  outline: none;
+}

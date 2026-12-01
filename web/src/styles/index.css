@@ -58,8 +58,11 @@
   --border-subtle: #f0f4f0;
 
   /* Typography */
-  --font-heading: 'Outfit', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  /* Indic fallbacks: Outfit/Inter have no Telugu, Devanagari or Kannada glyphs.
+     Google Fonts serves these by unicode-range, so they only download when used. */
+  --font-indic: 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Kannada';
+  --font-heading: 'Outfit', var(--font-indic), sans-serif;
+  --font-body: 'Inter', var(--font-indic), sans-serif;
 
   /* Shadows — agriculture-appropriate soft shadows */
   --shadow-xs: 0 1px 2px rgba(0,0,0,0.04);
@@ -399,4 +402,16 @@ img {
 
 .mobile-header-brand {
   display: none;
+}
+
+/* Telugu, Devanagari and Kannada glyphs are taller than Latin ones; tight Latin
+   line-heights make headings collide. The admin portal sets lang="en", so this
+   only affects the public site. */
+html:is(:lang(te), :lang(hi), :lang(kn)) :is(h1, h2, h3, h4, h5) {
+  line-height: 1.35 !important;
+  letter-spacing: 0 !important;
+}
+
+html:is(:lang(te), :lang(hi), :lang(kn)) body {
+  line-height: 1.7;
 }

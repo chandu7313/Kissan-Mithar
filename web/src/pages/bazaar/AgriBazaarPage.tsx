@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   Search,
   MapPin,
@@ -35,7 +35,9 @@ import {
   AgriProductRequest
 } from '../../api/agriBazaar.api.js';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav.js';
+import { LanguageSelect } from '../../components/layout/LanguageSelect.js';
 import './AgriBazaar.css';
+import { useI18n, fmt } from '../../i18n';
 
 interface AgriBazaarPageProps {
   session: UserSession | null;
@@ -73,9 +75,51 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
   onAdminLogin,
   onNavigateAdminDesk
 }) => {
+  const { m } = useI18n();
+  const b = m.bazaar;
+  /** Display label for a stored unit value ('kg', '₹ / kg'); the stored value itself stays English. */
+  const unitLabel = (u?: string) => {
+    if (!u) return '';
+    const units = b.units as Record<string, string>;
+    return u.replace(/[a-z]+/g, (w) => units[w] ?? w);
+  };
+
   // Navigation State
   const [currentView, setCurrentView] = useState<BazaarView>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Header fit: labels differ a lot in length between languages, so instead of a fixed
+  // breakpoint we measure. If the full nav doesn't fit on one line, switch the header to
+  // the menu-button layout, and remember how wide it needed to be so we can switch back.
+  const headerRowRef = useRef<HTMLDivElement>(null);
+  const [compactHeader, setCompactHeader] = useState(false);
+  const neededHeaderWidth = useRef(0);
+
+  useLayoutEffect(() => {
+    // New labels are on screen (the language bundle has loaded): measure the full layout again.
+    neededHeaderWidth.current = 0;
+    setCompactHeader(false);
+  }, [m]);
+
+  useLayoutEffect(() => {
+    const row = headerRowRef.current;
+    if (!row) return;
+    const check = () => {
+      const available = row.clientWidth;
+      if (!compactHeader) {
+        if (row.scrollWidth > available + 1) {
+          neededHeaderWidth.current = row.scrollWidth;
+          setCompactHeader(true);
+        }
+      } else if (neededHeaderWidth.current && available >= neededHeaderWidth.current) {
+        setCompactHeader(false);
+      }
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [compactHeader, m]);
 
   // User Identity (from session, or saved phone identifier for buyers/sellers)
   const [userPhone, setUserPhone] = useState<string>(() => {
@@ -245,7 +289,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
   // Geolocation Handler
   const handleDetectLocation = (target: 'buyer' | 'seller' | 'quick') => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser. Please enter location manually.');
+      alert(b.geolocationNotSupportedBrowserPlease);
       return;
     }
 
@@ -295,7 +339,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 longitude,
               }));
             }
-            showToast('Location coordinates detected');
+            showToast(b.locationCoordinatesDetected);
             return;
           }
         } catch {
@@ -319,11 +363,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             longitude,
           }));
         }
-        showToast('Location coordinates detected');
+        showToast(b.locationCoordinatesDetected);
       },
       (error) => {
         console.warn('Geolocation error:', error);
-        alert('Could not access current location. Please enter your location manually.');
+        alert(b.couldNotAccessCurrentLocation);
       },
       { timeout: 8000 }
     );
@@ -339,12 +383,12 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
     const file = files[0];
     if (file.size > 10 * 1024 * 1024) {
-      alert('File exceeds 10MB limit. Please choose a smaller photo.');
+      alert(b.fileExceeds10mbLimitPlease);
       return;
     }
 
     try {
-      showToast('Uploading photo...');
+      showToast(b.uploadingPhoto);
       const photoUrl = await AgriBazaarApi.uploadPhoto(file);
       if (target === 'buyer') {
         setRequestFormData((prev) => ({
@@ -357,10 +401,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           photos: [...prev.photos, photoUrl],
         }));
       }
-      showToast('Photo uploaded');
+      showToast(b.photoUploaded);
     } catch (err) {
       console.error('Photo upload failed:', err);
-      alert('Photo upload failed. Please try again or continue without photo.');
+      alert(b.photoUploadFailedPleaseTry);
     }
   };
 
@@ -368,11 +412,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
   const handleContinueQuickRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickForm.productName.trim()) {
-      alert('Please enter the product name you need.');
+      alert(b.pleaseEnterProductNameNeed);
       return;
     }
     if (!quickForm.requiredQuantity || Number(quickForm.requiredQuantity) <= 0) {
-      alert('Please enter a valid required quantity.');
+      alert(b.pleaseEnterValidRequiredQuantity);
       return;
     }
 
@@ -392,21 +436,21 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
   const handleSubmitBuyerRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!requestFormData.productName.trim()) {
-      alert('Product name is required.');
+      alert(b.productNameRequired);
       return;
     }
     if (!requestFormData.requiredQuantity || Number(requestFormData.requiredQuantity) <= 0) {
-      alert('Please provide a valid numeric required quantity.');
+      alert(b.pleaseProvideValidNumericRequired);
       return;
     }
     if (!requestFormData.locationName.trim() && !requestFormData.district.trim()) {
-      alert('Please provide the delivery destination or location.');
+      alert(b.pleaseProvideDeliveryDestinationLocation);
       return;
     }
 
     const phoneToUse = requestFormData.phoneNumber || userPhone;
     if (!phoneToUse && !session?.userId) {
-      alert('Please provide a contact phone number so our team can coordinate with you.');
+      alert(b.pleaseProvideContactPhoneNumber);
       return;
     }
 
@@ -440,11 +484,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
       setIsRequestModalOpen(false);
       setRequestConfirmedData(created);
-      showToast('Product request submitted to Kissan Mithar');
+      showToast(b.productRequestSubmittedKissanMithar);
       loadMyRequests();
     } catch (err: any) {
       console.error('Request submission failed:', err);
-      alert(err.response?.data?.message || 'Failed to submit request. Please check required fields.');
+      alert(err.response?.data?.message || b.failedSubmitRequestPleaseCheck);
     } finally {
       setSubmittingRequest(false);
     }
@@ -455,7 +499,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
     e.preventDefault();
     const phoneToUse = sellerFormData.phoneNumber || userPhone;
     if (!phoneToUse && !session?.userId) {
-      alert('Please provide a contact phone number so Kissan Mithar can contact you when sourcing.');
+      alert(b.pleaseProvideContactPhoneNumber2);
       return;
     }
 
@@ -463,7 +507,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
     const maxQ = sellerFormData.maxQuantity ? Number(sellerFormData.maxQuantity) : undefined;
 
     if (minQ !== undefined && maxQ !== undefined && minQ > maxQ) {
-      alert('Minimum quantity cannot be greater than maximum quantity.');
+      alert(b.minimumQuantityCannotGreaterThan);
       return;
     }
 
@@ -493,10 +537,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
       if (sellerFormData.id) {
         await AgriBazaarApi.updateListing(sellerFormData.id, payload);
-        showToast('Product listing updated');
+        showToast(b.productListingUpdated);
       } else {
         await AgriBazaarApi.createListing(payload);
-        showToast('Product registered with Kissan Mithar Agri Bazaar');
+        showToast(b.productRegisteredKissanMitharAgri);
       }
 
       if (phoneToUse && phoneToUse !== userPhone) {
@@ -509,7 +553,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       loadMyProducts();
     } catch (err: any) {
       console.error('Seller submission failed:', err);
-      alert(err.response?.data?.message || 'Failed to register product.');
+      alert(err.response?.data?.message || b.failedRegisterProduct);
     } finally {
       setSubmittingSeller(false);
     }
@@ -517,29 +561,29 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
   // Delete Seller Listing
   const handleDeleteListing = async (id: string) => {
-    if (!window.confirm('Are you sure you want to remove this product listing?')) return;
+    if (!window.confirm(b.sureWantRemoveProductListing)) return;
     try {
       await AgriBazaarApi.deleteListing(id);
-      showToast('Product listing removed');
+      showToast(b.productListingRemoved);
       loadMyProducts();
       loadListings();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to remove listing.');
+      alert(err.response?.data?.message || b.failedRemoveListing);
     }
   };
 
   // Cancel Buyer Request
   const handleCancelRequest = async (id: string) => {
-    if (!window.confirm('Are you sure you want to cancel this request?')) return;
+    if (!window.confirm(b.sureWantCancelRequest)) return;
     try {
       await AgriBazaarApi.cancelRequest(id);
-      showToast('Request cancelled');
+      showToast(b.requestCancelled);
       loadMyRequests();
       if (selectedTrackingRequest?.id === id) {
         setSelectedTrackingRequest(null);
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Cannot cancel request at this stage.');
+      alert(err.response?.data?.message || b.cannotCancelRequestStage);
     }
   };
 
@@ -547,7 +591,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
   const handleSavePhoneIdentity = (e: React.FormEvent) => {
     e.preventDefault();
     if (!authPhoneInput.trim()) {
-      alert('Please enter your phone number.');
+      alert(b.pleaseEnterPhoneNumber);
       return;
     }
     setUserPhone(authPhoneInput.trim());
@@ -555,7 +599,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
     localStorage.setItem('bz_user_phone', authPhoneInput.trim());
     if (authNameInput.trim()) localStorage.setItem('bz_user_name', authNameInput.trim());
     setIsAuthModalOpen(false);
-    showToast(`Identity saved for ${authPhoneInput.trim()}`);
+    showToast(fmt(b.identitySavedFor, { phone: authPhoneInput.trim() }));
   };
 
   // Status Badge Helper
@@ -567,47 +611,47 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
     switch (s) {
       case 'SUBMITTED':
         badgeClass = 'bz-badge-submitted';
-        label = 'Submitted';
+        label = b.submitted;
         break;
       case 'UNDER_REVIEW':
         badgeClass = 'bz-badge-review';
-        label = 'Under Review';
+        label = b.underReview;
         break;
       case 'SOURCING_IN_PROGRESS':
         badgeClass = 'bz-badge-sourcing';
-        label = 'Sourcing';
+        label = b.sourcing;
         break;
       case 'SUPPLIER_IDENTIFIED':
         badgeClass = 'bz-badge-identified';
-        label = 'Supplier Found';
+        label = b.supplierFound;
         break;
       case 'VERIFICATION_IN_PROGRESS':
         badgeClass = 'bz-badge-verification';
-        label = 'Verifying';
+        label = b.verifying;
         break;
       case 'PROCUREMENT_IN_PROGRESS':
         badgeClass = 'bz-badge-procurement';
-        label = 'Procuring';
+        label = b.procuring;
         break;
       case 'DELIVERY_IN_PROGRESS':
         badgeClass = 'bz-badge-delivery';
-        label = 'In Transit';
+        label = b.transit;
         break;
       case 'DELIVERED':
         badgeClass = 'bz-badge-delivered';
-        label = 'Delivered';
+        label = b.delivered;
         break;
       case 'CANCELLED':
         badgeClass = 'bz-badge-cancelled';
-        label = 'Cancelled';
+        label = b.cancelled;
         break;
       case 'ACTIVE':
         badgeClass = 'bz-badge-sourcing';
-        label = 'Available';
+        label = b.available;
         break;
       case 'FULFILLED':
         badgeClass = 'bz-badge-delivered';
-        label = 'Fulfilled';
+        label = b.fulfilled;
         break;
     }
 
@@ -653,8 +697,8 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       {/* ====================================================================
           1. HEADER AND NAVIGATION
           ==================================================================== */}
-      <header className="bz-header">
-        <div className="bz-header-container">
+      <header className={`bz-header${compactHeader ? ' bz-header--compact' : ''}`}>
+        <div className="bz-header-container" ref={headerRowRef}>
           {/* Brand Identity */}
           <div
             className="bz-brand"
@@ -665,15 +709,15 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           >
             <img
               src="/kissan_mithar_logo_v2.png"
-              alt="Kissan Mithar"
+              alt={b.kissanMithar}
               className="bz-brand-logo"
             />
             <div className="bz-brand-text">
               <div className="bz-brand-title">
-                Agri Bazaar <span className="bz-accent">— by Kissan Mithar</span>
+                Agri Bazaar <span className="bz-accent">{b.kissanMithar2}</span>
               </div>
               <div className="bz-brand-descriptor">
-                Agricultural Products Sourcing & Supply
+                {b.agriculturalProductsSourcingSupply}
               </div>
             </div>
           </div>
@@ -684,19 +728,19 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               className={`bz-nav-link ${currentView === 'home' ? 'active' : ''}`}
               onClick={() => setCurrentView('home')}
             >
-              Home
+              {b.navHome}
             </span>
             <span
               className={`bz-nav-link ${currentView === 'browse' ? 'active' : ''}`}
               onClick={() => setCurrentView('browse')}
             >
-              Browse Products
+              {b.navBrowse}
             </span>
             <span
               className={`bz-nav-link ${currentView === 'how-it-works' ? 'active' : ''}`}
               onClick={() => setCurrentView('how-it-works')}
             >
-              How It Works
+              {b.navHowItWorks}
             </span>
             <span
               className={`bz-nav-link ${currentView === 'my-products' ? 'active' : ''}`}
@@ -708,19 +752,19 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 }
               }}
             >
-              For Suppliers
+              {b.navSuppliers}
             </span>
             <span
               className={`bz-nav-link ${currentView === 'about' ? 'active' : ''}`}
               onClick={() => setCurrentView('about')}
             >
-              About
+              {b.navAbout}
             </span>
             <span
               className={`bz-nav-link ${currentView === 'contact' ? 'active' : ''}`}
               onClick={() => setCurrentView('contact')}
             >
-              Contact
+              {b.navContact}
             </span>
           </nav>
 
@@ -734,10 +778,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   if (currentView === 'my-requests') setCurrentView('my-products');
                   else setCurrentView('my-requests');
                 }}
-                title="Switch between your buyer requests & supplier listings"
+                title={b.switchBetweenBuyerRequestsSupplier}
               >
                 <User size={15} />
-                <span>{userName || userPhone || 'My Account'}</span>
+                <span>{userName || userPhone || b.myAccount}</span>
                 <ChevronDown size={14} />
               </div>
             ) : (
@@ -746,7 +790,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 onClick={() => setIsAuthModalOpen(true)}
               >
                 <Phone size={14} />
-                <span>My Orders</span>
+                <span>{b.myOrders}</span>
               </button>
             )}
 
@@ -755,9 +799,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <button
                 className="bz-btn-pill bz-btn-outline"
                 onClick={onNavigateAdminDesk || onNavigateHome}
-                title="Go to Internal Sourcing Desk"
+                title={b.goInternalSourcingDesk}
               >
-                Admin Desk
+                {b.adminDesk}
               </button>
             )}
 
@@ -786,14 +830,16 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               }}
             >
               <Package size={15} />
-              <span>Request a Product</span>
+              <span>{b.requestProduct}</span>
             </button>
+
+            <LanguageSelect />
 
             {/* Mobile Menu Toggle */}
             <button
               className="bz-mobile-toggle"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle Navigation"
+              aria-label={b.toggleNavigation}
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -810,7 +856,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 setMobileMenuOpen(false);
               }}
             >
-              Home
+              {b.home}
             </span>
             <span
               className={`bz-mobile-nav-link ${currentView === 'browse' ? 'active' : ''}`}
@@ -819,7 +865,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 setMobileMenuOpen(false);
               }}
             >
-              Browse Products
+              {b.browseProducts}
             </span>
             <span
               className={`bz-mobile-nav-link ${currentView === 'how-it-works' ? 'active' : ''}`}
@@ -828,7 +874,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 setMobileMenuOpen(false);
               }}
             >
-              How It Works
+              {b.howWorks}
             </span>
             <span
               className={`bz-mobile-nav-link ${currentView === 'my-products' ? 'active' : ''}`}
@@ -838,7 +884,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 else setCurrentView('my-products');
               }}
             >
-              For Suppliers (My Products)
+              {b.forSuppliersMyProducts}
             </span>
             <span
               className={`bz-mobile-nav-link ${currentView === 'my-requests' ? 'active' : ''}`}
@@ -848,7 +894,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 else setCurrentView('my-requests');
               }}
             >
-              My Requests & Tracking
+              {b.myRequestsTracking}
             </span>
             <span
               className={`bz-mobile-nav-link ${currentView === 'about' ? 'active' : ''}`}
@@ -857,7 +903,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 setMobileMenuOpen(false);
               }}
             >
-              About Agri Bazaar
+              {b.aboutAgriBazaar}
             </span>
             <span
               className={`bz-mobile-nav-link ${currentView === 'contact' ? 'active' : ''}`}
@@ -866,7 +912,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 setMobileMenuOpen(false);
               }}
             >
-              Contact / Help
+              {b.contactHelp}
             </span>
 
             <div className="bz-mobile-actions">
@@ -878,7 +924,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   setIsRequestModalOpen(true);
                 }}
               >
-                Request a Product
+                {b.requestProduct}
               </button>
               <button
                 className="bz-btn-pill bz-btn-outline"
@@ -888,7 +934,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   setIsSellerModalOpen(true);
                 }}
               >
-                Register as a Supplier
+                {b.registerSupplier}
               </button>
               {onAdminLogin && (
                 <button
@@ -899,7 +945,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     onAdminLogin();
                   }}
                 >
-                  Admin Login
+                  {b.adminLogin}
                 </button>
               )}
             </div>
@@ -933,74 +979,74 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <div className="bz-footer-container">
           <div className="bz-footer-brand">
             <div className="bz-brand-title" style={{ color: '#ffffff' }}>
-              Agri Bazaar <span style={{ color: '#52b788' }}>— by Kissan Mithar</span>
+              Agri Bazaar <span style={{ color: '#52b788' }}>{b.kissanMithar2}</span>
             </div>
             <p style={{ color: '#94a3b8', fontSize: '14px', lineHeight: 1.6, maxWidth: 360 }}>
-              Your Agricultural Needs, Sourced and Delivered. A managed agricultural product sourcing and supply service operated by Kissan Mithar.
+              {b.agriculturalNeedsSourcedDeliveredManaged}
             </p>
             <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-              <span className="bz-badge bz-badge-sourcing">Managed Sourcing</span>
-              <span className="bz-badge bz-badge-identified">Farm Gate Verification</span>
+              <span className="bz-badge bz-badge-sourcing">{b.managedSourcing}</span>
+              <span className="bz-badge bz-badge-identified">{b.farmGateVerification}</span>
             </div>
           </div>
 
           <div>
-            <div className="bz-footer-title">Navigation</div>
+            <div className="bz-footer-title">{b.navigation}</div>
             <div className="bz-footer-links">
               <span className="bz-footer-link" onClick={() => setCurrentView('home')}>
-                Agri Bazaar Home
+                {b.agriBazaarHome}
               </span>
               <span className="bz-footer-link" onClick={() => setCurrentView('browse')}>
-                Browse Products
+                {b.browseProducts}
               </span>
               <span className="bz-footer-link" onClick={() => setCurrentView('how-it-works')}>
-                How It Works
+                {b.howWorks}
               </span>
               <span className="bz-footer-link" onClick={() => setCurrentView('about')}>
-                About Service
+                {b.aboutService}
               </span>
               <span className="bz-footer-link" onClick={() => setCurrentView('contact')}>
-                Contact & Support
+                {b.contactSupport}
               </span>
             </div>
           </div>
 
           <div>
-            <div className="bz-footer-title">For Sourcing & Supply</div>
+            <div className="bz-footer-title">{b.sourcingSupply}</div>
             <div className="bz-footer-links">
               <span className="bz-footer-link" onClick={() => setIsRequestModalOpen(true)}>
-                Request a Product
+                {b.requestProduct}
               </span>
               <span className="bz-footer-link" onClick={() => setIsSellerModalOpen(true)}>
-                Register as a Supplier
+                {b.registerSupplier}
               </span>
               <span className="bz-footer-link" onClick={() => setCurrentView('my-requests')}>
-                My Requests & Tracking
+                {b.myRequestsTracking}
               </span>
               <span className="bz-footer-link" onClick={() => setCurrentView('my-products')}>
-                My Registered Products
+                {b.myRegisteredProducts}
               </span>
               <span className="bz-footer-link" onClick={onNavigateHome}>
-                Kissan Mithar Home
+                {b.kissanMitharHome}
               </span>
             </div>
           </div>
 
           <div>
-            <div className="bz-footer-title">Kissan Mithar Operations</div>
+            <div className="bz-footer-title">{b.kissanMitharOperations}</div>
             <p style={{ color: '#94a3b8', fontSize: '13.5px', lineHeight: 1.6 }}>
-              Central Operations Desk:
+              {b.centralOperationsDesk}
               <br />
-              Telangana & Andhra Pradesh Agricultural Supply Networks
+              {b.telanganaAndhraPradeshAgriculturalSupply}
               <br />
-              Support hours: Mon - Sat, 9:00 AM - 7:00 PM IST
+              {b.supportHoursMonSat9}
             </p>
             <div style={{ marginTop: 12 }}>
               <span
                 style={{ color: '#52b788', fontSize: '13px', cursor: 'pointer', fontWeight: 600 }}
                 onClick={onAdminLogin}
               >
-                Authorized Staff Access →
+                {b.authorizedStaffAccess} →
               </span>
             </div>
           </div>
@@ -1011,9 +1057,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             © {new Date().getFullYear()} Kissan Mithar. All rights reserved. Agri Bazaar is an internal managed supply service.
           </div>
           <div style={{ display: 'flex', gap: 20 }}>
-            <span>Privacy Policy</span>
-            <span>Terms of Service</span>
-            <span>Managed Sourcing Standards</span>
+            <span>{b.privacyPolicy}</span>
+            <span>{b.termsService}</span>
+            <span>{b.managedSourcingStandards}</span>
           </div>
         </div>
       </footer>
@@ -1025,7 +1071,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <div className="bz-modal-backdrop" onClick={() => setIsRequestModalOpen(false)}>
           <div className="bz-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="bz-modal-header">
-              <div className="bz-modal-title">Request an Agricultural Product</div>
+              <div className="bz-modal-title">{b.requestAgriculturalProduct}</div>
               <button
                 className="bz-modal-close-btn"
                 onClick={() => setIsRequestModalOpen(false)}
@@ -1051,19 +1097,19 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 >
                   <Info size={18} style={{ flexShrink: 0 }} />
                   <span>
-                    <strong>Managed Sourcing:</strong> Kissan Mithar will verify registered suppliers, physically inspect produce quality, and coordinate delivery to your destination.
+                    <strong>{b.managedSourcing2}</strong> {b.managedSourcingNote}
                   </span>
                 </div>
 
                 {/* Product Name (Required) */}
                 <div className="bz-form-group">
                   <label className="bz-form-label">
-                    Product Name <span className="req">*</span>
+                    {b.labelProductName} <span className="req">*</span>
                   </label>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="e.g. Lemon, Tomato, Red Chillies, Paddy, Mango"
+                    placeholder={b.eGLemonTomatoRed}
                     required
                     value={requestFormData.productName}
                     onChange={(e) =>
@@ -1075,12 +1121,12 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {/* Variety (Optional) */}
                 <div className="bz-form-group">
                   <label className="bz-form-label">
-                    Variety (Optional)
+                    {b.varietyOptional}
                   </label>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="e.g. Kagzi, BPT 5204, Alphonso, Guntur Sannam"
+                    placeholder={b.eGKagziBpt5204}
                     value={requestFormData.variety}
                     onChange={(e) =>
                       setRequestFormData({ ...requestFormData, variety: e.target.value })
@@ -1092,7 +1138,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
                   <div className="bz-form-group">
                     <label className="bz-form-label">
-                      Required Quantity (Fixed) <span className="req">*</span>
+                      {b.labelRequiredQuantityFixed} <span className="req">*</span>
                     </label>
                     <input
                       type="number"
@@ -1110,7 +1156,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
                   <div className="bz-form-group">
                     <label className="bz-form-label">
-                      Quantity Unit <span className="req">*</span>
+                      {b.labelQuantityUnit} <span className="req">*</span>
                     </label>
                     <select
                       className="bz-select"
@@ -1121,7 +1167,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     >
                       {QUANTITY_UNITS.map((u) => (
                         <option key={u} value={u}>
-                          {u}
+                          {unitLabel(u)}
                         </option>
                       ))}
                     </select>
@@ -1132,7 +1178,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
                   <div className="bz-form-group">
                     <label className="bz-form-label">
-                      Expected Price (Optional)
+                      {b.expectedPriceOptional}
                     </label>
                     <input
                       type="number"
@@ -1148,7 +1194,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   </div>
 
                   <div className="bz-form-group">
-                    <label className="bz-form-label">Price Unit</label>
+                    <label className="bz-form-label">{b.priceUnit}</label>
                     <select
                       className="bz-select"
                       value={requestFormData.priceUnit}
@@ -1158,7 +1204,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     >
                       {PRICE_UNITS.map((p) => (
                         <option key={p} value={p}>
-                          {p}
+                          {unitLabel(p)}
                         </option>
                       ))}
                     </select>
@@ -1169,7 +1215,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 <div className="bz-form-group">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <label className="bz-form-label">
-                      Delivery Location / Destination <span className="req">*</span>
+                      {b.labelDeliveryLocationDestination} <span className="req">*</span>
                     </label>
                     <button
                       type="button"
@@ -1186,13 +1232,13 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                       }}
                       onClick={() => handleDetectLocation('buyer')}
                     >
-                      <Compass size={14} /> Use Current Location
+                      <Compass size={14} /> {b.useCurrentLocation}
                     </button>
                   </div>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="Enter city, mandi, village, or warehouse address"
+                    placeholder={b.enterCityMandiVillageWarehouse}
                     required
                     value={requestFormData.locationName}
                     onChange={(e) =>
@@ -1203,11 +1249,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <div className="bz-form-group">
-                    <label className="bz-form-label">District</label>
+                    <label className="bz-form-label">{b.district}</label>
                     <input
                       type="text"
                       className="bz-input"
-                      placeholder="e.g. Rangareddy"
+                      placeholder={b.eGRangareddy}
                       value={requestFormData.district}
                       onChange={(e) =>
                         setRequestFormData({ ...requestFormData, district: e.target.value })
@@ -1215,11 +1261,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     />
                   </div>
                   <div className="bz-form-group">
-                    <label className="bz-form-label">State</label>
+                    <label className="bz-form-label">{b.state}</label>
                     <input
                       type="text"
                       className="bz-input"
-                      placeholder="e.g. Telangana"
+                      placeholder={b.eGTelangana}
                       value={requestFormData.state}
                       onChange={(e) =>
                         setRequestFormData({ ...requestFormData, state: e.target.value })
@@ -1231,12 +1277,12 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {/* Contact Phone Number */}
                 <div className="bz-form-group">
                   <label className="bz-form-label">
-                    Contact Phone Number <span className="req">*</span>
+                    {b.labelContactPhoneNumber} <span className="req">*</span>
                   </label>
                   <input
                     type="tel"
                     className="bz-input"
-                    placeholder="10-digit mobile number"
+                    placeholder={b.n10DigitMobileNumber}
                     required
                     value={requestFormData.phoneNumber}
                     onChange={(e) =>
@@ -1244,17 +1290,17 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     }
                   />
                   <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                    Your contact is strictly kept confidential with Kissan Mithar and never shared publicly.
+                    {b.contactStrictlyKeptConfidentialKissan}
                   </span>
                 </div>
 
                 {/* Reference Photos */}
                 <div className="bz-form-group">
-                  <label className="bz-form-label">Reference Photos (Optional)</label>
+                  <label className="bz-form-label">{b.referencePhotosOptional}</label>
                   <div className="bz-photo-upload-grid">
                     {requestFormData.photos.map((p, idx) => (
                       <div key={idx} className="bz-photo-preview-item">
-                        <img src={p} alt={`Produce reference ${idx + 1}`} />
+                        <img src={p} alt={fmt(b.produceReferenceN, { n: idx + 1 })} />
                         <button
                           type="button"
                           className="bz-photo-remove-btn"
@@ -1272,7 +1318,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     {requestFormData.photos.length < 4 && (
                       <label className="bz-upload-trigger-box">
                         <Upload size={18} />
-                        <span>Add Photo</span>
+                        <span>{b.addPhoto}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1291,14 +1337,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   className="bz-btn-pill bz-btn-ghost"
                   onClick={() => setIsRequestModalOpen(false)}
                 >
-                  Cancel
+                  {b.cancel}
                 </button>
                 <button
                   type="submit"
                   className="bz-btn-pill bz-btn-primary"
                   disabled={submittingRequest}
                 >
-                  {submittingRequest ? 'Submitting Request...' : 'Submit Sourcing Request'}
+                  {submittingRequest ? b.submittingRequest : b.submitSourcingRequest}
                 </button>
               </div>
             </form>
@@ -1328,7 +1374,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 >
                   <CheckCircle2 size={24} />
                 </div>
-                <div className="bz-modal-title">Request Received</div>
+                <div className="bz-modal-title">{b.requestReceived}</div>
               </div>
               <button className="bz-modal-close-btn" onClick={() => setRequestConfirmedData(null)}>
                 <X size={20} />
@@ -1337,11 +1383,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
             <div className="bz-modal-body" style={{ paddingTop: 16 }}>
               <p style={{ fontSize: '15px', color: '#475569', lineHeight: 1.5 }}>
-                Your product request for{' '}
+                {b.yourRequestFor}{' '}
                 <strong style={{ color: '#1b4332' }}>
-                  {requestConfirmedData.requiredQuantity} {requestConfirmedData.quantityUnit} of {requestConfirmedData.productName}
+                  {fmt(b.qtyOfProduct, { qty: requestConfirmedData.requiredQuantity, unit: unitLabel(requestConfirmedData.quantityUnit), product: requestConfirmedData.productName })}
                 </strong>{' '}
-                has been submitted to Kissan Mithar Agri Bazaar.
+                {b.hasBeenSubmitted}
               </p>
 
               <div
@@ -1356,27 +1402,27 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: '#64748b' }}>Request ID:</span>
+                  <span style={{ color: '#64748b' }}>{b.requestId}</span>
                   <span style={{ fontWeight: 700, fontFamily: 'monospace' }}>
                     {requestConfirmedData.id.slice(0, 13)}...
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: '#64748b' }}>Status:</span>
+                  <span style={{ color: '#64748b' }}>{b.status}</span>
                   {renderStatusBadge(requestConfirmedData.status)}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: '#64748b' }}>Delivery Location:</span>
-                  <span style={{ fontWeight: 600 }}>{requestConfirmedData.locationName || 'Specified'}</span>
+                  <span style={{ color: '#64748b' }}>{b.deliveryLocation}</span>
+                  <span style={{ fontWeight: 600 }}>{requestConfirmedData.locationName || b.specified}</span>
                 </div>
               </div>
 
               <div style={{ fontSize: '13.5px', color: '#334155' }}>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>Next Steps:</div>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{b.nextSteps}</div>
                 <ol style={{ paddingLeft: 20, margin: 0, lineHeight: 1.6 }}>
-                  <li>Our sourcing team matches suitable growers and suppliers.</li>
-                  <li>Agronomists verify availability, quality, and quantity.</li>
-                  <li>We coordinate final commercial confirmation and dispatch.</li>
+                  <li>{b.sourcingTeamMatchesSuitableGrowers}</li>
+                  <li>{b.agronomistsVerifyAvailabilityQualityQuantity}</li>
+                  <li>{b.coordinateFinalCommercialConfirmationDispatch}</li>
                 </ol>
               </div>
             </div>
@@ -1390,7 +1436,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   setCurrentView('my-requests');
                 }}
               >
-                Track Request Status
+                {b.trackRequestStatus}
               </button>
             </div>
           </div>
@@ -1405,7 +1451,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           <div className="bz-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="bz-modal-header">
               <div className="bz-modal-title">
-                {sellerFormData.id ? 'Edit Supplier Product' : 'Register as an Agricultural Supplier'}
+                {sellerFormData.id ? b.editSupplierProduct : b.registerAsAgriculturalSupplier}
               </div>
               <button className="bz-modal-close-btn" onClick={() => setIsSellerModalOpen(false)}>
                 <X size={20} />
@@ -1424,16 +1470,16 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     color: '#6b4c35',
                   }}
                 >
-                  Register the produce you have available. When buyers submit matching requests, Kissan Mithar will contact you directly to verify and procure. No buyer-seller chat or spam calls.
+                  {b.registerProduceHaveAvailableWhen}
                 </div>
 
                 {/* Product Name (Optional text) */}
                 <div className="bz-form-group">
-                  <label className="bz-form-label">Product Name</label>
+                  <label className="bz-form-label">{b.productName}</label>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="e.g. Lemon, Tomato, Pomegranate, Onion, Paddy"
+                    placeholder={b.eGLemonTomatoPomegranate}
                     value={sellerFormData.productName}
                     onChange={(e) =>
                       setSellerFormData({ ...sellerFormData, productName: e.target.value })
@@ -1443,11 +1489,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
                 {/* Variety (Optional text) */}
                 <div className="bz-form-group">
-                  <label className="bz-form-label">Variety (Optional)</label>
+                  <label className="bz-form-label">{b.varietyOptional}</label>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="e.g. Balaji, Bhagwa, Sona Masoori, Shahi"
+                    placeholder={b.eGBalajiBhagwaSona}
                     value={sellerFormData.variety}
                     onChange={(e) =>
                       setSellerFormData({ ...sellerFormData, variety: e.target.value })
@@ -1458,7 +1504,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {/* Min & Max Available Quantity Range */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
                   <div className="bz-form-group">
-                    <label className="bz-form-label">Min Available Qty</label>
+                    <label className="bz-form-label">{b.minAvailableQty}</label>
                     <input
                       type="number"
                       step="any"
@@ -1473,7 +1519,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   </div>
 
                   <div className="bz-form-group">
-                    <label className="bz-form-label">Max Available Qty</label>
+                    <label className="bz-form-label">{b.maxAvailableQty}</label>
                     <input
                       type="number"
                       step="any"
@@ -1488,7 +1534,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   </div>
 
                   <div className="bz-form-group">
-                    <label className="bz-form-label">Quantity Unit</label>
+                    <label className="bz-form-label">{b.quantityUnit}</label>
                     <select
                       className="bz-select"
                       value={sellerFormData.quantityUnit}
@@ -1498,7 +1544,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     >
                       {QUANTITY_UNITS.map((u) => (
                         <option key={u} value={u}>
-                          {u}
+                          {unitLabel(u)}
                         </option>
                       ))}
                     </select>
@@ -1508,7 +1554,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {/* Price & Unit (Optional) */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
                   <div className="bz-form-group">
-                    <label className="bz-form-label">Expected Price (Optional)</label>
+                    <label className="bz-form-label">{b.expectedPriceOptional}</label>
                     <input
                       type="number"
                       step="any"
@@ -1523,7 +1569,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   </div>
 
                   <div className="bz-form-group">
-                    <label className="bz-form-label">Price Unit</label>
+                    <label className="bz-form-label">{b.priceUnit}</label>
                     <select
                       className="bz-select"
                       value={sellerFormData.priceUnit}
@@ -1533,7 +1579,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     >
                       {PRICE_UNITS.map((p) => (
                         <option key={p} value={p}>
-                          {p}
+                          {unitLabel(p)}
                         </option>
                       ))}
                     </select>
@@ -1543,7 +1589,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {/* Location */}
                 <div className="bz-form-group">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label className="bz-form-label">Farm / Warehouse Location</label>
+                    <label className="bz-form-label">{b.farmWarehouseLocation}</label>
                     <button
                       type="button"
                       style={{
@@ -1559,13 +1605,13 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                       }}
                       onClick={() => handleDetectLocation('seller')}
                     >
-                      <Compass size={14} /> Detect Current Location
+                      <Compass size={14} /> {b.detectCurrentLocation}
                     </button>
                   </div>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="Enter village, mandal, district or address"
+                    placeholder={b.enterVillageMandalDistrictAddress}
                     value={sellerFormData.locationName}
                     onChange={(e) =>
                       setSellerFormData({ ...sellerFormData, locationName: e.target.value })
@@ -1575,11 +1621,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <div className="bz-form-group">
-                    <label className="bz-form-label">District</label>
+                    <label className="bz-form-label">{b.district}</label>
                     <input
                       type="text"
                       className="bz-input"
-                      placeholder="e.g. Nalgonda"
+                      placeholder={b.eGNalgonda}
                       value={sellerFormData.district}
                       onChange={(e) =>
                         setSellerFormData({ ...sellerFormData, district: e.target.value })
@@ -1587,11 +1633,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     />
                   </div>
                   <div className="bz-form-group">
-                    <label className="bz-form-label">State</label>
+                    <label className="bz-form-label">{b.state}</label>
                     <input
                       type="text"
                       className="bz-input"
-                      placeholder="e.g. Telangana"
+                      placeholder={b.eGTelangana}
                       value={sellerFormData.state}
                       onChange={(e) =>
                         setSellerFormData({ ...sellerFormData, state: e.target.value })
@@ -1603,12 +1649,12 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {/* Contact Phone */}
                 <div className="bz-form-group">
                   <label className="bz-form-label">
-                    Contact Phone Number <span className="req">*</span>
+                    {b.labelContactPhoneNumber} <span className="req">*</span>
                   </label>
                   <input
                     type="tel"
                     className="bz-input"
-                    placeholder="10-digit mobile number"
+                    placeholder={b.n10DigitMobileNumber}
                     required
                     value={sellerFormData.phoneNumber}
                     onChange={(e) =>
@@ -1616,17 +1662,17 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     }
                   />
                   <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                    Strictly confidential. Only Kissan Mithar internal sourcing staff will contact you.
+                    {b.strictlyConfidentialOnlyKissanMithar}
                   </span>
                 </div>
 
                 {/* Product Photos */}
                 <div className="bz-form-group">
-                  <label className="bz-form-label">Product / Harvest Photos</label>
+                  <label className="bz-form-label">{b.productHarvestPhotos}</label>
                   <div className="bz-photo-upload-grid">
                     {sellerFormData.photos.map((p, idx) => (
                       <div key={idx} className="bz-photo-preview-item">
-                        <img src={p} alt={`Product ${idx + 1}`} />
+                        <img src={p} alt={fmt(b.productPhotoN, { n: idx + 1 })} />
                         <button
                           type="button"
                           className="bz-photo-remove-btn"
@@ -1644,7 +1690,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     {sellerFormData.photos.length < 4 && (
                       <label className="bz-upload-trigger-box">
                         <Upload size={18} />
-                        <span>Add Photo</span>
+                        <span>{b.addPhoto}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1663,14 +1709,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   className="bz-btn-pill bz-btn-ghost"
                   onClick={() => setIsSellerModalOpen(false)}
                 >
-                  Cancel
+                  {b.cancel}
                 </button>
                 <button
                   type="submit"
                   className="bz-btn-pill bz-btn-primary"
                   disabled={submittingSeller}
                 >
-                  {submittingSeller ? 'Saving...' : sellerFormData.id ? 'Update Listing' : 'Register Produce'}
+                  {submittingSeller ? b.saving : sellerFormData.id ? b.updateListing : b.registerProduce}
                 </button>
               </div>
             </form>
@@ -1686,7 +1732,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           <div className="bz-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="bz-modal-header">
               <div className="bz-modal-title">
-                {selectedListingDetail.productName || 'Agricultural Produce'}
+                {selectedListingDetail.productName || b.agriculturalProduce}
               </div>
               <button className="bz-modal-close-btn" onClick={() => setSelectedListingDetail(null)}>
                 <X size={20} />
@@ -1714,14 +1760,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
                 <span className="bz-product-badge">
-                  {selectedListingDetail.status || 'Available'}
+                  {selectedListingDetail.status || b.available}
                 </span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
                   <h3 style={{ fontSize: '22px', fontWeight: 800, color: '#1b4332', margin: 0 }}>
-                    {selectedListingDetail.productName || 'Agricultural Produce'}
+                    {selectedListingDetail.productName || b.agriculturalProduce}
                   </h3>
                   {selectedListingDetail.variety && (
                     <div style={{ fontSize: '15px', color: '#b07d62', fontWeight: 600, marginTop: 4 }}>
@@ -1737,11 +1783,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                         ₹ {selectedListingDetail.price.toLocaleString()}
                       </div>
                       <div style={{ fontSize: '12px', color: '#64748b' }}>
-                        {selectedListingDetail.priceUnit || 'per unit'}
+                        {selectedListingDetail.priceUnit || b.perUnit}
                       </div>
                     </div>
                   ) : (
-                    <div className="bz-price-unspec">Price to be confirmed upon inquiry</div>
+                    <div className="bz-price-unspec">{b.priceConfirmedUponInquiry}</div>
                   )}
                 </div>
               </div>
@@ -1759,34 +1805,34 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Available Volume</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>{b.availableVolume}</div>
                   <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#1e293b', marginTop: 2 }}>
                     {selectedListingDetail.minQuantity !== undefined || selectedListingDetail.maxQuantity !== undefined
-                      ? `${selectedListingDetail.minQuantity || 0} - ${selectedListingDetail.maxQuantity || 'Any'} ${selectedListingDetail.quantityUnit || ''}`
-                      : 'Volume to be verified'}
+                      ? `${selectedListingDetail.minQuantity || 0} - ${selectedListingDetail.maxQuantity || b.any} ${unitLabel(selectedListingDetail.quantityUnit)}`
+                      : b.volumeToBeVerified}
                   </div>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Sourcing Location</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>{b.sourcingLocation}</div>
                   <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#1e293b', marginTop: 2 }}>
                     {[selectedListingDetail.district, selectedListingDetail.state].filter(Boolean).join(', ') ||
                       selectedListingDetail.locationName ||
-                      'India'}
+                      b.india}
                   </div>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Supplier Status</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>{b.supplierStatus}</div>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: '#2d6a4f', marginTop: 2 }}>
-                    Verified Kissan Mithar Network
+                    {b.verifiedKissanMitharNetwork}
                   </div>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>Quality Verification</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>{b.qualityVerification}</div>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: '#2d6a4f', marginTop: 2 }}>
-                    On-Site Farm Gate Inspection
+                    {b.siteFarmGateInspection}
                   </div>
                 </div>
               </div>
@@ -1802,7 +1848,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   color: '#166534',
                 }}
               >
-                <strong>Managed Sourcing Policy:</strong> To protect buyers from quality inconsistencies and prevent middlemen inflation, Kissan Mithar manages procurement, quality verification, and transportation directly. Direct supplier phone numbers are kept private.
+                <strong>{b.managedSourcingPolicy}</strong> {b.managedSourcingPolicyNote}
               </div>
             </div>
 
@@ -1812,7 +1858,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 className="bz-btn-pill bz-btn-ghost"
                 onClick={() => setSelectedListingDetail(null)}
               >
-                Close
+                {b.close}
               </button>
               <button
                 type="button"
@@ -1830,7 +1876,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   setIsRequestModalOpen(true);
                 }}
               >
-                Request Kissan Mithar to Source This
+                {b.requestKissanMitharSource}
               </button>
             </div>
           </div>
@@ -1844,7 +1890,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <div className="bz-modal-backdrop" onClick={() => setIsAuthModalOpen(false)}>
           <div className="bz-modal-box" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
             <div className="bz-modal-header">
-              <div className="bz-modal-title">Track Orders & Listings</div>
+              <div className="bz-modal-title">{b.trackOrdersListings}</div>
               <button className="bz-modal-close-btn" onClick={() => setIsAuthModalOpen(false)}>
                 <X size={20} />
               </button>
@@ -1853,17 +1899,17 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             <form onSubmit={handleSavePhoneIdentity}>
               <div className="bz-modal-body">
                 <p style={{ fontSize: '14px', color: '#64748b', margin: 0 }}>
-                  Enter your mobile number to view and track your submitted product requests or supplier produce registrations.
+                  {b.enterMobileNumberViewTrack}
                 </p>
 
                 <div className="bz-form-group">
                   <label className="bz-form-label">
-                    Mobile Number <span className="req">*</span>
+                    {b.labelMobileNumber} <span className="req">*</span>
                   </label>
                   <input
                     type="tel"
                     className="bz-input"
-                    placeholder="10-digit mobile number"
+                    placeholder={b.n10DigitMobileNumber}
                     required
                     value={authPhoneInput}
                     onChange={(e) => setAuthPhoneInput(e.target.value)}
@@ -1871,11 +1917,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 </div>
 
                 <div className="bz-form-group">
-                  <label className="bz-form-label">Your Name (Optional)</label>
+                  <label className="bz-form-label">{b.nameOptional}</label>
                   <input
                     type="text"
                     className="bz-input"
-                    placeholder="e.g. Ramesh Kumar"
+                    placeholder={b.eGRameshKumar}
                     value={authNameInput}
                     onChange={(e) => setAuthNameInput(e.target.value)}
                   />
@@ -1888,10 +1934,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   className="bz-btn-pill bz-btn-ghost"
                   onClick={() => setIsAuthModalOpen(false)}
                 >
-                  Cancel
+                  {b.cancel}
                 </button>
                 <button type="submit" className="bz-btn-pill bz-btn-primary">
-                  Continue
+                  {b.continue}
                 </button>
               </div>
             </form>
@@ -1929,15 +1975,15 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             <div className="bz-hero-content">
               <div className="bz-pill-badge">
                 <Sparkles size={14} />
-                <span>Agricultural Products Sourcing & Supply</span>
+                <span>{b.agriculturalProductsSourcingSupply}</span>
               </div>
 
               <h1 className="bz-hero-headline">
-                Your Agricultural Needs, Sourced and Delivered.
+                {b.agriculturalNeedsSourcedDelivered}
               </h1>
 
               <p className="bz-hero-subtext">
-                From fresh fruits and vegetables to paddy, spices, nursery plants, and bulk agricultural produce, Agri Bazaar helps you source the products you need through Kissan Mithar.
+                {b.fromFreshFruitsVegetablesPaddy}
               </p>
 
               <div className="bz-hero-ctas">
@@ -1946,7 +1992,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   onClick={() => setIsRequestModalOpen(true)}
                 >
                   <Package size={16} />
-                  <span>Request a Product</span>
+                  <span>{b.requestProduct}</span>
                 </button>
 
                 <button
@@ -1954,13 +2000,13 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   onClick={() => setIsSellerModalOpen(true)}
                 >
                   <ShoppingBag size={16} />
-                  <span>Register as a Supplier</span>
+                  <span>{b.registerSupplier}</span>
                 </button>
               </div>
 
               <div className="bz-trust-strip">
                 <ShieldCheck size={18} />
-                <span>Managed sourcing. Supplier verification. Coordinated delivery.</span>
+                <span>{b.managedSourcingSupplierVerificationCoordinated}</span>
               </div>
             </div>
 
@@ -1968,15 +2014,15 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-hero-card-frame">
                 <img
                   src="/assets/services/crop-connect.png"
-                  alt="Agricultural Sourcing & Supply"
+                  alt={b.agriculturalSourcingSupply}
                   className="bz-hero-img-main"
                 />
                 <div className="bz-hero-badge-overlay">
                   <div>
-                    <div className="bz-overlay-label">Managed Supply Desk</div>
-                    <div className="bz-overlay-value">Farm Gate Quality Verified</div>
+                    <div className="bz-overlay-label">{b.managedSupplyDesk}</div>
+                    <div className="bz-overlay-value">{b.farmGateQualityVerified}</div>
                   </div>
-                  <span className="bz-badge bz-badge-sourcing">100% Coordinated</span>
+                  <span className="bz-badge bz-badge-sourcing">{b.n100Coordinated}</span>
                 </div>
               </div>
             </div>
@@ -1990,24 +2036,24 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div>
                 <div className="bz-quick-title">
                   <Package size={20} color="#2d6a4f" />
-                  <span>Quick Product Sourcing Request</span>
+                  <span>{b.quickProductSourcingRequest}</span>
                 </div>
                 <div className="bz-quick-subtitle">
-                  Tell us what you need and our procurement team coordinates suitable options.
+                  {b.tellUsWhatNeedProcurement}
                 </div>
               </div>
-              <span className="bz-badge bz-badge-review">No middleman fees</span>
+              <span className="bz-badge bz-badge-review">{b.noMiddlemanFees}</span>
             </div>
 
             <form onSubmit={handleContinueQuickRequest} className="bz-quick-form-grid">
               <div className="bz-form-group">
                 <label className="bz-form-label">
-                  Product Name <span className="req">*</span>
+                  {b.labelProductName} <span className="req">*</span>
                 </label>
                 <input
                   type="text"
                   className="bz-input"
-                  placeholder="e.g. Lemon, Paddy, Mango"
+                  placeholder={b.eGLemonPaddyMango}
                   required
                   value={quickForm.productName}
                   onChange={(e) => setQuickForm({ ...quickForm, productName: e.target.value })}
@@ -2016,7 +2062,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
 
               <div className="bz-form-group">
                 <label className="bz-form-label">
-                  Required Qty <span className="req">*</span>
+                  {b.labelRequiredQty} <span className="req">*</span>
                 </label>
                 <input
                   type="number"
@@ -2033,7 +2079,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               </div>
 
               <div className="bz-form-group">
-                <label className="bz-form-label">Unit</label>
+                <label className="bz-form-label">{b.unit}</label>
                 <select
                   className="bz-select"
                   value={quickForm.quantityUnit}
@@ -2043,18 +2089,18 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 >
                   {QUANTITY_UNITS.map((u) => (
                     <option key={u} value={u}>
-                      {u}
+                      {unitLabel(u)}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="bz-form-group bz-loc-group">
-                <label className="bz-form-label">Delivery Location</label>
+                <label className="bz-form-label">{b.deliveryLocation2}</label>
                 <input
                   type="text"
                   className="bz-input"
-                  placeholder="City or district"
+                  placeholder={b.cityDistrict}
                   value={quickForm.deliveryLocation}
                   onChange={(e) =>
                     setQuickForm({ ...quickForm, deliveryLocation: e.target.value })
@@ -2064,19 +2110,19 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   type="button"
                   className="bz-loc-btn"
                   onClick={() => handleDetectLocation('quick')}
-                  title="Detect Current GPS Location"
+                  title={b.detectCurrentGpsLocation}
                 >
                   <Compass size={16} />
                 </button>
               </div>
 
               <div className="bz-form-group">
-                <label className="bz-form-label">Expected Price</label>
+                <label className="bz-form-label">{b.expectedPrice}</label>
                 <input
                   type="number"
                   step="any"
                   className="bz-input"
-                  placeholder="Optional"
+                  placeholder={b.optional}
                   value={quickForm.expectedPrice}
                   onChange={(e) =>
                     setQuickForm({ ...quickForm, expectedPrice: e.target.value })
@@ -2090,7 +2136,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   className="bz-btn-pill bz-btn-primary"
                   style={{ width: '100%', height: 46 }}
                 >
-                  <span>Continue Request</span>
+                  <span>{b.continueRequest}</span>
                   <ArrowRight size={15} />
                 </button>
               </div>
@@ -2102,10 +2148,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <section className="bz-section">
           <div className="bz-section-header">
             <div className="bz-section-title-wrap">
-              <div className="bz-pill-badge">Registered Produce</div>
-              <h2 className="bz-section-title">Browse Available Agricultural Products</h2>
+              <div className="bz-pill-badge">{b.registeredProduce}</div>
+              <h2 className="bz-section-title">{b.browseAvailableAgriculturalProducts}</h2>
               <p className="bz-section-desc">
-                Discover active harvests and nursery stocks registered by verified growers in the Kissan Mithar network.
+                {b.discoverActiveHarvestsNurseryStocks}
               </p>
             </div>
 
@@ -2113,7 +2159,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               className="bz-btn-pill bz-btn-outline"
               onClick={() => setCurrentView('browse')}
             >
-              <span>View All Products</span>
+              <span>{b.viewAllProducts}</span>
               <ChevronRight size={16} />
             </button>
           </div>
@@ -2121,7 +2167,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           {/* Product Cards Grid */}
           {loadingListings ? (
             <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
-              Loading products from verified suppliers...
+              {b.loadingProductsFromVerifiedSuppliers}
             </div>
           ) : listings.length === 0 ? (
             <div
@@ -2135,16 +2181,16 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             >
               <Package size={36} color="#64748b" style={{ margin: '0 auto 12px' }} />
               <div style={{ fontSize: '18px', fontWeight: 700, color: '#1b4332' }}>
-                No product listings available right now
+                {b.noProductListingsAvailableRight}
               </div>
               <p style={{ color: '#64748b', fontSize: '14px', maxWidth: 460, margin: '8px auto 20px' }}>
-                You can still submit a custom sourcing request! Our procurement team will source it from our grower network.
+                {b.canStillSubmitCustomSourcing}
               </p>
               <button
                 className="bz-btn-pill bz-btn-primary"
                 onClick={() => setIsRequestModalOpen(true)}
               >
-                Submit Custom Sourcing Request
+                {b.submitCustomSourcingRequest}
               </button>
             </div>
           ) : (
@@ -2158,18 +2204,18 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                           ? listing.photos[0]
                           : '/assets/services/crop-connect.png'
                       }
-                      alt={listing.productName || 'Agricultural Produce'}
+                      alt={listing.productName || b.agriculturalProduce}
                       className="bz-product-card-img"
                     />
                     <span className="bz-product-badge">
-                      {listing.status || 'Available'}
+                      {listing.status || b.available}
                     </span>
                   </div>
 
                   <div className="bz-product-card-body">
                     <div className="bz-product-title-row">
                       <div className="bz-product-title">
-                        {listing.productName || 'Agricultural Produce'}
+                        {listing.productName || b.agriculturalProduce}
                       </div>
                     </div>
 
@@ -2181,8 +2227,8 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                       <Package size={15} />
                       <span>
                         {listing.minQuantity !== undefined || listing.maxQuantity !== undefined
-                          ? `${listing.minQuantity || 0} - ${listing.maxQuantity || 'Any'} ${listing.quantityUnit || ''}`
-                          : 'Availability to be confirmed'}
+                          ? `${listing.minQuantity || 0} - ${listing.maxQuantity || b.any} ${unitLabel(listing.quantityUnit)}`
+                          : b.availabilityToBeConfirmed}
                       </span>
                     </div>
 
@@ -2191,7 +2237,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                       <span>
                         {[listing.district, listing.state].filter(Boolean).join(', ') ||
                           listing.locationName ||
-                          'Verified Supplier Location'}
+                          b.verifiedSupplierLocation}
                       </span>
                     </div>
 
@@ -2205,7 +2251,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                             </span>
                           </div>
                         ) : (
-                          <div className="bz-price-unspec">Price not specified</div>
+                          <div className="bz-price-unspec">{b.priceNotSpecified}</div>
                         )}
                       </div>
 
@@ -2214,7 +2260,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                         style={{ padding: '6px 14px', fontSize: '13px' }}
                         onClick={() => setSelectedListingDetail(listing)}
                       >
-                        View Details
+                        {b.viewDetails}
                       </button>
                     </div>
                   </div>
@@ -2228,56 +2274,56 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <section className="bz-section" style={{ background: '#fbfaf6', borderRadius: 24 }}>
           <div className="bz-section-header">
             <div className="bz-section-title-wrap">
-              <div className="bz-pill-badge">Managed Operating Model</div>
-              <h2 className="bz-section-title">How Agri Bazaar Works</h2>
+              <div className="bz-pill-badge">{b.managedOperatingModel}</div>
+              <h2 className="bz-section-title">{b.howAgriBazaarWorks}</h2>
               <p className="bz-section-desc">
-                We handle the complete sourcing lifecycle so buyers get verified quality and growers receive fair value without middlemen uncertainty.
+                {b.handleCompleteSourcingLifecycleSo}
               </p>
             </div>
           </div>
 
           <div className="bz-how-it-works-grid">
             <div className="bz-step-card">
-              <span className="bz-step-number">STEP 01</span>
+              <span className="bz-step-number">{b.step01}</span>
               <div className="bz-step-icon-wrap">
                 <Package size={22} />
               </div>
-              <div className="bz-step-heading">Tell Us What You Need</div>
+              <div className="bz-step-heading">{b.tellUsWhatNeed}</div>
               <div className="bz-step-text">
-                Buyers submit a product request with the required quantity, product details, and delivery location.
+                {b.buyersSubmitProductRequestRequired}
               </div>
             </div>
 
             <div className="bz-step-card">
-              <span className="bz-step-number">STEP 02</span>
+              <span className="bz-step-number">{b.step02}</span>
               <div className="bz-step-icon-wrap">
                 <Search size={22} />
               </div>
-              <div className="bz-step-heading">We Find Suitable Suppliers</div>
+              <div className="bz-step-heading">{b.findSuitableSuppliers}</div>
               <div className="bz-step-text">
-                The Kissan Mithar team searches registered supplier listings and contacts potential suppliers.
+                {b.kissanMitharTeamSearchesRegistered}
               </div>
             </div>
 
             <div className="bz-step-card">
-              <span className="bz-step-number">STEP 03</span>
+              <span className="bz-step-number">{b.step03}</span>
               <div className="bz-step-icon-wrap">
                 <ShieldCheck size={22} />
               </div>
-              <div className="bz-step-heading">We Verify the Details</div>
+              <div className="bz-step-heading">{b.verifyDetails}</div>
               <div className="bz-step-text">
-                The team verifies availability, quantity, quality, and commercial terms at the farm gate.
+                {b.teamVerifiesAvailabilityQuantityQuality}
               </div>
             </div>
 
             <div className="bz-step-card">
-              <span className="bz-step-number">STEP 04</span>
+              <span className="bz-step-number">{b.step04}</span>
               <div className="bz-step-icon-wrap">
                 <Truck size={22} />
               </div>
-              <div className="bz-step-heading">We Coordinate Supply</div>
+              <div className="bz-step-heading">{b.coordinateSupply}</div>
               <div className="bz-step-text">
-                Kissan Mithar coordinates procurement and delivery according to the confirmed agreement.
+                {b.kissanMitharCoordinatesProcurementDelivery}
               </div>
             </div>
           </div>
@@ -2287,10 +2333,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <section className="bz-section">
           <div className="bz-section-header">
             <div className="bz-section-title-wrap">
-              <div className="bz-pill-badge">Service Advantages</div>
-              <h2 className="bz-section-title">Why Choose Agri Bazaar?</h2>
+              <div className="bz-pill-badge">{b.serviceAdvantages}</div>
+              <h2 className="bz-section-title">{b.whyChooseAgriBazaar}</h2>
               <p className="bz-section-desc">
-                Unlike open classifieds or unverified directories, our model provides human-supervised agricultural trade.
+                {b.unlikeOpenClassifiedsUnverifiedDirectories}
               </p>
             </div>
           </div>
@@ -2300,9 +2346,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-why-icon">
                 <ShieldCheck size={22} />
               </div>
-              <div className="bz-why-title">Managed Sourcing</div>
+              <div className="bz-why-title">{b.managedSourcing}</div>
               <div className="bz-why-text">
-                Direct coordination through Kissan Mithar's internal desk eliminates fraudulent listings and unconfirmed availability.
+                {b.directCoordinationThroughKissanMithar}
               </div>
             </div>
 
@@ -2310,9 +2356,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-why-icon">
                 <Layers size={22} />
               </div>
-              <div className="bz-why-title">Registered Supplier Network</div>
+              <div className="bz-why-title">{b.registeredSupplierNetwork}</div>
               <div className="bz-why-text">
-                Direct access to authentic farmers, orchard owners, and agricultural producers across Telangana and Andhra Pradesh.
+                {b.directAccessAuthenticFarmersOrchard}
               </div>
             </div>
 
@@ -2320,9 +2366,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-why-icon">
                 <Package size={22} />
               </div>
-              <div className="bz-why-title">Bulk & Custom Volume</div>
+              <div className="bz-why-title">{b.bulkCustomVolume}</div>
               <div className="bz-why-text">
-                Submit specific volume requirements from a few quintals to multi-tonne freight requirements.
+                {b.submitSpecificVolumeRequirementsFrom}
               </div>
             </div>
 
@@ -2330,9 +2376,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-why-icon">
                 <Sparkles size={22} />
               </div>
-              <div className="bz-why-title">Variety & Spec Matching</div>
+              <div className="bz-why-title">{b.varietySpecMatching}</div>
               <div className="bz-why-text">
-                Specify exact crop varieties, maturity grades, packaging specifications, and harvest timelines.
+                {b.specifyExactCropVarietiesMaturity}
               </div>
             </div>
 
@@ -2340,9 +2386,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-why-icon">
                 <MapPin size={22} />
               </div>
-              <div className="bz-why-title">Location-Aware Sourcing</div>
+              <div className="bz-why-title">{b.locationAwareSourcing}</div>
               <div className="bz-why-text">
-                Optimized matching based on geographical proximity to minimize freight transit time and transport costs.
+                {b.optimizedMatchingBasedGeographicalProximity}
               </div>
             </div>
 
@@ -2350,9 +2396,9 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               <div className="bz-why-icon">
                 <User size={22} />
               </div>
-              <div className="bz-why-title">Human Coordination</div>
+              <div className="bz-why-title">{b.humanCoordination}</div>
               <div className="bz-why-text">
-                Agricultural field coordinators physically inspect produce, verify moisture and size grades, and oversee dispatch.
+                {b.agriculturalFieldCoordinatorsPhysicallyInspect}
               </div>
             </div>
           </div>
@@ -2363,38 +2409,38 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           <div className="bz-bulk-box">
             <div>
               <div className="bz-pill-badge" style={{ background: 'rgba(255,255,255,0.15)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.3)' }}>
-                Commercial Sourcing
+                {b.commercialSourcing}
               </div>
               <h2 className="bz-bulk-title" style={{ marginTop: 14 }}>
-                Need Agricultural Products in Bulk?
+                {b.needProductsInBulk}
               </h2>
               <p className="bz-bulk-text">
-                Share your product specifications, required quantity, and delivery location. Our team will review your requirements and coordinate suitable sourcing options.
+                {b.shareProductSpecificationsRequiredQuantity}
               </p>
 
               <div className="bz-bulk-audiences">
-                <span className="bz-bulk-tag">Wholesalers & Traders</span>
-                <span className="bz-bulk-tag">Retail Chains</span>
-                <span className="bz-bulk-tag">Food Processors</span>
-                <span className="bz-bulk-tag">Hotels & Commercial Kitchens</span>
-                <span className="bz-bulk-tag">Distributors & Exporters</span>
-                <span className="bz-bulk-tag">Nursery Plantations</span>
+                <span className="bz-bulk-tag">{b.wholesalersTraders}</span>
+                <span className="bz-bulk-tag">{b.retailChains}</span>
+                <span className="bz-bulk-tag">{b.foodProcessors}</span>
+                <span className="bz-bulk-tag">{b.hotelsCommercialKitchens}</span>
+                <span className="bz-bulk-tag">{b.distributorsExporters}</span>
+                <span className="bz-bulk-tag">{b.nurseryPlantations}</span>
               </div>
             </div>
 
             <div className="bz-bulk-action-wrap">
               <div style={{ fontSize: '18px', fontWeight: 700, color: '#ffffff' }}>
-                Dedicated Sourcing Desk
+                {b.dedicatedSourcingDesk}
               </div>
               <div style={{ fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.5 }}>
-                Custom quotes, staggered fulfillment schedules, and single-point billing managed by Kissan Mithar.
+                {b.customQuotesStaggeredFulfillmentSchedules}
               </div>
               <button
                 className="bz-btn-pill bz-btn-primary"
                 style={{ background: '#52b788', color: '#0f2419', borderColor: '#52b788', width: '100%' }}
                 onClick={() => setIsRequestModalOpen(true)}
               >
-                <span>Submit a Bulk Request</span>
+                <span>{b.submitBulkRequest}</span>
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -2405,30 +2451,30 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <section className="bz-section">
           <div className="bz-supplier-invite">
             <div>
-              <div className="bz-pill-badge">Grower Partnership</div>
+              <div className="bz-pill-badge">{b.growerPartnership}</div>
               <h2 className="bz-section-title" style={{ marginTop: 12 }}>
-                Supply Through Agri Bazaar
+                {b.supplyThroughAgriBazaar}
               </h2>
               <p className="bz-section-desc">
-                Register the agricultural products you grow or supply so the Kissan Mithar team can consider them for relevant sourcing requests.
+                {b.registerAgriculturalProductsGrowSupply}
               </p>
 
               <div className="bz-supplier-list">
                 <div className="bz-supplier-item">
                   <CheckCircle2 size={18} />
-                  <span>Register your crops, fruits, and nursery produce</span>
+                  <span>{b.registerCropsFruitsNurseryProduce}</span>
                 </div>
                 <div className="bz-supplier-item">
                   <CheckCircle2 size={18} />
-                  <span>Maintain your available quantity range</span>
+                  <span>{b.maintainAvailableQuantityRange}</span>
                 </div>
                 <div className="bz-supplier-item">
                   <CheckCircle2 size={18} />
-                  <span>Update your prices and location anytime</span>
+                  <span>{b.updatePricesLocationAnytime}</span>
                 </div>
                 <div className="bz-supplier-item">
                   <CheckCircle2 size={18} />
-                  <span>Receive sourcing enquiries through managed workflow</span>
+                  <span>{b.receiveSourcingEnquiriesThroughManaged}</span>
                 </div>
               </div>
 
@@ -2437,14 +2483,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 onClick={() => setIsSellerModalOpen(true)}
               >
                 <ShoppingBag size={15} />
-                <span>Register as a Supplier</span>
+                <span>{b.registerSupplier}</span>
               </button>
             </div>
 
             <div style={{ borderRadius: 20, overflow: 'hidden', boxShadow: '0 12px 30px rgba(0,0,0,0.1)' }}>
               <img
                 src="/assets/From Seed to Sale_ Farming Journey.png"
-                alt="Farmer Harvest Sourcing"
+                alt={b.farmerHarvestSourcing}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               />
             </div>
@@ -2455,33 +2501,33 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <section className="bz-section" style={{ background: '#ffffff', borderRadius: 24, border: '1px solid #e2e8f0' }}>
           <div className="bz-section-header">
             <div className="bz-section-title-wrap">
-              <div className="bz-pill-badge">Trust & Quality Assurance</div>
-              <h2 className="bz-section-title">Transparent Verification & Fair Trade</h2>
+              <div className="bz-pill-badge">{b.trustQualityAssurance}</div>
+              <h2 className="bz-section-title">{b.transparentVerificationFairTrade}</h2>
               <p className="bz-section-desc">
-                We bridge the gap between farm gates and bulk consumers with scientific verification and accountability.
+                {b.bridgeGapBetweenFarmGates}
               </p>
             </div>
           </div>
 
           <div className="bz-why-grid">
             <div className="bz-why-card" style={{ background: '#fbfaf6' }}>
-              <div className="bz-why-title">Physical Farm Inspection</div>
+              <div className="bz-why-title">{b.physicalFarmInspection}</div>
               <div className="bz-why-text">
-                Before procurement agreements are finalized, Kissan Mithar agronomists inspect the crop on-site to verify condition, maturity, and pesticide safety.
+                {b.beforeProcurementAgreementsFinalizedKissan}
               </div>
             </div>
 
             <div className="bz-why-card" style={{ background: '#fbfaf6' }}>
-              <div className="bz-why-title">Certified Weighment</div>
+              <div className="bz-why-title">{b.certifiedWeighment}</div>
               <div className="bz-why-text">
-                Weighing and grading are conducted transparently at certified weighbridges or electronic scales with digital receipts for growers and buyers.
+                {b.weighingGradingConductedTransparentlyCertified}
               </div>
             </div>
 
             <div className="bz-why-card" style={{ background: '#fbfaf6' }}>
-              <div className="bz-why-title">Strict Privacy Guarantee</div>
+              <div className="bz-why-title">{b.strictPrivacyGuarantee}</div>
               <div className="bz-why-text">
-                Grower and buyer personal contact numbers are strictly guarded against marketing exploitation, cold calls, and predatory intermediaries.
+                {b.growerBuyerPersonalContactNumbers}
               </div>
             </div>
           </div>
@@ -2491,10 +2537,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <section className="bz-section">
           <div className="bz-section-header">
             <div className="bz-section-title-wrap">
-              <div className="bz-pill-badge">Common Questions</div>
-              <h2 className="bz-section-title">Frequently Asked Questions</h2>
+              <div className="bz-pill-badge">{b.commonQuestions}</div>
+              <h2 className="bz-section-title">{b.frequentlyAskedQuestions}</h2>
               <p className="bz-section-desc">
-                Everything you need to know about Agri Bazaar's managed agricultural sourcing service.
+                {b.everythingNeedKnowAboutAgri}
               </p>
             </div>
           </div>
@@ -2503,100 +2549,100 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>What is Agri Bazaar?</span>
+                <span>{b.whatAgriBazaar}</span>
               </div>
               <div className="bz-faq-answer">
-                Agri Bazaar is a managed agricultural product sourcing and supply service operated by Kissan Mithar. We identify suitable sellers, verify quantity and quality, coordinate fair pricing, and manage end-to-end delivery.
+                {b.agriBazaarManagedAgriculturalProduct}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>How can I request a product?</span>
+                <span>{b.howCanIRequestProduct}</span>
               </div>
               <div className="bz-faq-answer">
-                Click "Request a Product", enter the product name, required fixed quantity, quantity unit, and delivery location. Our team reviews your request and coordinates suitable suppliers.
+                {b.clickRequestProductEnterProduct}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>Can I request products in bulk?</span>
+                <span>{b.canIRequestProductsBulk}</span>
               </div>
               <div className="bz-faq-answer">
-                Yes. Agri Bazaar is specifically optimized for bulk and commercial requirements, catering to wholesalers, food processors, retail chains, and institutions.
+                {b.yesAgriBazaarSpecificallyOptimized}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>Can I request a product that is not currently listed?</span>
+                <span>{b.canIRequestProductNot}</span>
               </div>
               <div className="bz-faq-answer">
-                Yes! You can request any agricultural produce, spice, grain, fruit, vegetable, or nursery plant. Our sourcing team taps our extensive grower network across rural regions to source it for you.
+                {b.yesCanRequestAnyAgricultural}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>How can I register as a supplier?</span>
+                <span>{b.howCanIRegisterSupplier}</span>
               </div>
               <div className="bz-faq-answer">
-                Click "Register as a Supplier" and provide your available product name, variety, min-max quantity range, expected price, and farm location.
+                {b.clickRegisterSupplierProvideAvailable}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>Can sellers update product quantities and prices?</span>
+                <span>{b.canSellersUpdateProductQuantities}</span>
               </div>
               <div className="bz-faq-answer">
-                Yes. Sellers can view and edit their registered produce under the "For Suppliers" tab to adjust available volumes, prices, or harvest status.
+                {b.yesSellersCanViewEdit}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>How does Kissan Mithar coordinate sourcing?</span>
+                <span>{b.howDoesKissanMitharCoordinate}</span>
               </div>
               <div className="bz-faq-answer">
-                Our central desk evaluates supplier proximity, variety specs, and volume. Field coordinators inspect the crop at the farm gate, verify quantity, and organize transport logistics.
+                {b.centralDeskEvaluatesSupplierProximity}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>How can I track my requests?</span>
+                <span>{b.howCanITrackMy}</span>
               </div>
               <div className="bz-faq-answer">
-                You can track your requests under the "My Requests" tab with our live 9-stage status timeline, from initial submission through verification, procurement, and final delivery.
+                {b.canTrackRequestsUnderMy}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>Are product availability and prices guaranteed?</span>
+                <span>{b.productAvailabilityPricesGuaranteed}</span>
               </div>
               <div className="bz-faq-answer">
-                Product availability is confirmed once our agronomists complete on-site verification. Prices are finalized transparently upon agreed commercial terms before dispatch.
+                {b.productAvailabilityConfirmedOnceAgronomists}
               </div>
             </div>
 
             <div className="bz-faq-item">
               <div className="bz-faq-question">
                 <HelpCircle size={18} color="#2d6a4f" />
-                <span>How do I contact the Kissan Mithar team?</span>
+                <span>{b.howDoIContactKissan}</span>
               </div>
               <div className="bz-faq-answer">
-                You can reach our Agri Bazaar coordination desk through the Contact page or via Kissan Mithar's support channels during standard operations hours.
+                {b.canReachAgriBazaarCoordination}
               </div>
             </div>
           </div>
@@ -2613,10 +2659,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <main className="bz-section">
         <div className="bz-section-header">
           <div className="bz-section-title-wrap">
-            <div className="bz-pill-badge">Agricultural Catalog</div>
-            <h1 className="bz-section-title">Browse Available Products</h1>
+            <div className="bz-pill-badge">{b.agriculturalCatalog}</div>
+            <h1 className="bz-section-title">{b.browseAvailableProducts}</h1>
             <p className="bz-section-desc">
-              Search real agricultural produce listings registered by verified suppliers across the Kissan Mithar network.
+              {b.searchRealAgriculturalProduceListings}
             </p>
           </div>
 
@@ -2625,7 +2671,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             onClick={() => setIsRequestModalOpen(true)}
           >
             <Package size={15} />
-            <span>Request Specific Product</span>
+            <span>{b.requestSpecificProduct}</span>
           </button>
         </div>
 
@@ -2636,7 +2682,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             <input
               type="text"
               className="bz-search-input"
-              placeholder="Search by product name, variety, or location..."
+              placeholder={b.searchProductNameVarietyLocation}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -2649,7 +2695,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               value={selectedStateFilter}
               onChange={(e) => setSelectedStateFilter(e.target.value)}
             >
-              <option value="">All States / Regions</option>
+              <option value="">{b.allStatesRegions}</option>
               {availableStates.map((st) => (
                 <option key={st} value={st}>
                   {st}
@@ -2662,7 +2708,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         {/* Results */}
         {loadingListings ? (
           <div style={{ textAlign: 'center', padding: '80px 0', color: '#64748b' }}>
-            Loading agricultural products...
+            {b.loadingAgriculturalProducts}
           </div>
         ) : listings.length === 0 ? (
           <div
@@ -2676,16 +2722,16 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           >
             <Package size={40} color="#64748b" style={{ margin: '0 auto 12px' }} />
             <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1b4332' }}>
-              No products found matching your search
+              {b.noProductsFoundMatchingSearch}
             </h3>
             <p style={{ color: '#64748b', fontSize: '14px', maxWidth: 440, margin: '8px auto 20px' }}>
-              Don't worry! Submit your required product and quantity, and Kissan Mithar will source it directly.
+              {b.donTWorrySubmitRequired}
             </p>
             <button
               className="bz-btn-pill bz-btn-primary"
               onClick={() => setIsRequestModalOpen(true)}
             >
-              Request Kissan Mithar to Source This
+              {b.requestKissanMitharSource}
             </button>
           </div>
         ) : (
@@ -2699,18 +2745,18 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                         ? listing.photos[0]
                         : '/assets/services/crop-connect.png'
                     }
-                    alt={listing.productName || 'Agricultural Produce'}
+                    alt={listing.productName || b.agriculturalProduce}
                     className="bz-product-card-img"
                   />
                   <span className="bz-product-badge">
-                    {listing.status || 'Available'}
+                    {listing.status || b.available}
                   </span>
                 </div>
 
                 <div className="bz-product-card-body">
                   <div className="bz-product-title-row">
                     <div className="bz-product-title">
-                      {listing.productName || 'Agricultural Produce'}
+                      {listing.productName || b.agriculturalProduce}
                     </div>
                   </div>
 
@@ -2722,8 +2768,8 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     <Package size={15} />
                     <span>
                       {listing.minQuantity !== undefined || listing.maxQuantity !== undefined
-                        ? `${listing.minQuantity || 0} - ${listing.maxQuantity || 'Any'} ${listing.quantityUnit || ''}`
-                        : 'Availability to be confirmed'}
+                        ? `${listing.minQuantity || 0} - ${listing.maxQuantity || b.any} ${unitLabel(listing.quantityUnit)}`
+                        : b.availabilityToBeConfirmed}
                     </span>
                   </div>
 
@@ -2732,7 +2778,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     <span>
                       {[listing.district, listing.state].filter(Boolean).join(', ') ||
                         listing.locationName ||
-                        'Verified Supplier Location'}
+                        b.verifiedSupplierLocation}
                     </span>
                   </div>
 
@@ -2746,7 +2792,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                           </span>
                         </div>
                       ) : (
-                        <div className="bz-price-unspec">Price not specified</div>
+                        <div className="bz-price-unspec">{b.priceNotSpecified}</div>
                       )}
                     </div>
 
@@ -2755,7 +2801,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                       style={{ padding: '6px 14px', fontSize: '13px' }}
                       onClick={() => setSelectedListingDetail(listing)}
                     >
-                      View Details
+                      {b.viewDetails}
                     </button>
                   </div>
                 </div>
@@ -2775,10 +2821,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <main className="bz-section">
         <div className="bz-section-header">
           <div className="bz-section-title-wrap">
-            <div className="bz-pill-badge">Buyer Operations</div>
-            <h1 className="bz-section-title">My Product Requests & Tracking</h1>
+            <div className="bz-pill-badge">{b.buyerOperations}</div>
+            <h1 className="bz-section-title">{b.myProductRequestsTracking}</h1>
             <p className="bz-section-desc">
-              Track the live 9-stage status of your agricultural product sourcing requests managed by Kissan Mithar.
+              {b.trackLive9StageStatus}
             </p>
           </div>
 
@@ -2788,14 +2834,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               onClick={() => setIsAuthModalOpen(true)}
             >
               <Phone size={14} />
-              <span>{userPhone ? `Phone: ${userPhone}` : 'Enter Phone Number'}</span>
+              <span>{userPhone ? fmt(b.phoneLabel, { phone: userPhone }) : b.enterPhoneNumber}</span>
             </button>
             <button
               className="bz-btn-pill bz-btn-primary"
               onClick={() => setIsRequestModalOpen(true)}
             >
               <Plus size={15} />
-              <span>New Request</span>
+              <span>{b.newRequest}</span>
             </button>
           </div>
         </div>
@@ -2812,7 +2858,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                   {renderStatusBadge(selectedTrackingRequest.status)}
                 </div>
                 <div style={{ fontSize: '13px', color: '#64748b', marginTop: 4 }}>
-                  Request ID: <span style={{ fontFamily: 'monospace' }}>{selectedTrackingRequest.id}</span> • Submitted on{' '}
+                  {b.requestIdLabel} <span style={{ fontFamily: 'monospace' }}>{selectedTrackingRequest.id}</span> • {b.submittedOn}{' '}
                   {new Date(selectedTrackingRequest.createdAt).toLocaleDateString()}
                 </div>
               </div>
@@ -2824,14 +2870,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
                     onClick={() => handleCancelRequest(selectedTrackingRequest.id)}
                   >
-                    Cancel Request
+                    {b.cancelRequest}
                   </button>
                 )}
                 <button
                   className="bz-btn-pill bz-btn-ghost"
                   onClick={() => setSelectedTrackingRequest(null)}
                 >
-                  Close Tracking
+                  {b.closeTracking}
                 </button>
               </div>
             </div>
@@ -2850,33 +2896,33 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               }}
             >
               <div>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>Required Quantity</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>{b.requiredQuantity}</div>
                 <div style={{ fontSize: '16px', fontWeight: 700, color: '#1e293b' }}>
-                  {selectedTrackingRequest.requiredQuantity} {selectedTrackingRequest.quantityUnit}
+                  {selectedTrackingRequest.requiredQuantity} {unitLabel(selectedTrackingRequest.quantityUnit)}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>Delivery Destination</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>{b.deliveryDestination}</div>
                 <div style={{ fontSize: '14.5px', fontWeight: 600, color: '#1e293b' }}>
-                  {selectedTrackingRequest.locationName || 'Specified Destination'}
+                  {selectedTrackingRequest.locationName || b.specifiedDestination}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>Expected Budget</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>{b.expectedBudget}</div>
                 <div style={{ fontSize: '14.5px', fontWeight: 600, color: '#1e293b' }}>
                   {selectedTrackingRequest.expectedPrice
                     ? `₹ ${selectedTrackingRequest.expectedPrice.toLocaleString()} ${selectedTrackingRequest.priceUnit || ''}`
-                    : 'Open Quote'}
+                    : b.openQuote}
                 </div>
               </div>
 
               {selectedTrackingRequest.verifiedQuantity && (
                 <div>
-                  <div style={{ fontSize: '12px', color: '#15803d', fontWeight: 600 }}>Verified Lot Quantity</div>
+                  <div style={{ fontSize: '12px', color: '#15803d', fontWeight: 600 }}>{b.verifiedLotQuantity}</div>
                   <div style={{ fontSize: '16px', fontWeight: 700, color: '#15803d' }}>
-                    {selectedTrackingRequest.verifiedQuantity} {selectedTrackingRequest.quantityUnit}
+                    {selectedTrackingRequest.verifiedQuantity} {unitLabel(selectedTrackingRequest.quantityUnit)}
                   </div>
                 </div>
               )}
@@ -2885,7 +2931,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             {/* 9-Stage Status Stepper */}
             <div style={{ marginTop: 24 }}>
               <div style={{ fontSize: '15px', fontWeight: 700, color: '#1b4332', marginBottom: 12 }}>
-                Sourcing Progress & Fulfilment Timeline
+                {b.sourcingProgressFulfilmentTimeline}
               </div>
 
               {selectedTrackingRequest.status === 'CANCELLED' ? (
@@ -2899,7 +2945,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     fontSize: '14px',
                   }}
                 >
-                  This request has been cancelled. If you still need this product, please submit a new request.
+                  {b.requestHasBeenCancelledIf}
                 </div>
               ) : (
                 <div className="bz-stepper-timeline">
@@ -2919,8 +2965,8 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                           {isCompleted ? <CheckCircle2 size={18} /> : index + 1}
                         </div>
                         <div className="bz-step-details">
-                          <div className="bz-step-title">{st.title}</div>
-                          <div className="bz-step-desc">{st.desc}</div>
+                          <div className="bz-step-title">{index + 1}. {b.stages[st.key as keyof typeof b.stages].title}</div>
+                          <div className="bz-step-desc">{b.stages[st.key as keyof typeof b.stages].desc}</div>
                         </div>
                       </div>
                     );
@@ -2934,7 +2980,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         {/* List of Requests */}
         {loadingMyRequests ? (
           <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
-            Loading your requests...
+            {b.loadingRequests}
           </div>
         ) : myRequests.length === 0 ? (
           <div
@@ -2948,18 +2994,18 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           >
             <Package size={36} color="#64748b" style={{ margin: '0 auto 12px' }} />
             <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1b4332' }}>
-              No requests found for this phone number
+              {b.noRequestsFoundPhoneNumber}
             </h3>
             <p style={{ color: '#64748b', fontSize: '14px', maxWidth: 440, margin: '8px auto 20px' }}>
               {userPhone
-                ? `No requests currently linked to ${userPhone}. Submit a new product request anytime.`
-                : 'Enter your phone number to view previously submitted requests, or create a new request below.'}
+                ? fmt(b.noRequestsLinkedTo, { phone: userPhone })
+                : b.enterPhoneToViewRequests}
             </p>
             <button
               className="bz-btn-pill bz-btn-primary"
               onClick={() => setIsRequestModalOpen(true)}
             >
-              Request a Product
+              {b.requestProduct}
             </button>
           </div>
         ) : (
@@ -2993,11 +3039,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     {renderStatusBadge(req.status)}
                   </div>
                   <div style={{ fontSize: '13.5px', color: '#475569', marginTop: 6 }}>
-                    Required: <strong>{req.requiredQuantity} {req.quantityUnit}</strong> • Destination:{' '}
-                    <strong>{req.locationName || 'Specified'}</strong>
+                    {b.requiredLabel} <strong>{req.requiredQuantity} {unitLabel(req.quantityUnit)}</strong> • {b.destinationLabel}{' '}
+                    <strong>{req.locationName || b.specified}</strong>
                   </div>
                   <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: 4 }}>
-                    Submitted {new Date(req.createdAt).toLocaleDateString()} • ID: {req.id.slice(0, 8)}...
+                    {fmt(b.submittedDateId, { date: new Date(req.createdAt).toLocaleDateString(), id: req.id.slice(0, 8) })}
                   </div>
                 </div>
 
@@ -3010,7 +3056,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                       window.scrollTo({ top: 120, behavior: 'smooth' });
                     }}
                   >
-                    Track Progress
+                    {b.trackProgress}
                   </button>
                 </div>
               </div>
@@ -3029,10 +3075,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <main className="bz-section">
         <div className="bz-section-header">
           <div className="bz-section-title-wrap">
-            <div className="bz-pill-badge">Supplier Desk</div>
-            <h1 className="bz-section-title">My Registered Agricultural Produce</h1>
+            <div className="bz-pill-badge">{b.supplierDesk}</div>
+            <h1 className="bz-section-title">{b.myRegisteredAgriculturalProduce}</h1>
             <p className="bz-section-desc">
-              Manage the harvest, crops, and nursery stocks you supply through Kissan Mithar Agri Bazaar.
+              {b.manageHarvestCropsNurseryStocks}
             </p>
           </div>
 
@@ -3042,7 +3088,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               onClick={() => setIsAuthModalOpen(true)}
             >
               <Phone size={14} />
-              <span>{userPhone ? `Phone: ${userPhone}` : 'Enter Phone Number'}</span>
+              <span>{userPhone ? fmt(b.phoneLabel, { phone: userPhone }) : b.enterPhoneNumber}</span>
             </button>
             <button
               className="bz-btn-pill bz-btn-primary"
@@ -3071,7 +3117,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
               }}
             >
               <Plus size={15} />
-              <span>Register New Produce</span>
+              <span>{b.registerNewProduce}</span>
             </button>
           </div>
         </div>
@@ -3079,7 +3125,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         {/* List of Supplier Products */}
         {loadingMyProducts ? (
           <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
-            Loading your registered produce...
+            {b.loadingRegisteredProduce}
           </div>
         ) : myProducts.length === 0 ? (
           <div
@@ -3093,16 +3139,16 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           >
             <ShoppingBag size={36} color="#64748b" style={{ margin: '0 auto 12px' }} />
             <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#1b4332' }}>
-              You haven't registered any products yet
+              {b.havenTRegisteredAnyProducts}
             </h3>
             <p style={{ color: '#64748b', fontSize: '14px', maxWidth: 440, margin: '8px auto 20px' }}>
-              Register your available harvest so the Kissan Mithar sourcing team can match you with incoming bulk requests.
+              {b.registerAvailableHarvestSoKissan}
             </p>
             <button
               className="bz-btn-pill bz-btn-primary"
               onClick={() => setIsSellerModalOpen(true)}
             >
-              Register as a Supplier
+              {b.registerSupplier}
             </button>
           </div>
         ) : (
@@ -3112,15 +3158,15 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 <div className="bz-product-card-media">
                   <img
                     src={p.photos && p.photos[0] ? p.photos[0] : '/assets/services/crop-connect.png'}
-                    alt={p.productName || 'Produce'}
+                    alt={p.productName || b.produce}
                     className="bz-product-card-img"
                   />
-                  <span className="bz-product-badge">{p.status || 'Active'}</span>
+                  <span className="bz-product-badge">{p.status || b.active}</span>
                 </div>
 
                 <div className="bz-product-card-body">
                   <div className="bz-product-title-row">
-                    <div className="bz-product-title">{p.productName || 'Agricultural Produce'}</div>
+                    <div className="bz-product-title">{p.productName || b.agriculturalProduce}</div>
                   </div>
 
                   {p.variety && <div className="bz-product-variety">{p.variety}</div>}
@@ -3129,15 +3175,15 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                     <Package size={15} />
                     <span>
                       {p.minQuantity !== undefined || p.maxQuantity !== undefined
-                        ? `${p.minQuantity || 0} - ${p.maxQuantity || 'Any'} ${p.quantityUnit || ''}`
-                        : 'Quantity on inquiry'}
+                        ? `${p.minQuantity || 0} - ${p.maxQuantity || b.any} ${unitLabel(p.quantityUnit)}`
+                        : b.quantityOnInquiry}
                     </span>
                   </div>
 
                   <div className="bz-product-meta-item">
                     <MapPin size={15} />
                     <span>
-                      {[p.district, p.state].filter(Boolean).join(', ') || p.locationName || 'Farm Location'}
+                      {[p.district, p.state].filter(Boolean).join(', ') || p.locationName || b.farmLocation}
                     </span>
                   </div>
 
@@ -3151,7 +3197,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                           </span>
                         </div>
                       ) : (
-                        <div className="bz-price-unspec">Price not specified</div>
+                        <div className="bz-price-unspec">{b.priceNotSpecified}</div>
                       )}
                     </div>
 
@@ -3184,14 +3230,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                         }}
                       >
                         <Edit2 size={13} />
-                        <span>Edit</span>
+                        <span>{b.edit}</span>
                       </button>
 
                       <button
                         className="bz-btn-pill bz-btn-ghost"
                         style={{ padding: '6px 10px', color: '#b91c1c' }}
                         onClick={() => handleDeleteListing(p.id)}
-                        title="Remove Listing"
+                        title={b.removeListing}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -3214,10 +3260,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <main className="bz-section">
         <div className="bz-section-header">
           <div className="bz-section-title-wrap">
-            <div className="bz-pill-badge">Workflow Architecture</div>
-            <h1 className="bz-section-title">How Agri Bazaar Works</h1>
+            <div className="bz-pill-badge">{b.workflowArchitecture}</div>
+            <h1 className="bz-section-title">{b.howAgriBazaarWorks}</h1>
             <p className="bz-section-desc">
-              Understand our managed sourcing methodology designed to ensure predictable quality, reliable supply, and transparent commercial terms.
+              {b.understandManagedSourcingMethodologyDesigned}
             </p>
           </div>
         </div>
@@ -3225,33 +3271,33 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         <div className="bz-how-it-works-grid" style={{ marginBottom: 40 }}>
           <div className="bz-step-card">
             <span className="bz-step-number">01</span>
-            <div className="bz-step-heading">Tell Us What You Need</div>
+            <div className="bz-step-heading">{b.tellUsWhatNeed}</div>
             <div className="bz-step-text">
-              Buyers submit a product request specifying the required product, exact single fixed quantity, grade specifications, and delivery destination.
+              {b.buyersSubmitProductRequestSpecifying}
             </div>
           </div>
 
           <div className="bz-step-card">
             <span className="bz-step-number">02</span>
-            <div className="bz-step-heading">We Find Suitable Suppliers</div>
+            <div className="bz-step-heading">{b.findSuitableSuppliers}</div>
             <div className="bz-step-text">
-              The Kissan Mithar internal desk searches registered supplier listings and grower cooperatives, filtering for quality history and volume compatibility.
+              {b.kissanMitharInternalDeskSearches}
             </div>
           </div>
 
           <div className="bz-step-card">
             <span className="bz-step-number">03</span>
-            <div className="bz-step-heading">We Verify the Details</div>
+            <div className="bz-step-heading">{b.verifyDetails}</div>
             <div className="bz-step-text">
-              Our field agronomists inspect the produce directly at the farm gate. We check maturity, physical size, pesticide safety, and total available lots.
+              {b.fieldAgronomistsInspectProduceDirectly}
             </div>
           </div>
 
           <div className="bz-step-card">
             <span className="bz-step-number">04</span>
-            <div className="bz-step-heading">We Coordinate Supply</div>
+            <div className="bz-step-heading">{b.coordinateSupply}</div>
             <div className="bz-step-text">
-              Kissan Mithar coordinates fair procurement pricing, harvesting schedules, packaging, transport freight, and destination delivery.
+              {b.kissanMitharCoordinatesFairProcurement}
             </div>
           </div>
         </div>
@@ -3269,25 +3315,25 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         >
           <div>
             <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1b4332', marginTop: 0 }}>
-              The Problem with Open Marketplaces
+              {b.problemOpenMarketplaces}
             </h3>
             <ul style={{ color: '#475569', lineHeight: 1.8, fontSize: '14.5px', paddingLeft: 20 }}>
-              <li>Unverified listings often lead to stock shortages upon arrival.</li>
-              <li>Direct phone numbers attract spam calls and broker harassment.</li>
-              <li>Absence of on-site inspection leads to grade and moisture disputes.</li>
-              <li>Logistics and loading responsibilities remain uncoordinated.</li>
+              <li>{b.unverifiedListingsOftenLeadStock}</li>
+              <li>{b.directPhoneNumbersAttractSpam}</li>
+              <li>{b.absenceSiteInspectionLeadsGrade}</li>
+              <li>{b.logisticsLoadingResponsibilitiesRemainUncoordinated}</li>
             </ul>
           </div>
 
           <div>
             <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1b4332', marginTop: 0 }}>
-              The Agri Bazaar Advantage
+              {b.agriBazaarAdvantage}
             </h3>
             <ul style={{ color: '#475569', lineHeight: 1.8, fontSize: '14.5px', paddingLeft: 20 }}>
-              <li>Single-point accountability with Kissan Mithar management.</li>
-              <li>Confidential handling: no unsolicited public contact.</li>
-              <li>On-site quality checking by qualified agriculture personnel.</li>
-              <li>End-to-end status tracking from review to doorstep delivery.</li>
+              <li>{b.singlePointAccountabilityKissanMithar}</li>
+              <li>{b.confidentialHandlingNoUnsolicitedPublic}</li>
+              <li>{b.siteQualityCheckingQualifiedAgriculture}</li>
+              <li>{b.endEndStatusTrackingFrom}</li>
             </ul>
           </div>
         </div>
@@ -3303,10 +3349,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <main className="bz-section">
         <div className="bz-section-header">
           <div className="bz-section-title-wrap">
-            <div className="bz-pill-badge">About Our Service</div>
-            <h1 className="bz-section-title">About Agri Bazaar — by Kissan Mithar</h1>
+            <div className="bz-pill-badge">{b.aboutService2}</div>
+            <h1 className="bz-section-title">{b.aboutAgriBazaarKissanMithar}</h1>
             <p className="bz-section-desc">
-              Building a dependable bridge between agricultural producers and commercial buyers across India.
+              {b.buildingDependableBridgeBetweenAgricultural}
             </p>
           </div>
         </div>
@@ -3323,29 +3369,29 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
           }}
         >
           <p>
-            <strong>Agri Bazaar</strong> is an integrated agricultural sourcing and supply service operated by Kissan Mithar. We operate as a dedicated procurement desk that simplifies how Indian businesses, food processors, retail chains, and agricultural traders source farm produce directly from rural grower hubs.
+            <strong>{b.agriBazaar}</strong> {b.aboutAgriBazaarIntro}
           </p>
 
           <h3 style={{ color: '#1b4332', fontSize: '20px', fontWeight: 800, marginTop: 28 }}>
-            Our Operating Principles
+            {b.operatingPrinciples}
           </h3>
           <p>
-            Agricultural trade cannot rely on automated clicks alone. Farming involves natural variations in moisture, fruit caliber, harvesting windows, and weather conditions. That is why Agri Bazaar integrates digital registration with human verification by agricultural experts.
+            {b.agriculturalTradeCannotRelyAutomated}
           </p>
 
           <h3 style={{ color: '#1b4332', fontSize: '20px', fontWeight: 800, marginTop: 28 }}>
-            Data Privacy & Grower Protection
+            {b.dataPrivacyGrowerProtection}
           </h3>
           <p>
-            We strictly protect the personal contact information of both farmers and buyers. Farmers are never subjected to cold sales harassment or predatory middleman bidding, and buyers never have to negotiate with unverified third parties. All communication, quality assurance, and commercial fulfillment are coordinated through Kissan Mithar.
+            {b.strictlyProtectPersonalContactInformation}
           </p>
 
           <div style={{ marginTop: 32, display: 'flex', gap: 14 }}>
             <button className="bz-btn-pill bz-btn-primary" onClick={() => setIsRequestModalOpen(true)}>
-              Request a Product
+              {b.requestProduct}
             </button>
             <button className="bz-btn-pill bz-btn-outline" onClick={() => setIsSellerModalOpen(true)}>
-              Register as a Supplier
+              {b.registerSupplier}
             </button>
           </div>
         </div>
@@ -3361,10 +3407,10 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <main className="bz-section">
         <div className="bz-section-header">
           <div className="bz-section-title-wrap">
-            <div className="bz-pill-badge">Support & Coordination</div>
-            <h1 className="bz-section-title">Contact Agri Bazaar Operations Desk</h1>
+            <div className="bz-pill-badge">{b.supportCoordination}</div>
+            <h1 className="bz-section-title">{b.contactAgriBazaarOperationsDesk}</h1>
             <p className="bz-section-desc">
-              Have questions regarding custom crop sourcing, logistics, or registration? Get in touch with our operations team.
+              {b.contactDeskIntro}
             </p>
           </div>
         </div>
@@ -3382,42 +3428,42 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         >
           <div>
             <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#1b4332', marginTop: 0 }}>
-              Sourcing Desk Enquiries
+              {b.sourcingDeskEnquiries}
             </h3>
             <p style={{ color: '#475569', fontSize: '14.5px', lineHeight: 1.6 }}>
-              For high-volume procurement, corporate institutional demand, or supplier onboarding queries, submit your message below:
+              {b.highVolumeProcurementCorporateInstitutional}
             </p>
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                showToast('Message sent to Kissan Mithar Sourcing Desk');
+                showToast(b.messageSentKissanMitharSourcing);
                 (e.target as HTMLFormElement).reset();
               }}
               style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 16 }}
             >
               <div className="bz-form-group">
-                <label className="bz-form-label">Full Name</label>
-                <input type="text" className="bz-input" required placeholder="Your name" />
+                <label className="bz-form-label">{b.fullName}</label>
+                <input type="text" className="bz-input" required placeholder={b.name} />
               </div>
 
               <div className="bz-form-group">
-                <label className="bz-form-label">Phone Number</label>
-                <input type="tel" className="bz-input" required placeholder="10-digit mobile number" />
+                <label className="bz-form-label">{b.phoneNumber}</label>
+                <input type="tel" className="bz-input" required placeholder={b.n10DigitMobileNumber} />
               </div>
 
               <div className="bz-form-group">
-                <label className="bz-form-label">Message / Requirement Details</label>
+                <label className="bz-form-label">{b.messageRequirementDetails}</label>
                 <textarea
                   className="bz-input"
                   style={{ height: 100, padding: 12 }}
                   required
-                  placeholder="Describe the produce, volume, or query..."
+                  placeholder={b.describeProduceVolumeQuery}
                 />
               </div>
 
               <button type="submit" className="bz-btn-pill bz-btn-primary" style={{ width: 'fit-content' }}>
-                Send Message
+                {b.sendMessage}
               </button>
             </form>
           </div>
@@ -3434,36 +3480,36 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
             }}
           >
             <h4 style={{ fontSize: '16px', fontWeight: 800, color: '#1b4332', margin: 0 }}>
-              Operating Desk Information
+              {b.operatingDeskInformation}
             </h4>
             <div style={{ fontSize: '14px', color: '#475569', lineHeight: 1.6 }}>
-              <strong>Kissan Mithar Operations</strong>
+              <strong>{b.kissanMitharOperations}</strong>
               <br />
-              Central Telangana & Andhra Pradesh Agri Sourcing Hub
+              {b.centralTelanganaAndhraPradeshAgri}
               <br />
-              Operating Hours: Monday – Saturday (9:00 AM – 7:00 PM IST)
+              {b.operatingHours}
             </div>
 
             <div style={{ fontSize: '14px', color: '#475569', lineHeight: 1.6 }}>
-              <strong>Direct Actions:</strong>
+              <strong>{b.directActions}</strong>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
                 <span
                   style={{ color: '#2d6a4f', cursor: 'pointer', fontWeight: 600 }}
                   onClick={() => setIsRequestModalOpen(true)}
                 >
-                  → Submit a Product Request
+                  → {b.submitProductRequest}
                 </span>
                 <span
                   style={{ color: '#2d6a4f', cursor: 'pointer', fontWeight: 600 }}
                   onClick={() => setIsSellerModalOpen(true)}
                 >
-                  → Register as a Supplier
+                  → {b.registerSupplier}
                 </span>
                 <span
                   style={{ color: '#2d6a4f', cursor: 'pointer', fontWeight: 600 }}
                   onClick={() => setCurrentView('my-requests')}
                 >
-                  → Track Your Sourcing Status
+                  → {b.trackSourcingStatus}
                 </span>
               </div>
             </div>

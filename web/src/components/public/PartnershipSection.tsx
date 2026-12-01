@@ -1,11 +1,13 @@
 import React from 'react';
 import { ArrowRight, Sprout, Users, TrendingUp, HeartHandshake, Sparkles } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 interface PartnershipSectionProps {
   onNavigatePartnerships: () => void;
 }
 
 export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNavigatePartnerships }) => {
+  const t = useI18n().m.landing;
   return (
     <section
       id="partners"
@@ -110,7 +112,7 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
               }}
             >
               <Sparkles size={11} color="#16a34a" />
-              PARTNERSHIP OPPORTUNITIES
+              {t.partnerBadge}
             </span>
 
             {/* Handwritten Tagline: Stronger Farmers Brighter Futures */}
@@ -125,7 +127,7 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                 lineHeight: 1.1,
               }}
             >
-              Stronger Farmers, Brighter Futures
+              {t.partnerTagline}
             </div>
           </div>
 
@@ -141,7 +143,7 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
               margin: '0 0 0.85rem 0',
             }}
           >
-            Let's Grow Together
+            {t.partnerTitle}
           </h2>
 
           {/* Description */}
@@ -155,8 +157,7 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
               maxWidth: '560px',
             }}
           >
-            Collaborate with Kissan Mithar to create real impact for farmers, markets and the agriculture ecosystem.
-            We invite agri-input companies, crop buyers, FPOs, NGOs, and technology partners.
+            {t.partnerDesc}
           </p>
 
           {/* 4 Feature Highlights Grid */}
@@ -207,9 +208,9 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                   lineHeight: 1.25,
                 }}
               >
-                New Market
+                {t.partnerBenefits[0][0]}
                 <br />
-                Opportunities
+                {t.partnerBenefits[0][1]}
               </div>
             </div>
 
@@ -252,9 +253,9 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                   lineHeight: 1.25,
                 }}
               >
-                Stronger
+                {t.partnerBenefits[1][0]}
                 <br />
-                Farmer Networks
+                {t.partnerBenefits[1][1]}
               </div>
             </div>
 
@@ -297,9 +298,9 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                   lineHeight: 1.25,
                 }}
               >
-                Collaborative
+                {t.partnerBenefits[2][0]}
                 <br />
-                Innovation
+                {t.partnerBenefits[2][1]}
               </div>
             </div>
 
@@ -342,9 +343,9 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                   lineHeight: 1.25,
                 }}
               >
-                Inclusive
+                {t.partnerBenefits[3][0]}
                 <br />
-                Growth
+                {t.partnerBenefits[3][1]}
               </div>
             </div>
           </div>
@@ -385,7 +386,7 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                 e.currentTarget.style.transform = 'translateY(0)';
               }}
             >
-              <span>Become a Partner</span>
+              <span>{t.partnerCta}</span>
               <ArrowRight size={16} />
             </button>
 
@@ -414,7 +415,7 @@ export const PartnershipSection: React.FC<PartnershipSectionProps> = ({ onNaviga
                 e.currentTarget.style.textDecoration = 'none';
               }}
             >
-              <span>Explore Collaborations</span>
+              <span>{t.partnerExplore}</span>
               <ArrowRight size={14} />
             </button>
           </div>

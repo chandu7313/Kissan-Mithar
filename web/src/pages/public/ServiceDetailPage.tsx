@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ChevronRight, CheckCircle2, ArrowRight, Clock, Phone, Download, ShieldCheck, Plus } from 'lucide-react';
-import { servicesContent, ServiceContent, ServiceImage } from '../../data/servicesContent';
+import { servicesContent, ServiceContent, ServiceImage, localizeService } from '../../data/servicesContent';
+import { useI18n, fmt } from '../../i18n';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import './ServiceDetailPage.css';
 
@@ -14,7 +15,6 @@ interface ServiceDetailPageProps {
 
 const DOWNLOAD_URL = 'https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe';
 const HELPLINE_TEL = 'tel:+919392699963';
-const HELPLINE_DISPLAY = '+91 93926 99963';
 
 /** Responsive photo: the small file on phones and in narrow slots, the large one elsewhere. */
 const Photo: React.FC<{
@@ -44,7 +44,10 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
   onAdminLogin,
   onNavigateSection,
 }) => {
-  const service: ServiceContent | undefined = servicesContent[slug];
+  const { m } = useI18n();
+  const t = m.servicePage;
+  const base = servicesContent[slug];
+  const service: ServiceContent | undefined = base && localizeService(base, m.services[slug]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -57,13 +60,13 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       document.head.appendChild(meta);
     }
     meta.content = service.metaDescription;
-  }, [slug, service]);
+  }, [slug, service?.metaTitle, service?.metaDescription]);
 
   if (!service) {
     return (
       <div className="service-not-found">
-        <h2>Service not found</h2>
-        <button className="btn-primary" onClick={onNavigateHome}>Back to Home</button>
+        <h2>{t.notFound}</h2>
+        <button className="btn-primary" onClick={onNavigateHome}>{t.backHome}</button>
       </div>
     );
   }
@@ -131,10 +134,10 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       <section className="sd-hero">
         <div className="sd-wrap sd-hero-grid">
           <div className="sd-hero-copy">
-            <nav className="sd-breadcrumb" aria-label="Breadcrumb">
-              <button type="button" onClick={onNavigateHome}>Home</button>
+            <nav className="sd-breadcrumb" aria-label={t.breadcrumb}>
+              <button type="button" onClick={onNavigateHome}>{t.crumbHome}</button>
               <ChevronRight size={14} aria-hidden="true" />
-              <button type="button" onClick={goToServices}>Services</button>
+              <button type="button" onClick={goToServices}>{t.crumbServices}</button>
               <ChevronRight size={14} aria-hidden="true" />
               <span aria-current="page">{service.title}</span>
             </nav>
@@ -174,7 +177,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       <section className="sd-section">
         <div className="sd-wrap sd-split">
           <div>
-            <p className="sd-kicker">The problem</p>
+            <p className="sd-kicker">{t.kickerProblem}</p>
             <h2 className="sd-h2">{service.problemHeading}</h2>
             <ul className="sd-problems">
               {service.problems.map((p) => <li key={p}>{p}</li>)}
@@ -192,8 +195,8 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       {/* How it works */}
       <section className="sd-section sd-tint">
         <div className="sd-wrap">
-          <p className="sd-kicker">How it works</p>
-          <h2 className="sd-h2">From first step to result</h2>
+          <p className="sd-kicker">{t.kickerHow}</p>
+          <h2 className="sd-h2">{t.howTitle}</h2>
           <ol className={`sd-steps sd-steps-${service.workflowSteps.length}`}>
             {service.workflowSteps.map((step, i) => (
               <li key={step.title} className="sd-step">
@@ -216,7 +219,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
             </figure>
           )}
           <div>
-            <p className="sd-kicker">What you get</p>
+            <p className="sd-kicker">{t.kickerGet}</p>
             <ul className="sd-checks">
               {service.outputs.map((o) => (
                 <li key={o}><CheckCircle2 size={19} aria-hidden="true" /> {o}</li>
@@ -226,7 +229,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
             <div className="sd-when">
               <Clock size={18} aria-hidden="true" />
               <div>
-                <strong>Best time to use it</strong>
+                <strong>{t.bestTime}</strong>
                 <p>{service.timing}</p>
               </div>
             </div>
@@ -234,7 +237,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
         </div>
 
         <div className="sd-wrap sd-audience">
-          <h3>Who it is for</h3>
+          <h3>{t.whoFor}</h3>
           <ul>
             {service.targetAudience.map((a) => <li key={a}>{a}</li>)}
           </ul>
@@ -244,16 +247,16 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       {/* Example */}
       <section className="sd-section sd-tint">
         <div className="sd-wrap">
-          <p className="sd-kicker">An example</p>
+          <p className="sd-kicker">{t.kickerExample}</p>
           <h2 className="sd-h2">
             {service.example.name}
             <span className="sd-example-place">{service.example.place}</span>
           </h2>
           <ol className="sd-story">
-            <li><span>Problem</span><p>{service.example.problem}</p></li>
-            <li><span>What they did</span><p>{service.example.action}</p></li>
-            <li><span>How Kissan Mithar helped</span><p>{service.example.assistance}</p></li>
-            <li className="sd-story-result"><span>Result</span><p>{service.example.result}</p></li>
+            <li><span>{t.storyProblem}</span><p>{service.example.problem}</p></li>
+            <li><span>{t.storyAction}</span><p>{service.example.action}</p></li>
+            <li><span>{t.storyHelp}</span><p>{service.example.assistance}</p></li>
+            <li className="sd-story-result"><span>{t.storyResult}</span><p>{service.example.result}</p></li>
           </ol>
         </div>
       </section>
@@ -262,15 +265,15 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       <section className="sd-section">
         <div className="sd-wrap sd-two">
           <div>
-            <p className="sd-kicker">Before you start</p>
-            <h2 className="sd-h2 sd-h2-sm">Keep these details ready</h2>
+            <p className="sd-kicker">{t.kickerBefore}</p>
+            <h2 className="sd-h2 sd-h2-sm">{t.keepReady}</h2>
             <ul className="sd-reqs">
               {service.requirements.map((r) => <li key={r}>{r}</li>)}
             </ul>
           </div>
           <div className="sd-provider">
             <ShieldCheck size={22} aria-hidden="true" />
-            <h3>Who provides this</h3>
+            <h3>{t.whoProvides}</h3>
             <p>{service.provider}</p>
             <ul>
               {service.trustElements.map((t) => (
@@ -284,7 +287,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       {/* FAQ */}
       <section className="sd-section sd-tint">
         <div className="sd-wrap sd-faq-wrap">
-          <h2 className="sd-h2">Common questions</h2>
+          <h2 className="sd-h2">{t.faqTitle}</h2>
           <div className="sd-faq">
             {service.faqs.map((faq, i) => (
               <details key={faq.q} open={i === 0}>
@@ -303,9 +306,9 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       <section className="sd-cta">
         <div className="sd-wrap sd-cta-inner">
           <div>
-            <h2>Ready to try {service.title}?</h2>
+            <h2>{fmt(t.ctaTitle, { service: service.title })}</h2>
             <p>
-              Questions first? Call the farmer helpline on <a href={HELPLINE_TEL}>{HELPLINE_DISPLAY}</a>.
+              {t.ctaQuestions} <a href={HELPLINE_TEL}>{m.brand.helplineDisplay}</a>.
             </p>
           </div>
           <PrimaryButton large />
@@ -315,11 +318,12 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
       {/* Related */}
       <section className="sd-section">
         <div className="sd-wrap">
-          <h2 className="sd-h2 sd-h2-sm">Related services</h2>
+          <h2 className="sd-h2 sd-h2-sm">{t.related}</h2>
           <div className="sd-related">
             {service.relatedServices.map((relSlug) => {
-              const rel = servicesContent[relSlug];
-              if (!rel) return null;
+              const relBase = servicesContent[relSlug];
+              if (!relBase) return null;
+              const rel = localizeService(relBase, m.services[relSlug]);
               return (
                 <button
                   key={relSlug}
@@ -331,7 +335,7 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
                   <span className="sd-related-body">
                     <strong>{rel.title}</strong>
                     <span>{rel.shortProposition}</span>
-                    <span className="sd-related-link">Learn more <ArrowRight size={15} /></span>
+                    <span className="sd-related-link">{t.learnMore} <ArrowRight size={15} /></span>
                   </span>
                 </button>
               );

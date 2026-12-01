@@ -4,6 +4,10 @@
 //   <slug>-<n>-lg.webp  1200x750  (hero / large slots)
 //   <slug>-<n>-sm.webp   640x400  (cards, phones)
 // They come from Unsplash (free license); see photos/CREDITS.md.
+//
+// This file holds the English text. Translations live in src/i18n/messages/<lang>.ts
+// under `services[slug]` (shape: ServiceText) and are applied with localizeService().
+import { mergeMessages, type DeepPartial } from '../i18n';
 
 export interface ServiceFAQ {
   q: string;
@@ -910,3 +914,25 @@ export const servicesContent: Record<string, ServiceContent> = {
     metaDescription: 'Ask farming questions by voice or text in Telugu, Hindi or English and get answers any time, with expert backup.',
   },
 };
+
+/** The translatable part of a service page. Image text is listed in display order:
+ *  hero first, then the gallery photos. */
+export type ServiceText = Omit<
+  ServiceContent,
+  'id' | 'slug' | 'secondaryTarget' | 'relatedServices' | 'hero' | 'gallery'
+> & {
+  imageText: { alt: string; caption?: string }[];
+};
+
+/** Apply a translation on top of the English content; untranslated fields stay English. */
+export function localizeService(base: ServiceContent, tr?: DeepPartial<ServiceText>): ServiceContent {
+  if (!tr) return base;
+  const { imageText, ...text } = tr;
+  const merged = mergeMessages(base, text) as ServiceContent;
+  const images = [base.hero, ...base.gallery].map((img, i) => {
+    const t = imageText?.[i];
+    return t ? { ...img, alt: t.alt ?? img.alt, caption: t.caption ?? img.caption } : img;
+  });
+  const [hero, ...gallery] = images;
+  return { ...merged, hero, gallery };
+}

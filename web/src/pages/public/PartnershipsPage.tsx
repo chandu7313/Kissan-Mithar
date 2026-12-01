@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar.js';
 import { CollaborationApi, CollaborationSubmitPayload } from '../../api/collaboration.api.js';
+import { useI18n, fmt } from '../../i18n';
 
 interface PartnershipsPageProps {
   onNavigateHome: () => void;
@@ -95,6 +96,9 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
   onNavigateSection,
   onNavigateService,
 }) => {
+  const { m } = useI18n();
+  const t = m.partnerships;
+
   // Form State
   const [formData, setFormData] = useState<CollaborationSubmitPayload>({
     companyName: '',
@@ -138,7 +142,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       if (file.size > 10 * 1024 * 1024) {
-        setErrorMessage('File size must be 10MB or less.');
+        setErrorMessage(t.errors.fileTooLarge);
         return;
       }
       setSelectedFile(file);
@@ -151,27 +155,27 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
     setErrorMessage(null);
 
     if (!formData.companyName.trim()) {
-      setErrorMessage('Company / Organization name is required.');
+      setErrorMessage(t.errors.companyName);
       return;
     }
     if (!formData.contactPerson.trim()) {
-      setErrorMessage('Contact person name is required.');
+      setErrorMessage(t.errors.contactPerson);
       return;
     }
     if (!formData.officialEmail.trim()) {
-      setErrorMessage('Official business email is required.');
+      setErrorMessage(t.errors.email);
       return;
     }
     if (!formData.phoneNumber.trim()) {
-      setErrorMessage('Phone number is required.');
+      setErrorMessage(t.errors.phone);
       return;
     }
     if (!formData.proposalDescription.trim()) {
-      setErrorMessage('Please provide a brief description of your proposal.');
+      setErrorMessage(t.errors.proposal);
       return;
     }
     if (!formData.consentAgreed) {
-      setErrorMessage('You must agree to the privacy policy and data usage consent.');
+      setErrorMessage(t.errors.consent);
       return;
     }
 
@@ -190,7 +194,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
       });
       window.scrollTo({ top: document.getElementById('collaboration-form')?.offsetTop || 0, behavior: 'smooth' });
     } catch (err: any) {
-      const msg = err.response?.data?.error?.message || err.message || 'Failed to submit collaboration request.';
+      const msg = err.response?.data?.error?.message || err.message || t.errors.submitFailed;
       setErrorMessage(msg);
     } finally {
       setSubmitting(false);
@@ -277,7 +281,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               }}
             >
               <Sparkles size={13} color="#16a34a" />
-              PARTNERSHIP OPPORTUNITIES
+              {t.badge}
             </span>
 
             {/* Handwritten Tagline: Partnerships for a sustainable tomorrow */}
@@ -291,7 +295,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 userSelect: 'none',
               }}
             >
-              🍃 Partnerships for a sustainable tomorrow
+              {t.tagline}
             </div>
           </div>
 
@@ -308,9 +312,9 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               maxWidth: '780px',
             }}
           >
-            Let's Build a Stronger
+            {t.heroTitle1}
             <br />
-            Agricultural Ecosystem <span style={{ color: '#16a34a' }}>Together.</span>
+            {t.heroTitle2} <span style={{ color: '#16a34a' }}>{t.heroTitleHighlight}</span>
           </h1>
 
           {/* Subtitle */}
@@ -324,8 +328,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               fontWeight: 500,
             }}
           >
-            We collaborate with organizations that share our vision of empowering farmers, strengthening
-            agricultural supply chains, and creating sustainable growth across the farming ecosystem.
+            {t.heroDesc}
           </p>
 
           {/* Hero CTAs */}
@@ -351,7 +354,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#166534')}
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#15803d')}
             >
-              <span>Submit Collaboration Request</span>
+              <span>{t.submitRequest}</span>
               <ArrowRight size={17} />
             </button>
 
@@ -376,7 +379,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#94a3b8')}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#cbd5e1')}
             >
-              <span>Explore Opportunities</span>
+              <span>{t.exploreOpportunities}</span>
             </button>
           </div>
         </div>
@@ -411,10 +414,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               margin: '0 0 0.5rem 0',
             }}
           >
-            Who can collaborate with us?
+            {t.whoTitle}
           </h2>
           <p style={{ fontSize: '1rem', color: '#64748b', margin: 0, fontWeight: 500 }}>
-            We work with a wide range of organizations across the agricultural and rural development ecosystem.
+            {t.whoDesc}
           </p>
         </div>
 
@@ -428,6 +431,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
         >
           {CATEGORIES.map((cat) => {
             const Icon = cat.icon;
+            const text = t.categories[cat.id as keyof typeof t.categories];
             return (
               <div
                 key={cat.id}
@@ -481,7 +485,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       lineHeight: 1.3,
                     }}
                   >
-                    {cat.title}
+                    {text.title}
                   </h3>
                   <p
                     style={{
@@ -491,7 +495,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       lineHeight: 1.45,
                     }}
                   >
-                    {cat.desc}
+                    {text.desc}
                   </p>
                 </div>
 
@@ -506,7 +510,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                   }}
                 >
                   <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>
-                    Partner with us
+                    {t.partnerWithUs}
                   </span>
                   <div
                     style={{
@@ -568,7 +572,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 margin: '0 0 0.5rem 0',
               }}
             >
-              Why partner with Kissan Mithar?
+              {t.whyTitle}
             </h2>
             <p
               style={{
@@ -578,7 +582,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 lineHeight: 1.5,
               }}
             >
-              Together we can create meaningful impact for farmers and the wider agriculture ecosystem.
+              {t.whyDesc}
             </p>
 
             {/* 4 Checklist Items */}
@@ -602,10 +606,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 </div>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#0f172a' }}>
-                    Access to a growing farmer network
+                    {t.benefits[0].title}
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '0.15rem' }}>
-                    Connect with verified farming communities across multiple agricultural regions.
+                    {t.benefits[0].desc}
                   </div>
                 </div>
               </div>
@@ -629,10 +633,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 </div>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#0f172a' }}>
-                    Collaborative innovation
+                    {t.benefits[1].title}
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '0.15rem' }}>
-                    Co-create tech-enabled and field-proven solutions for real farmer needs.
+                    {t.benefits[1].desc}
                   </div>
                 </div>
               </div>
@@ -656,10 +660,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 </div>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#0f172a' }}>
-                    Stronger and more resilient supply chains
+                    {t.benefits[2].title}
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '0.15rem' }}>
-                    Support transparent, direct, and efficient market linkages for producers and buyers.
+                    {t.benefits[2].desc}
                   </div>
                 </div>
               </div>
@@ -683,10 +687,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 </div>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#0f172a' }}>
-                    Social and economic impact
+                    {t.benefits[3].title}
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '0.15rem' }}>
-                    Directly contribute to sustainable farmer income growth and rural prosperity.
+                    {t.benefits[3].desc}
                   </div>
                 </div>
               </div>
@@ -716,7 +720,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               >
                 <img
                   src="/assets/farmer_hero_banner.jpg"
-                  alt="Farmer Partner"
+                  alt={t.farmerImageAlt}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               </div>
@@ -735,7 +739,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                     12K+
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
-                    Active Farmers
+                    {t.statFarmers}
                   </div>
                 </div>
 
@@ -752,7 +756,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                     6+
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
-                    States Covered
+                    {t.statStates}
                   </div>
                 </div>
 
@@ -769,7 +773,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                     50+
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
-                    Partner Discussions
+                    {t.statDiscussions}
                   </div>
                 </div>
               </div>
@@ -796,7 +800,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 margin: '0 0 0.35rem 0',
               }}
             >
-              Submit a Collaboration Request
+              {t.formTitle}
             </h3>
             <p
               style={{
@@ -806,7 +810,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 lineHeight: 1.45,
               }}
             >
-              Tell us about your organization and the partnership you have in mind. Our team will review your proposal and get back to you.
+              {t.formDesc}
             </p>
 
             {/* Error Message */}
@@ -857,10 +861,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                   <CheckCircle2 size={28} />
                 </div>
                 <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#166534', margin: '0 0 0.5rem 0' }}>
-                  Collaboration Request Submitted!
+                  {t.successTitle}
                 </h4>
                 <p style={{ fontSize: '0.875rem', color: '#15803d', margin: '0 0 1.25rem 0' }}>
-                  Thank you, <strong>{submissionSuccess.companyName}</strong>. Your request has been recorded in our system.
+                  {fmt(t.successThanks, { company: submissionSuccess.companyName })}
                 </p>
 
                 <div
@@ -876,12 +880,11 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                     marginBottom: '1.5rem',
                   }}
                 >
-                  Reference ID: {submissionSuccess.referenceId}
+                  {fmt(t.referenceId, { id: submissionSuccess.referenceId })}
                 </div>
 
                 <div style={{ fontSize: '0.8125rem', color: '#64748b', lineHeight: 1.5, marginBottom: '1.5rem' }}>
-                  Our partnerships team reviews all submissions against regional farmer requirements.
-                  You will receive an update at your registered email address within 2-3 business days.
+                  {t.successNote}
                 </div>
 
                 <button
@@ -916,7 +919,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  Submit Another Request
+                  {t.submitAnother}
                 </button>
               </div>
             ) : (
@@ -933,7 +936,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Company / Organization Name *
+                      {t.companyName}
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
@@ -941,7 +944,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         required
                         value={formData.companyName}
                         onChange={(e) => handleInputChange('companyName', e.target.value)}
-                        placeholder="Enter company name"
+                        placeholder={t.companyNamePh}
                         style={{
                           width: '100%',
                           padding: '0.65rem 0.75rem 0.65rem 2.25rem',
@@ -970,7 +973,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Contact Person Name *
+                      {t.contactPerson}
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
@@ -978,7 +981,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         required
                         value={formData.contactPerson}
                         onChange={(e) => handleInputChange('contactPerson', e.target.value)}
-                        placeholder="Enter contact person name"
+                        placeholder={t.contactPersonPh}
                         style={{
                           width: '100%',
                           padding: '0.65rem 0.75rem 0.65rem 2.25rem',
@@ -1010,7 +1013,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Official Email Address *
+                      {t.email}
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
@@ -1047,7 +1050,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Phone Number *
+                      {t.phone}
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
@@ -1087,7 +1090,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Organization Type *
+                      {t.orgType}
                     </label>
                     <select
                       value={formData.organizationType}
@@ -1103,14 +1106,14 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         backgroundColor: '#ffffff',
                       }}
                     >
-                      <option value="Agri-input Companies">Agri-input Companies</option>
-                      <option value="Buyers & Procurement">Buyers & Procurement</option>
-                      <option value="FPOs & Farmer Organizations">FPOs & Farmer Organizations</option>
-                      <option value="Agricultural Service Providers">Agricultural Service Providers</option>
-                      <option value="Technology Partners">Technology Partners</option>
-                      <option value="NGOs, Research & Institutions">NGOs, Research & Institutions</option>
-                      <option value="Distribution & Retail Partners">Distribution & Retail Partners</option>
-                      <option value="Other Strategic Collaborations">Other Strategic Collaborations</option>
+                      <option value="Agri-input Companies">{t.categories['agri-input'].title}</option>
+                      <option value="Buyers & Procurement">{t.categories['buyers'].title}</option>
+                      <option value="FPOs & Farmer Organizations">{t.categories['fpos'].title}</option>
+                      <option value="Agricultural Service Providers">{t.categories['services'].title}</option>
+                      <option value="Technology Partners">{t.categories['tech'].title}</option>
+                      <option value="NGOs, Research & Institutions">{t.categories['institutions'].title}</option>
+                      <option value="Distribution & Retail Partners">{t.categories['retail'].title}</option>
+                      <option value="Other Strategic Collaborations">{t.categories['other'].title}</option>
                     </select>
                   </div>
 
@@ -1124,7 +1127,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Collaboration Category *
+                      {t.collabCategory}
                     </label>
                     <select
                       value={formData.collaborationCategory}
@@ -1140,14 +1143,14 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         backgroundColor: '#ffffff',
                       }}
                     >
-                      <option value="Input Supply & Distribution">Input Supply & Distribution</option>
-                      <option value="Direct Crop Procurement">Direct Crop Procurement</option>
-                      <option value="Technology & AI Integration">Technology & AI Integration</option>
-                      <option value="Agronomy Advisory & Extension">Agronomy Advisory & Extension</option>
-                      <option value="Financial & Crop Insurance">Financial & Crop Insurance</option>
-                      <option value="Farm Mechanization & Labour">Farm Mechanization & Labour</option>
-                      <option value="Joint Research & Impact">Joint Research & Impact</option>
-                      <option value="Other">Other Strategic Opportunity</option>
+                      <option value="Input Supply & Distribution">{t.collabCategories[0]}</option>
+                      <option value="Direct Crop Procurement">{t.collabCategories[1]}</option>
+                      <option value="Technology & AI Integration">{t.collabCategories[2]}</option>
+                      <option value="Agronomy Advisory & Extension">{t.collabCategories[3]}</option>
+                      <option value="Financial & Crop Insurance">{t.collabCategories[4]}</option>
+                      <option value="Farm Mechanization & Labour">{t.collabCategories[5]}</option>
+                      <option value="Joint Research & Impact">{t.collabCategories[6]}</option>
+                      <option value="Other">{t.collabCategories[7]}</option>
                     </select>
                   </div>
                 </div>
@@ -1164,7 +1167,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Country *
+                      {t.country}
                     </label>
                     <select
                       value={formData.country}
@@ -1180,8 +1183,8 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         backgroundColor: '#ffffff',
                       }}
                     >
-                      <option value="India">India</option>
-                      <option value="Other">Other (International)</option>
+                      <option value="India">{t.countryIndia}</option>
+                      <option value="Other">{t.countryOther}</option>
                     </select>
                   </div>
 
@@ -1195,14 +1198,14 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      State / Region *
+                      {t.state}
                     </label>
                     <input
                       type="text"
                       required
                       value={formData.state}
                       onChange={(e) => handleInputChange('state', e.target.value)}
-                      placeholder="e.g. Telangana, Andhra Pradesh"
+                      placeholder={t.statePh}
                       style={{
                         width: '100%',
                         padding: '0.65rem 0.75rem',
@@ -1228,14 +1231,14 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      City / District (Optional)
+                      {t.city}
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
                         type="text"
                         value={formData.cityDistrict || ''}
                         onChange={(e) => handleInputChange('cityDistrict', e.target.value)}
-                        placeholder="e.g. Hyderabad / Gadwal"
+                        placeholder={t.cityPh}
                         style={{
                           width: '100%',
                           padding: '0.65rem 0.75rem 0.65rem 2.25rem',
@@ -1264,7 +1267,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                         marginBottom: '0.35rem',
                       }}
                     >
-                      Company Website (Optional)
+                      {t.website}
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
@@ -1302,14 +1305,14 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       marginBottom: '0.35rem',
                     }}
                   >
-                    Describe your proposal and expected outcomes *
+                    {t.proposal}
                   </label>
                   <textarea
                     rows={4}
                     required
                     value={formData.proposalDescription}
                     onChange={(e) => handleInputChange('proposalDescription', e.target.value)}
-                    placeholder="Share your idea, how it can create value for farmers and Kissan Mithar, and your proposed mode of collaboration..."
+                    placeholder={t.proposalPh}
                     style={{
                       width: '100%',
                       padding: '0.75rem',
@@ -1335,7 +1338,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       marginBottom: '0.35rem',
                     }}
                   >
-                    Upload company profile or proposal (Optional)
+                    {t.upload}
                   </label>
                   <label
                     style={{
@@ -1356,10 +1359,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                     <input type="file" onChange={handleFileChange} accept=".pdf,.doc,.docx" style={{ display: 'none' }} />
                     <Upload size={20} color="#16a34a" style={{ marginBottom: '0.35rem' }} />
                     <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#334155' }}>
-                      {selectedFile ? selectedFile.name : 'Click to upload company profile or proposal'}
+                      {selectedFile ? selectedFile.name : t.uploadClick}
                     </div>
                     <div style={{ fontSize: '0.6875rem', color: '#94a3b8', marginTop: '0.15rem' }}>
-                      PDF, DOC, DOCX (Max 10 MB)
+                      {t.uploadHint}
                     </div>
                   </label>
                 </div>
@@ -1388,8 +1391,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       }}
                     />
                     <span style={{ fontSize: '0.75rem', color: '#64748b', lineHeight: 1.4 }}>
-                      I agree that the information provided above can be used by Kissan Mithar to review my collaboration
-                      request and contact me.
+                      {t.consent}
                     </span>
                   </label>
                 </div>
@@ -1426,11 +1428,11 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                   {submitting ? (
                     <>
                       <Loader2 size={18} className="animate-spin" />
-                      <span>Submitting Request...</span>
+                      <span>{t.submitting}</span>
                     </>
                   ) : (
                     <>
-                      <span>Submit Request</span>
+                      <span>{t.submit}</span>
                       <ArrowRight size={17} />
                     </>
                   )}
@@ -1459,7 +1461,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
             <img
               src="/kissan_mithar_logo_v2.png"
-              alt="Kissan Mithar"
+              alt={m.brand.logoAlt}
               style={{
                 width: '42px',
                 height: '42px',
@@ -1470,7 +1472,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
             />
             <div>
               <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#ffffff' }}>KISSAN MITHAR</div>
-              <div style={{ fontSize: '0.75rem', color: '#86efac' }}>Empowering Farmers. Growing Together.</div>
+              <div style={{ fontSize: '0.75rem', color: '#86efac' }}>{t.footerTagline}</div>
             </div>
           </div>
 
@@ -1479,13 +1481,13 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
               onClick={onNavigateHome}
               style={{ background: 'none', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 0 }}
             >
-              Home
+              {t.footerHome}
             </button>
             <a href="#collaboration-categories" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
-              Categories
+              {t.footerCategories}
             </a>
             <a href="#collaboration-form" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
-              Submit Proposal
+              {t.footerSubmit}
             </a>
             <button
               onClick={onAdminLogin}
@@ -1498,7 +1500,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                 padding: 0,
               }}
             >
-              Admin Portal &rarr;
+              {t.footerAdmin} &rarr;
             </button>
           </div>
         </div>
@@ -1512,7 +1514,7 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
             color: '#64748b',
           }}
         >
-          &copy; 2026 Kissan Mithar Private Limited. All rights reserved.
+          {fmt(m.landing.footerCopyright, { year: new Date().getFullYear() })}
         </div>
       </footer>
     </div>
