@@ -700,11 +700,14 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
       <header className={`bz-header${compactHeader ? ' bz-header--compact' : ''}`}>
         <div className="bz-header-container" ref={headerRowRef}>
           {/* Brand Identity */}
-          <div
+          <a
+            href="/"
             className="bz-brand"
-            onClick={() => {
-              setCurrentView('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+            aria-label={b.kissanMitharHome}
+            onClick={(e) => {
+              // The logo always goes to the main Kissan Mithar landing page.
+              e.preventDefault();
+              onNavigateHome();
             }}
           >
             <img
@@ -720,7 +723,7 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
                 {b.agriculturalProductsSourcingSupply}
               </div>
             </div>
-          </div>
+          </a>
 
           {/* Desktop Navigation */}
           <nav className="bz-nav-desktop">
