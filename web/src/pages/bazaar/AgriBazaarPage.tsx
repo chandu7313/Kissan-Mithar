@@ -1056,13 +1056,11 @@ export const AgriBazaarPage: React.FC<AgriBazaarPageProps> = ({
         </div>
 
         <div className="bz-footer-bottom">
-          <div>
-            © {new Date().getFullYear()} Kissan Mithar. All rights reserved. Agri Bazaar is an internal managed supply service.
-          </div>
-          <div style={{ display: 'flex', gap: 20 }}>
-            <span>{b.privacyPolicy}</span>
-            <span>{b.termsService}</span>
-            <span>{b.managedSourcingStandards}</span>
+          <div>{fmt(b.footerCopyright, { year: new Date().getFullYear() })}</div>
+          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+            <a href="/privacy" style={{ color: 'inherit' }}>{b.privacyPolicy}</a>
+            <a href="/terms" style={{ color: 'inherit' }}>{b.termsService}</a>
+            <a href="/contact" style={{ color: 'inherit' }}>{m.siteFooter.contact}</a>
           </div>
         </div>
       </footer>

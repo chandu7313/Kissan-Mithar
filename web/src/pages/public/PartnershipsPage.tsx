@@ -21,7 +21,7 @@ const CATEGORIES = [
     title: 'Agri-input Companies',
     desc: 'Seeds, fertilizers, crop protection and farming equipment.',
     icon: Sprout,
-    image: '/assets/services/seed.jpg',
+    image: '/assets/services/photos/fertilizer-guide-3-sm.webp',
     color: '#16a34a',
     bg: '#dcfce7',
   },
@@ -30,7 +30,7 @@ const CATEGORIES = [
     title: 'Buyers & Procurement',
     desc: 'Rice mills, feed processors, wholesalers, distributors and bulk crop buyers.',
     icon: Factory,
-    image: '/assets/services/market.jpg',
+    image: '/assets/services/photos/crop-connect-1-sm.webp',
     color: '#d97706',
     bg: '#fef3c7',
   },
@@ -66,7 +66,7 @@ const CATEGORIES = [
     title: 'NGOs, Research & Institutions',
     desc: 'Development organizations, academic institutions and research partners.',
     icon: GraduationCap,
-    image: '/assets/services/expert.jpg',
+    image: '/assets/services/photos/expert-consultancy-1-sm.webp',
     color: '#7c3aed',
     bg: '#ede9fe',
   },
@@ -736,10 +736,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       lineHeight: 1,
                     }}
                   >
-                    12K+
+                    {t.stats[0].value}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
-                    {t.statFarmers}
+                    {t.stats[0].label}
                   </div>
                 </div>
 
@@ -753,10 +753,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       lineHeight: 1,
                     }}
                   >
-                    6+
+                    {t.stats[1].value}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
-                    {t.statStates}
+                    {t.stats[1].label}
                   </div>
                 </div>
 
@@ -770,10 +770,10 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
                       lineHeight: 1,
                     }}
                   >
-                    50+
+                    {t.stats[2].value}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
-                    {t.statDiscussions}
+                    {t.stats[2].label}
                   </div>
                 </div>
               </div>
@@ -1485,6 +1485,12 @@ export const PartnershipsPage: React.FC<PartnershipsPageProps> = ({
             </button>
             <a href="#collaboration-categories" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
               {t.footerCategories}
+            </a>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); onNavigateSection?.('privacy'); }} style={{ color: '#cbd5e1', textDecoration: 'none' }}>
+              {m.siteFooter.privacy}
+            </a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); onNavigateSection?.('terms'); }} style={{ color: '#cbd5e1', textDecoration: 'none' }}>
+              {m.siteFooter.terms}
             </a>
             <a href="#collaboration-form" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
               {t.footerSubmit}

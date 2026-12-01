@@ -4,6 +4,7 @@ import { servicesContent, ServiceContent, ServiceImage, localizeService } from '
 import { useI18n, fmt } from '../../i18n';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import './ServiceDetailPage.css';
+import { COMPANY } from '../../config/company';
 
 interface ServiceDetailPageProps {
   slug: string;
@@ -13,7 +14,7 @@ interface ServiceDetailPageProps {
   onNavigateSection?: (sectionId: string) => void;
 }
 
-const DOWNLOAD_URL = 'https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe';
+const DOWNLOAD_URL = COMPANY.appDownloadUrl;
 const HELPLINE_TEL = 'tel:+919392699963';
 
 /** Responsive photo: the small file on phones and in narrow slots, the large one elsewhere. */

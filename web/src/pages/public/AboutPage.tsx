@@ -3,6 +3,7 @@ import { PublicNavbar } from '../../components/layout/PublicNavbar.js';
 import { AboutSection } from '../../components/public/AboutSection.js';
 import './LandingPage.css';
 import { useI18n, fmt } from '../../i18n';
+import { COMPANY } from '../../config/company';
 
 interface AboutPageProps {
   onNavigateHome: () => void;
@@ -31,7 +32,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
     document.title = t.metaTitle;
   }, [t.metaTitle]);
 
-  const downloadUrl = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
+  const downloadUrl = COMPANY.appDownloadUrl;
 
   return (
     <div className="landing-container" style={{ background: '#fbfdfc', minHeight: '100vh' }}>
@@ -69,7 +70,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               {t.footerFounder}<br />
               {t.footerHq}<br />
               {f.footerHelpline} <a href="tel:+919392699963">{m.brand.helplineDisplay}</a><br />
-              {t.footerEmail} <a href="mailto:contact@kissanmithar.com">contact@kissanmithar.com</a>
+              {t.footerEmail} <a href={`mailto:${COMPANY.supportEmail}`}>{COMPANY.supportEmail}</a>
             </div>
           </div>
 
@@ -116,11 +117,11 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         <div className="footer-bottom">
           <p>{fmt(f.footerCopyright, { year: new Date().getFullYear() })}</p>
           <div className="footer-links">
-            <a href="#privacy">{t.footerPrivacy}</a>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); onNavigateSection?.('privacy'); }}>{t.footerPrivacy}</a>
             <span>•</span>
-            <a href="#terms">{t.footerTerms}</a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); onNavigateSection?.('terms'); }}>{t.footerTerms}</a>
             <span>•</span>
-            <a href="#security">{t.footerSecurity}</a>
+            <a href="/contact" onClick={(e) => { e.preventDefault(); onNavigateSection?.('contact'); }}>{m.siteFooter.contact}</a>
           </div>
         </div>
       </footer>

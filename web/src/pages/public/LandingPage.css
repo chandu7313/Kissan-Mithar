@@ -2368,3 +2368,108 @@
     background-position: 75% center;
   }
 }
+
+/* ---------- Landing FAQ ---------- */
+.landing-faq {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 4rem 1.5rem 3rem;
+}
+
+.landing-faq .section-title {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.landing-faq-list details {
+  border-top: 1px solid #e2e8f0;
+}
+
+.landing-faq-list details:last-child {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.landing-faq-list summary {
+  cursor: pointer;
+  padding: 1.05rem 0;
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: #0f172a;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.landing-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.landing-faq-list summary::after {
+  content: '+';
+  color: #166534;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.landing-faq-list details[open] summary::after {
+  content: '\2212';
+}
+
+.landing-faq-list p {
+  margin: 0 0 1.1rem;
+  color: #475569;
+  line-height: 1.6;
+}
+
+.landing-faq-more {
+  margin-top: 1.25rem;
+  text-align: center;
+  color: #475569;
+}
+
+.landing-faq-more a {
+  color: #166534;
+  font-weight: 600;
+}
+
+/* Facts bar: equal columns so long labels (Telugu/Hindi/Kannada) wrap instead of
+   pushing items onto a second row. Phones keep their own layout below 769px. */
+@media (min-width: 769px) {
+  .stats-bar-inner {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .stat-item .stat-label {
+    line-height: 1.3;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .stats-bar-inner {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Commitment card now sits in a quarter-width slot next to the service cards. */
+.commitment-card.bento-span-3 {
+  padding: 1.5rem;
+  align-items: flex-start;
+}
+
+.commitment-card.bento-span-3 .commitment-content {
+  min-width: 0;
+}
+
+.commitment-card.bento-span-3 .commitment-title {
+  font-size: 1.15rem;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.commitment-card.bento-span-3 .commitment-stats {
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}

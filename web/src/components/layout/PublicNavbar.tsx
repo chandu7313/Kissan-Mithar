@@ -7,6 +7,7 @@ import {
 import { MobileBottomNav } from './MobileBottomNav';
 import { LANGUAGES, useI18n, type Lang } from '../../i18n';
 import '../../pages/public/LandingPage.css';
+import { COMPANY } from '../../config/company';
 
 interface PublicNavbarProps {
   onAdminLogin?: () => void;
@@ -31,7 +32,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({
   const currentLang = LANGUAGES.find((l) => l.code === activeLang) ?? LANGUAGES[0];
   const lastScrollY = useRef(0);
 
-  const downloadLink = "https://drive.google.com/uc?export=download&id=1LhJ4mMGZG01RkQp0EtcE-4f2xOJh6gKe";
+  const downloadLink = COMPANY.appDownloadUrl;
 
   useEffect(() => {
     const handleScroll = () => {
