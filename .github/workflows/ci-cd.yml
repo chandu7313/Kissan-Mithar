@@ -497,7 +497,8 @@ jobs:
           def redis_url(raw):
               # SAM cuts parameter values at the first space, so a pasted
               # "redis-cli --tls -u redis://..." command used to deploy as "redis-cli".
-              # Keep only the URL; Upstash requires TLS (rediss://).
+              # Keep only the URL; Upstash requires TLS (rediss://). Use the ioredis/TCP string
+              # from the Upstash console, not the REST URL or token.
               raw = raw.strip()
               if not raw:
                   return ""
