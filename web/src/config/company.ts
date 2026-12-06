@@ -23,13 +23,13 @@ export const COMPANY = {
 
   helplineTel: '+919392699963',
   helplineDisplay: '+91 93926 99963',
-  supportEmail: 'support@kissanmithar.com',
+  supportEmail: 'info@kissanmithar.com',
   supportHours: 'Monday – Saturday, 9:00 AM – 7:00 PM IST',
 
   /** Grievance Officer (IT Rules 2021 r.3(2), DPDP Act 2023, E-Commerce Rules 2020). */
   grievanceOfficer: {
     name: 'Ranjith',
-    email: 'support@kissanmithar.com',
+    email: 'info@kissanmithar.com',
     phoneDisplay: '+91 93926 99963',
   },
 
