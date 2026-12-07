@@ -8,11 +8,15 @@ export class WeatherController {
       const latStr = (req.query.lat || req.query.latitude) as string;
       const lngStr = (req.query.lng || req.query.lon || req.query.longitude) as string;
 
-      const lat = parseFloat(latStr || '18.5204');
-      const lng = parseFloat(lngStr || '73.8567');
+      // Never fall back to a default city: weather for the wrong place is worse than an error.
+      if (!latStr || !lngStr) {
+        throw new AppError('Latitude and longitude are required (lat and lng query parameters)', 400);
+      }
+      const lat = parseFloat(latStr);
+      const lng = parseFloat(lngStr);
 
-      if (isNaN(lat) || isNaN(lng)) {
-        throw new AppError('Valid latitude and longitude are required', 400);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        throw new AppError('Valid latitude (-90..90) and longitude (-180..180) are required', 400);
       }
 
       const weather = await WeatherService.getWeather(lat, lng);

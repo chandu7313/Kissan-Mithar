@@ -8,6 +8,7 @@ import 'core/localization/app_language.dart';
 import 'l10n/app_localizations.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/providers/auth_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +35,7 @@ class KissanMitharApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentLanguage = ref.watch(languageNotifierProvider);
+    ref.read(authProvider);
 
     return MaterialApp.router(
       title: 'KISSAN MITHAR',

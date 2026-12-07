@@ -26,8 +26,13 @@ class FertilizerRecommendationModel:
         measured_k: float,
         growth_stage: str = "Vegetative"
     ) -> Dict[str, Any]:
-        crop_key = crop_type.lower()
-        req = cls.BENCHMARK_NPK_REQUIREMENTS.get(crop_key, {"N": 100, "P": 50, "K": 50})
+        crop_key = (crop_type or "").strip().lower()
+        if crop_key not in cls.BENCHMARK_NPK_REQUIREMENTS:
+            # No generic made-up requirement for a crop without a benchmark.
+            raise ValueError(
+                f"No fertilizer benchmark for crop '{crop_type}'. Supported: {', '.join(sorted(cls.BENCHMARK_NPK_REQUIREMENTS))}."
+            )
+        req = cls.BENCHMARK_NPK_REQUIREMENTS[crop_key]
 
         # Deficit calculation per acre
         def_n = max(0, req["N"] - measured_n)

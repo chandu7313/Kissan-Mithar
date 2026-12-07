@@ -48,7 +48,7 @@ class _AddMachineScreenState extends ConsumerState<AddMachineScreen> {
                     const Text('Machine Type', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _selectedType,
+                      initialValue: _selectedType,
                       hint: const Text('Select Machine Type'),
                       items: machineTypes.map((t) => DropdownMenuItem(value: t.id, child: Text('${t.iconPath} ${t.name}'))).toList(),
                       onChanged: (val) => setState(() => _selectedType = val),

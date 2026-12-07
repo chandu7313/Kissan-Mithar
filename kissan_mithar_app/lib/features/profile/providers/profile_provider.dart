@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/network/network_client.dart';
 import '../../../core/services/cloudinary_service.dart';
+import '../../auth/providers/auth_provider.dart' as app_auth;
 import '../models/farmer_profile_model.dart';
 
 class ProfileState {
@@ -80,7 +81,10 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final response = await _networkClient.get<dynamic>('/farmers/me');
-      final data = response.data;
+      final raw = response.data;
+      final data = raw is Map<String, dynamic> && raw['data'] is Map<String, dynamic>
+          ? raw['data'] as Map<String, dynamic>
+          : raw;
 
       if (data is Map<String, dynamic>) {
         final fetched = FarmerProfile.fromJson(data);
@@ -129,8 +133,8 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
         'village': updated.village,
         'district': updated.district,
         'state': updated.stateName,
-        'land_acres': updated.landAcres,
-        'primary_crop': updated.primaryCrop,
+        'landAcres': updated.landAcres,
+        'primaryCrop': updated.primaryCrop,
       };
 
       await _networkClient.patch<dynamic>(
@@ -168,7 +172,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       // 3. Sync with backend
       await _networkClient.patch<dynamic>(
         '/farmers/me',
-        data: {'photo_url': uploadedUrl},
+        data: {'photoUrl': uploadedUrl},
       );
 
       return true;
@@ -195,7 +199,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     try {
       await _networkClient.patch<dynamic>(
         '/farmers/me',
-        data: {'language_code': language.code},
+        data: {'languageCode': language.code},
       );
     } catch (e) {
       debugPrint('Language preference sync fallback: $e');
@@ -227,5 +231,13 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
 
 final profileProvider =
     StateNotifierProvider<ProfileNotifier, ProfileState>((ref) {
-  return ProfileNotifier();
+  final notifier = ProfileNotifier();
+  ref.listen<app_auth.AuthState>(app_auth.authProvider, (prev, next) {
+    if (next.isAuthenticated &&
+        next.token != null &&
+        next.token != prev?.token) {
+      notifier.fetchProfile();
+    }
+  });
+  return notifier;
 });

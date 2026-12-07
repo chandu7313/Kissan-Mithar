@@ -1,6 +1,6 @@
 """
 KM 360 — Crop Harvest Yield Prediction Engine (v1.0.0)
-Trained on Authentic District Yield Statistics from DES Ministry of Agriculture & PJTSAU.
+Trained on a generated yield table (formula + noise), not on real DES/PJTSAU records. See DATASET_SOURCES.md.
 """
 
 import os

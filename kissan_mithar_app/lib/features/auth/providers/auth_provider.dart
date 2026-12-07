@@ -59,6 +59,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const String _prefNameKey = 'kissan_auth_name';
   static const String _prefPhotoKey = 'kissan_auth_photo';
   static const String _prefLanguageKey = 'kissan_auth_language';
+  static const String _prefLoggedOutKey = 'kissan_auth_logged_out';
 
   final AuthService _authService;
   final NetworkClient _networkClient;
@@ -102,14 +103,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
         Future.microtask(() async {
           try {
             final response = await _networkClient.get<dynamic>('/farmers/me');
-            if (response.data is Map<String, dynamic>) {
-              final data = response.data as Map<String, dynamic>;
+            final raw = response.data;
+            final data = raw is Map<String, dynamic> && raw['data'] is Map<String, dynamic>
+                ? raw['data'] as Map<String, dynamic>
+                : raw;
+            if (data is Map<String, dynamic>) {
               final newName = data['name'] as String? ?? name;
-              final newPhoto = data['photoUrl'] as String? ?? photo;
-              final newPhone = data['phoneNumber'] as String? ?? phone;
+              final newPhoto = (data['photoUrl'] ?? data['photo_url']) as String? ?? photo;
+              final newPhone = (data['phoneNumber'] ?? data['phone_number']) as String? ?? phone;
               var newLanguageCode = languageCode;
-              if (data['languageCode'] != null) {
-                newLanguageCode = data['languageCode'] as String;
+              final remoteLang = (data['languageCode'] ?? data['language_code']) as String?;
+              if (remoteLang != null) {
+                newLanguageCode = remoteLang;
               }
 
               // Update prefs with latest
@@ -131,6 +136,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
           }
         });
       } else {
+        final prefs = await SharedPreferences.getInstance();
+        final explicitlyLoggedOut = prefs.getBool(_prefLoggedOutKey) ?? false;
+        if (!explicitlyLoggedOut) {
+          final loggedIn = await loginWithRamAccount();
+          if (loggedIn) return;
+        }
         state = state.copyWith(isAuthenticated: false, isLoading: false);
       }
     } catch (e) {
@@ -163,6 +174,52 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> _persistAuthResult(AuthResult result) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefLoggedOutKey, false);
+    await prefs.setString(_prefUserIdKey, result.userId);
+    await prefs.setString(_prefPhoneKey, result.phoneNumber);
+    await prefs.setString(_prefNameKey, result.name);
+    await prefs.setString(_prefLanguageKey, state.languageCode ?? 'en');
+    if (result.photoUrl != null) {
+      await prefs.setString(_prefPhotoKey, result.photoUrl!);
+    }
+
+    state = state.copyWith(
+      isAuthenticated: true,
+      isLoading: false,
+      userId: result.userId,
+      phoneNumber: result.phoneNumber,
+      userName: result.name,
+      photoUrl: result.photoUrl,
+      token: result.token,
+    );
+
+    NotificationService().registerDeviceToken(
+      userId: result.userId,
+      language: state.languageCode,
+    );
+  }
+
+  /// Signs into the seeded real DB farmer account "RAM" (+919900112233)
+  Future<bool> loginWithRamAccount() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final result = await _authService.loginWithSeededFarmer(
+        phoneNumber: '+919900112233',
+        name: 'RAM',
+        languageCode: state.languageCode,
+      );
+      await _persistAuthResult(result);
+      debugPrint('[AuthNotifier] Signed in as seeded farmer: ${result.name} (${result.userId})');
+      return true;
+    } catch (e) {
+      debugPrint('[AuthNotifier] RAM farmer login fallback: $e');
+      state = state.copyWith(isLoading: false);
+      return false;
+    }
+  }
+
   /// Verifies OTP with backend and completes login
   Future<bool> verifyOtpAndLogin({
     required String phoneNumber,
@@ -178,32 +235,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         languageCode: state.languageCode,
       );
 
-      // Persist user info locally (keeps user logged in across app restarts)
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefUserIdKey, result.userId);
-      await prefs.setString(_prefPhoneKey, result.phoneNumber);
-      await prefs.setString(_prefNameKey, result.name);
-      await prefs.setString(_prefLanguageKey, state.languageCode ?? 'en');
-      if (result.photoUrl != null) {
-        await prefs.setString(_prefPhotoKey, result.photoUrl!);
-      }
-
-      state = state.copyWith(
-        isAuthenticated: true,
-        isLoading: false,
-        userId: result.userId,
-        phoneNumber: result.phoneNumber,
-        userName: result.name,
-        photoUrl: result.photoUrl,
-        token: result.token,
-      );
-
-      // Register FCM device token with backend
-      NotificationService().registerDeviceToken(
-        userId: result.userId,
-        language: state.languageCode,
-      );
-
+      await _persistAuthResult(result);
       debugPrint('[AuthNotifier] Login successful: ${result.name}');
       return true;
     } catch (e) {
@@ -235,6 +267,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _authService.logout(userId: state.userId);
 
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefLoggedOutKey, true);
     await prefs.remove(_prefUserIdKey);
     await prefs.remove(_prefPhoneKey);
     await prefs.remove(_prefNameKey);

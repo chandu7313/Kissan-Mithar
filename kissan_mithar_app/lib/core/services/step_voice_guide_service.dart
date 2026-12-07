@@ -125,6 +125,19 @@ class StepVoiceGuideService {
     }
   }
 
+  /// Speaks arbitrary text in the given TTS locale (e.g. 'te-IN').
+  Future<void> speakInLocale(String text, String ttsLocale) async {
+    await _ensureInitialized();
+    await stop();
+    if (text.trim().isEmpty) return;
+    try {
+      await _tts.setLanguage(ttsLocale);
+      await _tts.speak(text);
+    } catch (e) {
+      debugPrint('[TTS] Failed to speak: $e');
+    }
+  }
+
   /// Stops any currently playing speech.
   Future<void> stop() async {
     if (_isSpeaking) {

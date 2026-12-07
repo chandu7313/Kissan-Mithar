@@ -1,9 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kissan_mithar/features/orchard_planning/presentation/screens/orchard_guided_flow_screen.dart';
-import 'package:kissan_mithar/features/orchard_planning/presentation/screens/orchard_plan_report_screen.dart';
-import 'package:kissan_mithar/features/orchard_planning/presentation/screens/plan_tracker_screen.dart';
 import 'package:kissan_mithar/features/orchard_planning/providers/orchard_planning_provider.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,11 +14,12 @@ void main() {
     test('Initial OrchardDraftState defaults are correctly configured', () {
       const state = OrchardDraftState();
       expect(state.currentStep, 0);
-      expect(state.landSize, '1-3 Acres');
+      expect(state.landSize, isEmpty, reason: 'land size must be chosen by the farmer');
       expect(state.soilTypes, isEmpty);
-      expect(state.budget, 45000.0);
+      expect(state.budget, isNull);
       expect(state.needExpertSuggestion, false);
-      expect(state.currentStage, 1);
+      expect(state.currentStage, 0);
+      expect(state.hasLocation, false, reason: 'a new survey must not start with a made-up location');
     });
 
     test('OrchardDraftState JSON serialization and deserialization works', () {
@@ -121,89 +117,6 @@ void main() {
       expect(notifier.state.voiceNotePath, isNull);
       expect(notifier.state.voiceDurationSeconds, 0);
     });
-
-    test('Submission pipeline completes and updates stage to Submitted', () async {
-      final notifier = OrchardPlanningNotifier();
-      final success = await notifier.submitOrchardPlan();
-
-      expect(success, true);
-      expect(notifier.state.submissionSuccess, true);
-      expect(notifier.state.requestId, startsWith('KM-2023-'));
-      expect(notifier.state.currentStage, 0);
-
-      notifier.advanceStage();
-      expect(notifier.state.currentStage, 1);
-    });
   });
 
-  group('OrchardPlanning Widget Tests', () {
-    testWidgets('OrchardGuidedFlowScreen renders step 1 photos view', (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: OrchardGuidedFlowScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Take Photos of Your Land'), findsOneWidget);
-      expect(find.text('Front View'), findsOneWidget);
-      expect(find.text('Left View'), findsOneWidget);
-      expect(find.text('Right View'), findsOneWidget);
-      expect(find.text('Center View'), findsOneWidget);
-      expect(find.text('Upload from Gallery instead'), findsOneWidget);
-      expect(find.text('Next Step'), findsOneWidget);
-    });
-
-    testWidgets('PlanTrackerScreen renders 5-stage stepper and summary', (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: PlanTrackerScreen(
-              landSize: '2.5 Acres',
-              soilType: 'Red Soil (Lal Mitti)',
-              hasMap: true,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Plan Status'), findsOneWidget);
-      expect(find.text('Submitted'), findsOneWidget);
-      expect(find.text('Under Review'), findsOneWidget);
-      expect(find.text('Expert Assigned'), findsOneWidget);
-      expect(find.text('Plan Ready'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('Submission Summary'), findsOneWidget);
-      expect(find.text('Back to Home'), findsOneWidget);
-    });
-
-    testWidgets('OrchardPlanReportScreen renders stat tiles and actions', (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: OrchardPlanReportScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Your Plan is Ready!'), findsOneWidget);
-      expect(find.text('RECOMMENDED ORCHARD'), findsOneWidget);
-      expect(find.text('Mango (Kesar Variety)'), findsOneWidget);
-      expect(find.text('Estimated Cost'), findsOneWidget);
-      expect(find.text('₹45,000'), findsOneWidget);
-      expect(find.text('Timeline'), findsOneWidget);
-      expect(find.text('12-14 Months'), findsOneWidget);
-      expect(find.text('Annual ROI'), findsOneWidget);
-      expect(find.text('25% - 30%'), findsOneWidget);
-      expect(find.text('Soil Suitability'), findsOneWidget);
-      expect(find.text('High'), findsOneWidget);
-      expect(find.text('View Full Report'), findsOneWidget);
-      expect(find.text('Download'), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
-    });
-  });
 }

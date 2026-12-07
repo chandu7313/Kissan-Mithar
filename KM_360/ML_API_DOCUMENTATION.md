@@ -182,34 +182,48 @@ Computes STCR nutrient adjustments and matches commercial Kissan Mithar catalogu
 ---
 
 ### 4. POST `/ml/disease/predict`
-Diagnoses crop condition from uploaded leaf image (multipart) and symptoms.
+Diagnoses crop condition from an uploaded leaf photograph. **Unvalidated prototype**: it declines to diagnose
+when it cannot do so reliably, and any diagnosis it returns is escalated to an expert.
 * **Content-Type:** `multipart/form-data`
-* **Form Fields:** `file` (binary), `crop_name`, `growth_stage`, `farmer_symptoms`, `location`.
-* **Response `200 OK`:**
+* **Form Fields:** `file` (binary, required for a diagnosis), `crop_name`, `growth_stage`, `farmer_symptoms`, `location`.
+  Symptom text alone never produces a diagnosis.
+* **Response `200 OK` — diagnosis returned (preliminary, illustrative values):**
 ```json
 {
   "status": "success",
+  "diagnosis_available": true,
+  "no_diagnosis_reason": null,
+  "validation_status": "UNVALIDATED_PROTOTYPE",
   "model_version": "v1.0.0",
   "predicted_condition": "Cotton Leaf Curl Virus (CLCuV)",
-  "disease_name": "Cotton Leaf Curl Virus (CLCuV)",
-  "crop": "Cotton",
-  "causal_organism": "Virus (Vector: Whitefly Bemisia tabaci)",
-  "confidence": 0.94,
+  "confidence": 0.62,
   "severity": "CRITICAL",
-  "alternative_possibilities": [ ... ],
-  "visible_observations": [
-    "Upward leaf curling, thickening of veins on leaf underside.",
-    "Enations (small leaf-like outgrowth) developing on veins."
-  ],
-  "recommended_verification": "Turn leaf over and check for vein thickening and cup-like enations.",
   "expert_escalation_status": true,
-  "chemical_treatment": "Vector Control: Pyriproxyfen 10% EC @ 400ml/acre or Afidopyropen 50g/L DC @ 400ml/acre.",
-  "organic_treatment": "Neem Oil 10,000 PPM @ 2ml/L or Verticillium lecanii bio-insecticide.",
-  "preventative_measures": "Destroy alternate weed hosts; install yellow sticky traps (15/acre).",
-  "limitations_and_disclaimers": "DISCLAIMER: Preliminary assessment. Cross-verify with AEO.",
-  "warnings": []
+  "chemical_treatment": "...",
+  "organic_treatment": "...",
+  "limitations_and_disclaimers": "DISCLAIMER: ...",
+  "warnings": ["Prototype model: not yet validated on field photographs. ..."]
 }
 ```
+`confidence` is a raw model score, not a calibrated probability.
+* **Response `200 OK` — engine declined to diagnose:**
+```json
+{
+  "status": "no_diagnosis",
+  "diagnosis_available": false,
+  "no_diagnosis_reason": "NO_IMAGE",
+  "predicted_condition": "Unable to diagnose",
+  "confidence": 0.0,
+  "severity": "UNKNOWN",
+  "chemical_treatment": "",
+  "organic_treatment": "",
+  "next_steps": ["Take the photo in bright daylight, ..."],
+  "expert_escalation_status": true
+}
+```
+`no_diagnosis_reason` is one of `NO_IMAGE`, `IMAGE_UNREADABLE`, `IMAGE_TOO_BLURRY`, `MODEL_UNAVAILABLE`, `UNKNOWN_CLASS`.
+Clients must check `diagnosis_available` before showing a disease name or treatment.
+* **Retired:** `POST /ml/disease-detection` now returns `410 Gone`.
 
 ---
 

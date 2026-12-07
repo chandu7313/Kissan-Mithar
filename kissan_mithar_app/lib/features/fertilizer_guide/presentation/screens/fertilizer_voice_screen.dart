@@ -211,7 +211,7 @@ class _FertilizerVoiceScreenState extends ConsumerState<FertilizerVoiceScreen> {
                         'assets/images/Farmer Using Voice Chat Smartphone.png',
                         height: 180,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
+                        errorBuilder: (_, _, _) => const Icon(
                           Icons.record_voice_over,
                           size: 90,
                           color: Color(0xFF1B6327),

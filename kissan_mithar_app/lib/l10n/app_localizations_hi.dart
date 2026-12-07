@@ -57,7 +57,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get quickActions => 'त्वरित सेवाएं';
 
   @override
-  String get orchardPlanning => 'बागवानी योजना';
+  String get orchardPlanning => 'फसल और बाग योजना';
 
   @override
   String get orchardPlanningSubtitle => 'कस्टम लेआउट एवं वृक्षारोपण योजना';
@@ -951,4 +951,66 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get tapMicToSpeak =>
       'अपनी भाषा में अपने प्रश्न या विशिष्ट अनुरोध बोलने के लिए माइक पर टैप करें।';
+
+  @override
+  String get homeHeroSubtitle => 'तुरंत खेती की सलाह और मौसम की जानकारी पाएँ';
+
+  @override
+  String get homeAskAssistant => 'KM 360 से पूछें';
+
+  @override
+  String get homeAssistantCardTitle => 'आपका KM 360 AI सहायक';
+
+  @override
+  String get serviceExpertConsultancy => 'विशेषज्ञ परामर्श';
+
+  @override
+  String get serviceFertilizerGuide => 'खाद गाइड';
+
+  @override
+  String get serviceDiseaseHelp => 'रोग सहायता';
+
+  @override
+  String get serviceWeather => 'मौसम';
+
+  @override
+  String get serviceFarmLabour => 'खेत मज़दूर';
+
+  @override
+  String get serviceFarmMachinery => 'कृषि मशीनें';
+
+  @override
+  String get serviceAgriBazaar => 'एग्री बाज़ार';
+
+  @override
+  String get orchardLocationRequired =>
+      'आगे बढ़ने से पहले कृपया अपनी ज़मीन की लोकेशन सेट करें।';
+
+  @override
+  String get orchardLocationNotSet => 'सेट नहीं है';
+
+  @override
+  String get planNotReadyTitle => 'आपकी योजना तैयार की जा रही है';
+
+  @override
+  String get planNotReadyBody =>
+      'हमारे विशेषज्ञ आपकी योजना पर काम कर रहे हैं। तैयार होते ही हम आपको सूचित करेंगे।';
+
+  @override
+  String get planLoadFailed =>
+      'हम आपकी योजना लोड नहीं कर सके। कृपया अपना इंटरनेट कनेक्शन जाँचें।';
+
+  @override
+  String get planTryAgain => 'फिर कोशिश करें';
+
+  @override
+  String get planPlantsNeeded => 'आवश्यक पौधे';
+
+  @override
+  String get orchardNoRequestYet =>
+      'आपने अभी तक फसल और बाग योजना का अनुरोध जमा नहीं किया है।';
+
+  @override
+  String get orchardLandSizeRequired =>
+      'जमा करने से पहले कृपया अपनी ज़मीन का आकार चुनें।';
 }

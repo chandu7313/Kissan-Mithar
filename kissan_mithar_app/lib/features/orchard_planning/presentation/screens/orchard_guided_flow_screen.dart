@@ -12,6 +12,7 @@ import '../../../../core/localization/app_language.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/services/step_voice_guide_service.dart';
+import '../../providers/my_orchard_requests_provider.dart';
 import '../../providers/orchard_planning_provider.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -30,6 +31,9 @@ class _OrchardGuidedFlowScreenState
   final StepVoiceGuideService _voiceGuide = StepVoiceGuideService();
 
   AppLocalizations get l10n => AppLocalizations.of(context)!;
+
+  /// Where the map looks before the farmer has a location (a viewport only; it is never saved as their location).
+  static const LatLng _mapStart = LatLng(17.9, 79.6);
 
   @override
   void initState() {
@@ -224,7 +228,8 @@ class _OrchardGuidedFlowScreenState
     OrchardDraftState state,
     OrchardPlanningNotifier notifier,
   ) {
-    LatLng currentLatLng = LatLng(state.latitude, state.longitude);
+    // Null until the farmer moves the map, so confirming without choosing can never save a made-up position.
+    LatLng? currentLatLng = state.hasLocation ? LatLng(state.latitude, state.longitude) : null;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -266,14 +271,14 @@ class _OrchardGuidedFlowScreenState
                       children: [
                         GoogleMap(
                           initialCameraPosition: CameraPosition(
-                            target: currentLatLng,
-                            zoom: 15.0,
+                            target: currentLatLng ?? _mapStart,
+                            zoom: currentLatLng != null ? 15.0 : 6.0,
                           ),
                           myLocationEnabled: true,
                           myLocationButtonEnabled: true,
                           zoomControlsEnabled: false,
                           onCameraMove: (position) {
-                            currentLatLng = position.target;
+                            setState(() => currentLatLng = position.target);
                           },
                         ),
                         const Padding(
@@ -300,8 +305,10 @@ class _OrchardGuidedFlowScreenState
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: () {
-                      notifier.setLocationDetails(lat: currentLatLng.latitude, lng: currentLatLng.longitude);
+                    onPressed: currentLatLng == null
+                        ? null
+                        : () {
+                      notifier.setLocationDetails(lat: currentLatLng!.latitude, lng: currentLatLng!.longitude);
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(l10n.farmCoordinatesUpdated)),
@@ -570,6 +577,13 @@ class _OrchardGuidedFlowScreenState
     final notifier = ref.read(orchardPlanningProvider.notifier);
     final currentLang = ref.watch(languageProvider);
 
+    // One-off messages from the provider (location not detected, voice note not sent) are shown once.
+    ref.listen<String?>(orchardPlanningProvider.select((s) => s.notice), (_, message) {
+      if (message == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      notifier.clearNotice();
+    });
+
     final stepProgress = (state.currentStep + 1) / 5.0;
     final stepPercent = '${((state.currentStep + 1) * 20).toInt()}%';
 
@@ -693,12 +707,21 @@ class _OrchardGuidedFlowScreenState
                   onPressed: state.isSubmitting
                       ? null
                       : () async {
-                          if (state.currentStep < 4) {
+                          if (state.currentStep == 2 && !state.isStep2Valid) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.orchardLocationRequired), backgroundColor: Colors.red),
+                            );
+                          } else if (state.currentStep < 4) {
                             _goToStep(state.currentStep + 1);
+                          } else if (state.landSize.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.orchardLandSizeRequired), backgroundColor: Colors.red),
+                            );
                           } else {
                             // Step 5 -> Final Submit
                             final success = await notifier.submitOrchardPlan();
                             if (success && context.mounted) {
+                              ref.invalidate(myOrchardRequestsProvider);
                               context.pushNamed(
                                 AppRoutes.orchardSuccess,
                                 extra: {
@@ -1057,9 +1080,10 @@ class _OrchardGuidedFlowScreenState
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: GoogleMap(
+                key: ValueKey(state.hasLocation),
                 initialCameraPosition: CameraPosition(
-                  target: LatLng(state.latitude, state.longitude),
-                  zoom: 14.0,
+                  target: state.hasLocation ? LatLng(state.latitude, state.longitude) : _mapStart,
+                  zoom: state.hasLocation ? 14.0 : 6.0,
                 ),
                 myLocationEnabled: true,
                 myLocationButtonEnabled: false,
@@ -1067,10 +1091,11 @@ class _OrchardGuidedFlowScreenState
                 scrollGesturesEnabled: false,
                 zoomGesturesEnabled: false,
                 markers: {
-                  Marker(
-                    markerId: const MarkerId('preview_marker'),
-                    position: LatLng(state.latitude, state.longitude),
-                  ),
+                  if (state.hasLocation)
+                    Marker(
+                      markerId: const MarkerId('preview_marker'),
+                      position: LatLng(state.latitude, state.longitude),
+                    ),
                 },
               ),
             ),
@@ -1185,7 +1210,7 @@ class _OrchardGuidedFlowScreenState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Village: ${state.village}',
+                        'Village: ${state.village.isEmpty ? l10n.orchardLocationNotSet : state.village}',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -1193,7 +1218,7 @@ class _OrchardGuidedFlowScreenState
                         ),
                       ),
                       Text(
-                        'District: ${state.district}',
+                        'District: ${state.district.isEmpty ? l10n.orchardLocationNotSet : state.district}',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -1201,7 +1226,7 @@ class _OrchardGuidedFlowScreenState
                         ),
                       ),
                       Text(
-                        'State: ${state.stateName}',
+                        'State: ${state.stateName.isEmpty ? l10n.orchardLocationNotSet : state.stateName}',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,

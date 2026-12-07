@@ -81,8 +81,8 @@ export interface OrchardRequest {
     size: string;
     soilType: string;
     waterSources: string[];
-    electricity: boolean;
-    drip: boolean;
+    electricity?: boolean;
+    drip?: boolean;
     existingCrops: string[];
   };
   notes?: string;

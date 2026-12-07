@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../shared/widgets/farmer_app_bar.dart';
 import '../../../data/providers/crop_buying_selling_provider.dart';
-import '../../../domain/models/crop_buying_selling_models.dart';
 
 class BuyerDetailsScreen extends ConsumerWidget {
   final String reqId;

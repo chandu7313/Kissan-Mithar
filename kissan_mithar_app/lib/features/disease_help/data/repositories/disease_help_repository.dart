@@ -25,22 +25,22 @@ class DiseaseHelpRepository {
     String? notes,
   }) async {
     final payload = {
-      if (cropType != null) 'cropType': cropType,
-      if (cropAge != null) 'cropAge': cropAge,
-      if (affectedPart != null) 'affectedPart': affectedPart,
-      if (symptomDescription != null) 'symptomDescription': symptomDescription,
-      if (voiceNoteUrl != null) 'voiceNoteUrl': voiceNoteUrl,
-      if (voiceText != null) 'voiceText': voiceText,
+      'cropType': ?cropType,
+      'cropAge': ?cropAge,
+      'affectedPart': ?affectedPart,
+      'symptomDescription': ?symptomDescription,
+      'voiceNoteUrl': ?voiceNoteUrl,
+      'voiceText': ?voiceText,
       'photos': photos,
       if (latitude != null && longitude != null)
         'gps': {
           'latitude': latitude,
           'longitude': longitude,
-          if (address != null) 'address': address,
+          'address': ?address,
         },
-      if (spreadRate != null) 'spreadRate': spreadRate,
-      if (previousPesticides != null) 'previousPesticides': previousPesticides,
-      if (notes != null) 'notes': notes,
+      'spreadRate': ?spreadRate,
+      'previousPesticides': ?previousPesticides,
+      'notes': ?notes,
     };
 
     debugPrint('[DiseaseHelpRepository] Submitting inquiry with ${photos.length} photos');

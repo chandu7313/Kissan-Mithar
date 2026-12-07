@@ -74,7 +74,7 @@ class _FertilizerPhotosScreenState extends ConsumerState<FertilizerPhotosScreen>
                     child: Image.asset(
                       'assets/images/plant-photo-taking.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorBuilder: (_, _, _) => const Icon(
                         Icons.eco_rounded,
                         size: 100,
                         color: Color(0xFF1B6327),

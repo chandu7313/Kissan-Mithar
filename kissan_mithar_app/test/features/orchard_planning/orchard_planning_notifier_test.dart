@@ -33,22 +33,20 @@ void main() {
       expect(notifier.state.capturedPhotosCount, 4);
     });
 
-    test('Multi-step navigation allows valid step transitions (0, 1, 2)', () {
+    test('Multi-step navigation moves through the five steps and stops at both ends', () {
+      for (var step = 1; step <= 4; step++) {
+        notifier.nextStep();
+        expect(notifier.state.currentStep, step);
+      }
+
+      // Cannot advance past the last step
       notifier.nextStep();
-      expect(notifier.state.currentStep, 1);
+      expect(notifier.state.currentStep, 4);
 
-      notifier.nextStep();
-      expect(notifier.state.currentStep, 2);
-
-      // Cannot advance past step 2
-      notifier.nextStep();
-      expect(notifier.state.currentStep, 2);
-
-      notifier.prevStep();
-      expect(notifier.state.currentStep, 1);
-
-      notifier.prevStep();
-      expect(notifier.state.currentStep, 0);
+      for (var step = 3; step >= 0; step--) {
+        notifier.prevStep();
+        expect(notifier.state.currentStep, step);
+      }
 
       // Cannot go below step 0
       notifier.prevStep();
@@ -84,20 +82,6 @@ void main() {
 
       notifier.togglePreferredOrchard('Guava (Taiwan Pink)');
       expect(notifier.state.preferredOrchards.contains('Guava (Taiwan Pink)'), isFalse);
-    });
-
-    test('Stage progression advances through review pipeline', () {
-      notifier.setStage(0); // Submitted
-      expect(notifier.state.currentStage, 0);
-
-      notifier.advanceStage(); // Under Review
-      expect(notifier.state.currentStage, 1);
-
-      notifier.advanceStage(); // Expert Assigned
-      expect(notifier.state.currentStage, 2);
-
-      notifier.advanceStage(); // Plan Ready
-      expect(notifier.state.currentStage, 3);
     });
   });
 }

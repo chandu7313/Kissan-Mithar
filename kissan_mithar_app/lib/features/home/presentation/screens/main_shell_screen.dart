@@ -1,9 +1,12 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../notifications/providers/notifications_provider.dart';
+import '../../../profile/providers/profile_provider.dart';
 
 class MainShellScreen extends ConsumerWidget {
   final StatefulNavigationShell? navigationShell;
@@ -38,6 +41,7 @@ class MainShellScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final selectedIndex = _calculateSelectedIndex(context);
     final unreadCount = ref.watch(notificationsProvider).unreadCount;
+    final profilePhotoUrl = ref.watch(profileProvider.select((s) => s.photoUrl));
 
     return PopScope(
       canPop: selectedIndex == 0,
@@ -102,6 +106,7 @@ class MainShellScreen extends ConsumerWidget {
                     isSelected: selectedIndex == 3,
                     icon: Icons.person_outline_rounded,
                     activeIcon: Icons.person_rounded,
+                    customIcon: _buildProfileAvatarIcon(profilePhotoUrl, selectedIndex == 3),
                     label: l10n.profile,
                     onTap: () => _onItemTapped(3, context),
                   ),
@@ -114,12 +119,65 @@ class MainShellScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildProfileAvatarIcon(String? photoUrl, bool isSelected) {
+    final defaultAsset = Image.asset(
+      'assets/images/profile-image.png',
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => const Icon(
+        Icons.person_rounded,
+        size: 16,
+        color: Color(0xFF1B6327),
+      ),
+    );
+
+    Widget avatarImage = defaultAsset;
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      if (photoUrl.startsWith('http')) {
+        avatarImage = Image.network(
+          photoUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => defaultAsset,
+        );
+      } else if (!kIsWeb) {
+        final file = File(photoUrl);
+        if (file.existsSync()) {
+          avatarImage = Image.file(
+            file,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => defaultAsset,
+          );
+        }
+      }
+    }
+
+    return Container(
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFFE8F5E9),
+        border: Border.all(
+          color: isSelected ? const Color(0xFF1B6327) : const Color(0xFFCBD5E1),
+          width: isSelected ? 2 : 1.5,
+        ),
+      ),
+      child: ClipOval(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: avatarImage,
+        ),
+      ),
+    );
+  }
+
   Widget _buildNavItem({
     required BuildContext context,
     required int index,
     required bool isSelected,
     required IconData icon,
     required IconData activeIcon,
+    Widget? customIcon,
     required String label,
     required VoidCallback onTap,
     int badgeCount = 0,
@@ -142,16 +200,20 @@ class MainShellScreen extends ConsumerWidget {
                 children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: customIcon != null ? 3 : 4,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected ? const Color(0xFFE8F5E9) : Colors.transparent,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Icon(
-                      isSelected ? activeIcon : icon,
-                      color: isSelected ? primaryColor : inactiveColor,
-                      size: 24,
-                    ),
+                    child: customIcon ??
+                        Icon(
+                          isSelected ? activeIcon : icon,
+                          color: isSelected ? primaryColor : inactiveColor,
+                          size: 24,
+                        ),
                   ),
                   if (badgeCount > 0)
                     Positioned(

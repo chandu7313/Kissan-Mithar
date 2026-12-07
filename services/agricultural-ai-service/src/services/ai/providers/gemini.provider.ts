@@ -4,6 +4,36 @@ import { LLMMessage, AgentTool } from '../types.js';
 import { env } from '../../../config/env.js';
 import { logger } from '../../../config/logger.js';
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+
+/**
+ * Time limits per call. The API gateway allows the AI service 25 s per request and a chat turn can
+ * make two Gemini passes, so the main model gets 9 s and the fallback 6 s (15 s per pass at worst).
+ */
+export const PRIMARY_TIMEOUT_MS = 9000;
+export const FALLBACK_TIMEOUT_MS = 6000;
+
+/** Busy, rate-limited, failing or slow: worth one try on the fallback model. A bad key or request is not. */
+export function isRetryableGeminiError(error: any): boolean {
+  const status = error?.response?.status;
+  if (status === 429 || (typeof status === 'number' && status >= 500)) return true;
+  return !status && ['ECONNABORTED', 'ETIMEDOUT', 'ECONNRESET', 'ERR_CANCELED'].includes(error?.code);
+}
+
+/** Gemini's schema uses upper-case type names (OBJECT, STRING, ...); the tool registry uses JSON-schema lower case. */
+function toGeminiSchema(schema: any): any {
+  if (Array.isArray(schema)) return schema.map(toGeminiSchema);
+  if (!schema || typeof schema !== 'object') return schema;
+  const out: any = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === 'type' && typeof v === 'string') out.type = v.toUpperCase();
+    else if (k === 'properties' && v && typeof v === 'object') {
+      out.properties = Object.fromEntries(Object.entries(v).map(([name, s]) => [name, toGeminiSchema(s)]));
+    } else out[k] = toGeminiSchema(v);
+  }
+  return out;
+}
+
 export class GeminiProvider implements LLMProvider {
   name = 'Google Gemini';
 
@@ -20,8 +50,6 @@ export class GeminiProvider implements LLMProvider {
       throw new Error('Gemini API key is not configured');
     }
 
-    const model = env.GEMINI_MODEL || 'gemini-1.5-pro';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
 
     // Format contents for Gemini API
     const contents: any[] = [];
@@ -42,7 +70,7 @@ export class GeminiProvider implements LLMProvider {
         description: t.description,
         parameters: {
           type: 'OBJECT',
-          properties: t.parameters.properties,
+          properties: toGeminiSchema(t.parameters.properties),
           required: t.parameters.required || [],
         },
       }));
@@ -52,7 +80,8 @@ export class GeminiProvider implements LLMProvider {
       contents,
       generationConfig: {
         temperature: 0.2, // Low temperature for high agronomic precision
-        maxOutputTokens: 1024,
+        // Newer Flash models can spend part of this on internal reasoning before the visible reply.
+        maxOutputTokens: 2048,
       },
     };
 
@@ -66,10 +95,25 @@ export class GeminiProvider implements LLMProvider {
       body.tools = [{ functionDeclarations }];
     }
 
+    const primary = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+    const fallback = env.GEMINI_FALLBACK_MODEL;
+    try {
+      return await this.callModel(primary, body, PRIMARY_TIMEOUT_MS);
+    } catch (error: any) {
+      if (!fallback || fallback === primary || !isRetryableGeminiError(error)) throw error;
+      logger.warn({ model: primary, fallback, status: error?.response?.status, code: error?.code }, '[GeminiProvider] Main model unavailable, trying fallback model');
+      return await this.callModel(fallback, body, FALLBACK_TIMEOUT_MS);
+    }
+  }
+
+  private async callModel(model: string, body: any, timeout: number): Promise<LLMResponse> {
+    // The key goes in a header, never the URL (URLs end up in logs). AI Studio's newer "AQ." keys
+    // require the header; older "AIza" keys accept it too.
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     try {
       const response = await axios.post(url, body, {
-        headers: { 'Content-Type': 'application/json' },
-        timeout: 10000,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        timeout,
       });
 
       const candidate = response.data?.candidates?.[0];
@@ -79,7 +123,8 @@ export class GeminiProvider implements LLMProvider {
       const toolCalls: Array<{ name: string; arguments: any }> = [];
 
       for (const part of parts) {
-        if (part.text) {
+        // Reasoning summaries ("thought" parts) are not part of the reply to the farmer.
+        if (part.text && !part.thought) {
           content += part.text;
         }
         if (part.functionCall) {
@@ -96,7 +141,8 @@ export class GeminiProvider implements LLMProvider {
         tokensUsed: response.data?.usageMetadata?.totalTokenCount || 0,
       };
     } catch (error: any) {
-      logger.error({ err: error?.response?.data || error?.message }, '[GeminiProvider] API Call Failed');
+      // Log Google's error body or the message only: the request config (with the key header) is never logged.
+      logger.error({ model, status: error?.response?.status, err: error?.response?.data || error?.message }, '[GeminiProvider] API Call Failed');
       throw error;
     }
   }

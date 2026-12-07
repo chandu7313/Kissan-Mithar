@@ -24,6 +24,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kissan Mithar uses the camera to photograph crop leaves so KM 360 can check them for disease.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Kissan Mithar lets you choose a crop photo from your gallery so KM 360 can check it for disease.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Kissan Mithar needs microphone access to listen to your voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

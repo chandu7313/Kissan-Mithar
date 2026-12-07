@@ -160,3 +160,14 @@ export const optionalAuth = (req: AiRequest, _res: Response, next: NextFunction)
   }
   next();
 };
+
+/**
+ * The farmer id of the authenticated caller, or null for guests and staff.
+ * Chat sessions and LLM budgets belong to farmers only; ADMIN / EXPERT accounts have no farmer profile.
+ */
+export const callerFarmerId = (req: Request): string | null => {
+  const user = (req as AuthenticatedRequest).user;
+  if (!user) return null;
+  if (user.role && user.role !== 'FARMER') return null;
+  return user.farmerId || user.userId || null;
+};

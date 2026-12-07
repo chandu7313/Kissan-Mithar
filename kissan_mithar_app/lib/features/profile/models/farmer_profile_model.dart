@@ -29,15 +29,15 @@ class FarmerProfile {
 
   factory FarmerProfile.initialMock() {
     return FarmerProfile(
-      id: 'FARMER-9821',
-      name: 'Ramesh Patel',
-      phoneNumber: '+91 98765 43210',
+      id: 'FARMER-RAM-001',
+      name: 'RAM',
+      phoneNumber: '+919900112233',
       photoUrl: null,
-      village: 'Khed',
-      district: 'Pune',
-      stateName: 'Maharashtra',
-      landAcres: 0.0,
-      primaryCrop: '',
+      village: 'Siddipet',
+      district: 'Siddipet',
+      stateName: 'Telangana',
+      landAcres: 5.5,
+      primaryCrop: 'Paddy',
       languageCode: 'en',
       createdAt: DateTime.now().subtract(const Duration(days: 90)),
       updatedAt: DateTime.now(),
@@ -45,24 +45,37 @@ class FarmerProfile {
   }
 
   factory FarmerProfile.fromJson(Map<String, dynamic> json) {
+    final createdRaw = json['createdAt'] ?? json['created_at'];
+    final updatedRaw = json['updatedAt'] ?? json['updated_at'];
     return FarmerProfile(
-      id: json['id']?.toString() ?? 'FARMER-DEFAULT',
-      name: json['name']?.toString() ?? 'Farmer',
-      phoneNumber: json['phone_number']?.toString() ?? json['phone']?.toString() ?? '',
-      photoUrl: json['photo_url']?.toString() ?? json['avatar_url']?.toString(),
+      id: json['id']?.toString() ?? 'FARMER-RAM-001',
+      name: json['name']?.toString() ?? 'RAM',
+      phoneNumber: json['phoneNumber']?.toString() ??
+          json['phone_number']?.toString() ??
+          json['phone']?.toString() ??
+          '',
+      photoUrl: json['photoUrl']?.toString() ??
+          json['photo_url']?.toString() ??
+          json['avatar_url']?.toString(),
       village: json['village']?.toString() ?? '',
       district: json['district']?.toString() ?? '',
       stateName: json['state']?.toString() ?? json['state_name']?.toString() ?? '',
-      landAcres: (json['land_acres'] as num?)?.toDouble() ??
+      landAcres: (json['landAcres'] as num?)?.toDouble() ??
+          (json['land_acres'] as num?)?.toDouble() ??
           (json['land_size'] as num?)?.toDouble() ??
           0.0,
-      primaryCrop: json['primary_crop']?.toString() ?? '',
-      languageCode: json['language_code']?.toString() ?? json['language']?.toString() ?? 'en',
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'].toString())
+      primaryCrop: json['primaryCrop']?.toString() ??
+          json['primary_crop']?.toString() ??
+          '',
+      languageCode: json['languageCode']?.toString() ??
+          json['language_code']?.toString() ??
+          json['language']?.toString() ??
+          'en',
+      createdAt: createdRaw != null
+          ? DateTime.tryParse(createdRaw.toString())
           : null,
-      updatedAt: json['updated_at'] != null
-          ? DateTime.tryParse(json['updated_at'].toString())
+      updatedAt: updatedRaw != null
+          ? DateTime.tryParse(updatedRaw.toString())
           : null,
     );
   }

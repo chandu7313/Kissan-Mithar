@@ -104,3 +104,63 @@ export async function cacheGetJson<T>(key: string): Promise<T | null> {
 }
 
 export const cacheSetJson = (key: string, value: unknown, ttlSeconds: number) => cacheSet(key, JSON.stringify(value), ttlSeconds);
+
+// ---------------------------------------------------------------------------
+// Atomic counters (rate limits and daily budgets).
+// Only this service's copy of redis.ts has these helpers.
+// ---------------------------------------------------------------------------
+const counters = new Map<string, { value: number; expiresAt: number }>();
+const MAX_COUNTERS = 5000;
+
+function pruneCounters(): void {
+  const now = Date.now();
+  for (const [k, v] of counters) if (v.expiresAt <= now) counters.delete(k);
+  while (counters.size >= MAX_COUNTERS) {
+    const oldest = counters.keys().next().value;
+    if (oldest === undefined) break;
+    counters.delete(oldest);
+  }
+}
+
+/**
+ * Atomically adds `amount` to a counter and (re)sets its expiry to `ttlSeconds`. Returns the new total.
+ * Uses Redis when reachable (shared by every Lambda copy), otherwise this process's memory. Never throws.
+ */
+export async function counterAdd(key: string, amount: number, ttlSeconds: number): Promise<number> {
+  const redis = readyRedis();
+  if (redis) {
+    try {
+      const results = await redis
+        .multi()
+        .incrby(PREFIX + key, Math.round(amount))
+        .expire(PREFIX + key, Math.max(1, Math.round(ttlSeconds)))
+        .exec();
+      const total = results?.[0]?.[1];
+      if (typeof total === 'number') return total;
+    } catch {
+      /* fall back to memory */
+    }
+  }
+  const now = Date.now();
+  const hit = counters.get(key);
+  const base = hit && hit.expiresAt > now ? hit.value : 0;
+  if (!hit) pruneCounters();
+  const value = base + Math.round(amount);
+  counters.set(key, { value, expiresAt: now + ttlSeconds * 1000 });
+  return value;
+}
+
+/** Current value of a counter (0 when absent). Never throws. */
+export async function counterGet(key: string): Promise<number> {
+  const redis = readyRedis();
+  if (redis) {
+    try {
+      const raw = await redis.get(PREFIX + key);
+      if (raw !== null) return Number(raw) || 0;
+    } catch {
+      /* fall back to memory */
+    }
+  }
+  const hit = counters.get(key);
+  return hit && hit.expiresAt > Date.now() ? hit.value : 0;
+}

@@ -13,6 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
     "seed:dev-staff": "tsx scripts/provision-dev-staff.ts",
+    "seed:ram-farmer": "tsx scripts/seed-ram-farmer.ts",
     "test": "tsx test/rbac.test.ts && tsx test/gateway.test.ts && tsx test/district.test.ts",
     "test:gateway": "tsx test/gateway.test.ts",
     "test:rbac": "tsx test/rbac.test.ts",

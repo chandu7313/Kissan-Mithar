@@ -101,7 +101,7 @@ class DownloadsScreen extends StatelessWidget {
         CachedDownload(
           id: 'DL-003',
           title: 'Service Invoice — July 2026',
-          subtitle: 'Orchard Planning Service • ₹2,499',
+          subtitle: 'Crop and Orchard Planning Service • ₹2,499',
           filePath: '/downloads/KM-Invoice-Jul-2026.pdf',
           fileSize: '450 KB',
           downloadedAt: DateTime.now().subtract(const Duration(days: 14)),

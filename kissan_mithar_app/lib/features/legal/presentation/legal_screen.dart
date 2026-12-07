@@ -95,7 +95,7 @@ class _LegalScreenState extends State<LegalScreen> with SingleTickerProviderStat
           const SizedBox(height: 16),
           _buildSectionTitle('4. Farmer Rights & Data Deletion'),
           _buildBodyText(
-            'You may request complete erasure of your account, land surveys, and consultation history at any time by contacting support@kissanmithar.com or through Profile > Settings.',
+            'You may request complete erasure of your account, land surveys, and consultation history at any time by contacting info@kissanmithar.com or through Profile > Settings.',
           ),
           const SizedBox(height: 24),
           _buildFooterContact(),
@@ -199,7 +199,7 @@ class _LegalScreenState extends State<LegalScreen> with SingleTickerProviderStat
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: const [
-          Text('Support: support@kissanmithar.com', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          Text('Support: info@kissanmithar.com', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
           Text('v1.0.0 Release', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
         ],
       ),

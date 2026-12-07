@@ -1,0 +1,67 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-local-stack",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "vite",
+        "web",
+        "--port",
+        "5179",
+        "--strictPort"
+      ],
+      "env": {
+        "VITE_API_URL": "http://127.0.0.1:4100/api"
+      },
+      "port": 5179
+    },
+    {
+      "name": "api-district-stack",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "scripts/dev-local-stack.sh"
+      ],
+      "env": {
+        "LOCAL_DATABASE_URL": "postgresql://postgres@127.0.0.1:5432/kissan_local",
+        "LOCAL_PORT_BASE": "4200",
+        "REDIS_URL": "redis://127.0.0.1:6379"
+      },
+      "port": 4200
+    },
+    {
+      "name": "web-district-stack",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "vite",
+        "web",
+        "--port",
+        "5189",
+        "--strictPort"
+      ],
+      "env": {
+        "VITE_API_URL": "http://127.0.0.1:4200/api",
+        "VITE_DEFAULT_DATA_ENV": "DEMO"
+      },
+      "port": 5189
+    },
+    {
+      "name": "mobile-app-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5299",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "kissan_mithar_app/build/web"
+      ],
+      "port": 5299
+    }
+  ]
+}

@@ -84,5 +84,5 @@ class EnvConfig {
 
   // 5. REST API Base URL
   static String get apiBaseUrl =>
-      _getEnv('API_BASE_URL', 'https://api.kissanmithar.in/api');
+      _getEnv('API_BASE_URL', 'https://api.kissanmithar.com/api');
 }

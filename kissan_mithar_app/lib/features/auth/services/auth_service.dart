@@ -97,6 +97,24 @@ class AuthService {
     }
   }
 
+  /// Signs in using a real seeded farmer account via backend OTP flow and stores the JWT.
+  Future<AuthResult> loginWithSeededFarmer({
+    String phoneNumber = '+919900112233',
+    String name = 'RAM',
+    String? languageCode,
+  }) async {
+    final otp = await sendPhoneOtp(phoneNumber: phoneNumber);
+    if (otp == null || otp.isEmpty) {
+      throw Exception('OTP code was not returned by backend for $phoneNumber');
+    }
+    return await verifyPhoneOtp(
+      phoneNumber: phoneNumber,
+      otp: otp,
+      name: name,
+      languageCode: languageCode,
+    );
+  }
+
   /// Logs out the user and clears the token
   Future<void> logout({String? userId}) async {
     try {

@@ -57,7 +57,7 @@ class AppLocalizationsKn extends AppLocalizations {
   String get quickActions => 'ತ್ವರಿತ ಸೇವೆಗಳು';
 
   @override
-  String get orchardPlanning => 'ತೋಟಗಾರಿಕೆ ಯೋಜನೆ';
+  String get orchardPlanning => 'ಬೆಳೆ ಮತ್ತು ತೋಟ ಯೋಜನೆ';
 
   @override
   String get orchardPlanningSubtitle => 'ಕಸ್ಟಮ್ ವಿನ್ಯಾಸ ಮತ್ತು ಸಸಿ ನೆಡುವ ಯೋಜನೆ';
@@ -961,4 +961,66 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get tapMicToSpeak =>
       'ನಿಮ್ಮ ಪ್ರಶ್ನೆಗಳು ಅಥವಾ ನಿರ್ದಿಷ್ಟ ವಿನಂತಿಗಳನ್ನು ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಲು ಮೈಕ್ ಟ್ಯಾಪ್ ಮಾಡಿ.';
+
+  @override
+  String get homeHeroSubtitle => 'ತಕ್ಷಣ ಕೃಷಿ ಸಲಹೆ ಮತ್ತು ಹವಾಮಾನ ಮಾಹಿತಿ ಪಡೆಯಿರಿ';
+
+  @override
+  String get homeAskAssistant => 'KM 360 ಕೇಳಿ';
+
+  @override
+  String get homeAssistantCardTitle => 'ನಿಮ್ಮ KM 360 AI ಸಹಾಯಕ';
+
+  @override
+  String get serviceExpertConsultancy => 'ತಜ್ಞರ ಸಮಾಲೋಚನೆ';
+
+  @override
+  String get serviceFertilizerGuide => 'ರಸಗೊಬ್ಬರ ಮಾರ್ಗದರ್ಶಿ';
+
+  @override
+  String get serviceDiseaseHelp => 'ರೋಗ ಸಹಾಯ';
+
+  @override
+  String get serviceWeather => 'ಹವಾಮಾನ';
+
+  @override
+  String get serviceFarmLabour => 'ಕೃಷಿ ಕೂಲಿ ಕಾರ್ಮಿಕರು';
+
+  @override
+  String get serviceFarmMachinery => 'ಕೃಷಿ ಯಂತ್ರಗಳು';
+
+  @override
+  String get serviceAgriBazaar => 'ಅಗ್ರಿ ಬಜಾರ್';
+
+  @override
+  String get orchardLocationRequired =>
+      'ಮುಂದುವರಿಯುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಜಮೀನಿನ ಸ್ಥಳವನ್ನು ಹೊಂದಿಸಿ.';
+
+  @override
+  String get orchardLocationNotSet => 'ಹೊಂದಿಸಿಲ್ಲ';
+
+  @override
+  String get planNotReadyTitle => 'ನಿಮ್ಮ ಯೋಜನೆ ಸಿದ್ಧವಾಗುತ್ತಿದೆ';
+
+  @override
+  String get planNotReadyBody =>
+      'ನಮ್ಮ ತಜ್ಞರು ನಿಮ್ಮ ಯೋಜನೆಯ ಮೇಲೆ ಕೆಲಸ ಮಾಡುತ್ತಿದ್ದಾರೆ. ಸಿದ್ಧವಾದ ತಕ್ಷಣ ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ.';
+
+  @override
+  String get planLoadFailed =>
+      'ನಿಮ್ಮ ಯೋಜನೆಯನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ.';
+
+  @override
+  String get planTryAgain => 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ';
+
+  @override
+  String get planPlantsNeeded => 'ಬೇಕಾದ ಗಿಡಗಳು';
+
+  @override
+  String get orchardNoRequestYet =>
+      'ನೀವು ಇನ್ನೂ ಬೆಳೆ ಮತ್ತು ತೋಟ ಯೋಜನೆಯ ವಿನಂತಿಯನ್ನು ಸಲ್ಲಿಸಿಲ್ಲ.';
+
+  @override
+  String get orchardLandSizeRequired =>
+      'ಸಲ್ಲಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಜಮೀನಿನ ಗಾತ್ರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.';
 }

@@ -81,10 +81,10 @@ export const en = {
       { title: "Your data stays yours", text: "We never sell your farm data, and you can ask us to delete it at any time." },
     ],
 
-    aiTitle: 'Ask AI Farming Assistant',
+    aiTitle: 'Ask KM 360 AI Assistant',
     aiSubtitle: 'Instant voice & text advisory in your language',
     aiPlaceholder: 'Ask about crops, diseases, fertilizers, weather, mandi rates...',
-    aiAsk: 'Ask AI',
+    aiAsk: 'Ask KM 360',
     aiImageAlt: 'AI farming assistant',
     aiTagFertilizer: 'Fertilizer dose',
     aiTagLeafSpot: 'Leaf spot cure',
@@ -99,7 +99,7 @@ export const en = {
     popular: 'Popular',
     serviceCards: {
       'crop-planning': {
-        title: 'Orchard & Crop Planning',
+        title: 'Crop and Orchard Planning',
         desc: 'Plan and establish all types of crops and orchards with location-specific recommendations.',
         tags: ['Soil Analysis', 'Crop Selection', 'Yield Planning'],
       },
@@ -139,7 +139,7 @@ export const en = {
         tags: [] as string[],
       },
       'ai-farming-assistant': {
-        title: 'AI Farming Assistant',
+        title: 'KM 360 AI Assistant',
         desc: 'Ask any farming query 24/7 in Telugu, Hindi or English for instant advisory.',
         tags: [] as string[],
       },
@@ -224,7 +224,7 @@ export const en = {
     footerHelpline: 'Farmer Helpline:',
     footerServicesHeading: 'FARMER SERVICES',
     footerServiceLinks: {
-      orchard: 'Orchard Planning',
+      orchard: 'Crop and Orchard Planning',
       nutrition: 'Soil Nutrition Blueprints',
       pest: 'Pest Advisory & Control',
       scientist: 'Agri Scientist Live Call',

@@ -62,6 +62,8 @@ export interface ChatRequestDto {
   languageCode?: string;
   audioUrl?: string;
   imageUrl?: string;
+  /** Leaf photo sent with the message (base64 JPEG/PNG); goes straight to the disease model. */
+  imageBase64?: string;
   channel?: 'APP' | 'WEB';
 }
 

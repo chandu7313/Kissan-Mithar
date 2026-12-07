@@ -10,7 +10,7 @@ class AppStrings {
   static const String navSupport = 'Support';
 
   // Services
-  static const String orchardPlanning = 'Orchard Planning';
+  static const String orchardPlanning = 'Crop and Orchard Planning';
   static const String expertConsultation = 'Expert Consultation';
   static const String liveWeather = 'Live Weather';
   static const String notifications = 'Notifications';

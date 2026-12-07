@@ -3,11 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../auth/providers/auth_provider.dart';
 import '../../../notifications/providers/notifications_provider.dart';
-import '../../../profile/providers/profile_provider.dart';
 import '../../../weather/providers/weather_provider.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../farm_records/presentation/widgets/farm_records_home_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -82,14 +81,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final currentLang = ref.watch(languageNotifierProvider);
-    final profile = ref.watch(profileProvider);
-    final auth = ref.watch(authProvider);
     final weather = ref.watch(weatherProvider);
     final notificationsState = ref.watch(notificationsProvider);
-
-    final farmerName = profile.name.isNotEmpty
-        ? profile.name
-        : (auth.userName ?? 'Farmer');
 
     return Scaffold(
       backgroundColor: AppColors.background, // Light slightly greenish neutral background
@@ -106,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
               // 1. Header (Pinned)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 10, 12),
                   child: Row(
                     children: [
                       // Logo
@@ -147,18 +140,50 @@ class HomeScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
+                      // Language Selector Pill (left of Notification Bell)
+                      GestureDetector(
+                        onTap: () => _showLanguageDialog(context, ref),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFDCE7DC)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.language_rounded, size: 15, color: Color(0xFF1B6327)),
+                              const SizedBox(width: 4),
+                              Text(
+                                currentLang.nativeName,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1B6327),
+                                ),
+                              ),
+                              const Icon(Icons.arrow_drop_down, size: 16, color: Color(0xFF1B6327)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
                       // Notification Bell
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
                           IconButton(
                             onPressed: () => context.push('/notifications'),
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.notifications_none_rounded, color: Colors.black87),
                           ),
                           if (notificationsState.unreadCount > 0)
                             Positioned(
-                              top: 8,
-                              right: 8,
+                              top: 0,
+                              right: 0,
                               child: Container(
                                 padding: const EdgeInsets.all(4),
                                 decoration: const BoxDecoration(
@@ -175,18 +200,6 @@ class HomeScreen extends ConsumerWidget {
                             ),
                         ],
                       ),
-                      // Profile Avatar
-                      GestureDetector(
-                        onTap: () => context.go('/profile'),
-                        child: CircleAvatar(
-                          radius: 18,
-                          backgroundColor: const Color(0xFF1B6327),
-                          child: Text(
-                            farmerName.isNotEmpty ? farmerName[0].toUpperCase() : 'F',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -198,7 +211,12 @@ class HomeScreen extends ConsumerWidget {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // 2. Primary Hero Section
-                    _buildHeroSection(context, currentLang.nativeName, () => _showLanguageDialog(context, ref)),
+                    _buildHeroSection(context),
+
+                    const SizedBox(height: 16),
+
+                    // Farm Records — digital record book
+                    const FarmRecordsHomeCard(),
 
                     const SizedBox(height: 20),
 
@@ -241,7 +259,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   // --- Hero Section ---
-  Widget _buildHeroSection(BuildContext context, String currentLangName, VoidCallback onLangTap) {
+  Widget _buildHeroSection(BuildContext context) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -287,61 +305,19 @@ class HomeScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Expanded(
-                      flex: 6,
-                      child: Text(
-                        'మీ పంటకు\nమంచి నిర్ణయాలు',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF1B3B22),
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                    // Language Toggle Pill inside Hero
-                    Expanded(
-                      flex: 4,
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        child: GestureDetector(
-                          onTap: onLangTap,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(200),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(currentLangName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B6327))),
-                                const Icon(Icons.arrow_drop_down, size: 16, color: Color(0xFF1B6327)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
                 const SizedBox(
-                  width: 200, // Constrain width so it doesn't overlap farmer face
+                  width: 210,
                   child: Text(
-                    'Get instant farming advice and weather updates',
+                    'మీ పంటకు\nమంచి నిర్ణయాలు',
                     style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF3F6446),
-                      fontWeight: FontWeight.w600,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF1B3B22),
+                      height: 1.3,
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 // Ask AI Button inside Hero
                 InkWell(
                   onTap: () {
@@ -366,8 +342,8 @@ class HomeScreen extends ConsumerWidget {
                               const Icon(Icons.smart_toy, color: Colors.white, size: 28),
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Ask AI Assistant',
+                        Text(
+                          AppLocalizations.of(context)!.homeAskAssistant,
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -390,15 +366,16 @@ class HomeScreen extends ConsumerWidget {
 
   // --- Services Grid ---
   Widget _buildServicesGrid(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final services = [
-      {'image': 'assets/images/orchard_planning.png', 'title': 'Orchard Planning', 'route': '/orchard/land-size'},
-      {'image': 'assets/images/expert_consultancy.png', 'title': 'Expert Consultancy', 'route': '/consultation'},
-      {'image': 'assets/images/Fertilizers-guide.png', 'title': 'Fertilizer Guide', 'route': '/fertilizer-guide'},
-      {'image': 'assets/images/Disease-help.png', 'title': 'Disease Help', 'route': '/disease-help'},
-      {'image': 'assets/images/weather.png', 'title': 'Weather', 'route': '/weather'},
-      {'image': 'assets/images/labours.png', 'title': 'Farm Labour', 'route': '/farm-labour/location'},
-      {'image': 'assets/images/Machineries.png', 'title': 'Farm Machinery', 'route': '/farm-machinery'},
-      {'image': 'assets/images/crop_buying_selling.png', 'title': 'Agri Bazaar', 'route': '/crop-buying-selling'},
+      {'image': 'assets/images/orchard_planning.png', 'title': l10n.orchardPlanning, 'route': '/orchard/land-size'},
+      {'image': 'assets/images/expert_consultancy.png', 'title': l10n.serviceExpertConsultancy, 'route': '/consultation'},
+      {'image': 'assets/images/Fertilizers-guide.png', 'title': l10n.serviceFertilizerGuide, 'route': '/fertilizer-guide'},
+      {'image': 'assets/images/Disease-help.png', 'title': l10n.serviceDiseaseHelp, 'route': '/disease-help'},
+      {'image': 'assets/images/weather.png', 'title': l10n.serviceWeather, 'route': '/weather'},
+      {'image': 'assets/images/labours.png', 'title': l10n.serviceFarmLabour, 'route': '/farm-labour/location'},
+      {'image': 'assets/images/Machineries.png', 'title': l10n.serviceFarmMachinery, 'route': '/farm-machinery'},
+      {'image': 'assets/images/crop_buying_selling.png', 'title': l10n.serviceAgriBazaar, 'route': '/crop-buying-selling'},
     ];
 
     return GridView.builder(
@@ -591,12 +568,12 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Your AI Farming Assistant',
+                  AppLocalizations.of(context)!.homeAssistantCardTitle,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,

@@ -219,10 +219,10 @@ class WeatherScreen extends ConsumerWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.edit_location_alt_rounded,
+                      Icon(Icons.edit_location_alt_rounded,
                           size: 13, color: AppColors.secondary),
-                      const SizedBox(width: 4),
-                      const Text(
+                      SizedBox(width: 4),
+                      Text(
                         'Change',
                         style: TextStyle(
                           fontSize: 11,

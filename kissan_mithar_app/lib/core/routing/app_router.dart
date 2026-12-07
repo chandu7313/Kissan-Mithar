@@ -53,6 +53,14 @@ import '../../features/crop_buying_selling/presentation/screens/buyer/find_crops
 import '../../features/crop_buying_selling/presentation/screens/buyer/post_requirement_screen.dart';
 import '../../features/crop_buying_selling/presentation/screens/buyer/crop_details_screen.dart';
 
+import '../../features/farm_records/domain/farm_record_models.dart';
+import '../../features/farm_records/presentation/screens/add_field_screen.dart';
+import '../../features/farm_records/presentation/screens/add_record_screen.dart';
+import '../../features/farm_records/presentation/screens/farm_records_home_screen.dart';
+import '../../features/farm_records/presentation/screens/my_farm_screen.dart';
+import '../../features/farm_records/presentation/screens/reports_screen.dart';
+import '../../features/farm_records/presentation/screens/voice_record_screen.dart';
+
 
 final GlobalKey<NavigatorState> _rootNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -200,10 +208,13 @@ final GoRouter appRouter = GoRouter(
           name: AppRoutes.orchardSuccess,
           builder: (BuildContext context, GoRouterState state) {
             final extra = state.extra as Map<String, dynamic>?;
+            // Only reachable right after a submission. Opened any other way there is nothing to confirm,
+            // so show the real request status instead of inventing a land size and soil type.
+            if (extra == null) return const PlanTrackerScreen();
             return OrchardSuccessScreen(
-              landSize: extra?['landSize'] as String? ?? '1-3 Acres',
-              soilType: extra?['soilType'] as String? ?? 'Red Soil',
-              hasMap: extra?['hasMap'] as bool? ?? false,
+              landSize: extra['landSize'] as String? ?? '',
+              soilType: extra['soilType'] as String? ?? '',
+              hasMap: extra['hasMap'] as bool? ?? false,
             );
           },
         ),
@@ -211,12 +222,7 @@ final GoRouter appRouter = GoRouter(
           path: '/orchard/plan-tracker',
           name: AppRoutes.planTracker,
           builder: (BuildContext context, GoRouterState state) {
-            final extra = state.extra as Map<String, dynamic>?;
-            return PlanTrackerScreen(
-              landSize: extra?['landSize'] ?? '1-3 Acres',
-              soilType: extra?['soilType'] ?? 'Red Soil (Lal Mitti)',
-              hasMap: extra?['hasMap'] ?? true,
-            );
+            return const PlanTrackerScreen();
           },
         ),
         GoRoute(
@@ -296,11 +302,7 @@ final GoRouter appRouter = GoRouter(
           path: '/orchard/tracker',
           name: AppRoutes.orchardTracker,
           builder: (BuildContext context, GoRouterState state) {
-            return PlanTrackerScreen(
-              landSize: '1-3 Acres',
-              soilType: 'Red Soil (Lal Mitti)',
-              hasMap: true,
-            );
+            return const PlanTrackerScreen();
           },
         ),
         GoRoute(
@@ -467,6 +469,62 @@ final GoRouter appRouter = GoRouter(
             final id = state.pathParameters['id']!;
             return CropDetailsScreen(listingId: id);
           },
+        ),
+
+        // Farm Records — digital record book (offline, picture + voice first)
+        GoRoute(
+          path: '/farm-records',
+          name: 'farmRecords',
+          builder: (context, state) => const FarmRecordsHomeScreen(),
+        ),
+        GoRoute(
+          path: '/farm-records/voice',
+          name: 'farmRecordsVoice',
+          builder: (context, state) => const VoiceRecordScreen(),
+        ),
+        GoRoute(
+          path: '/farm-records/farm',
+          name: 'farmRecordsMyFarm',
+          builder: (context, state) => const MyFarmScreen(),
+        ),
+        GoRoute(
+          path: '/farm-records/field/new',
+          name: 'farmRecordsAddField',
+          builder: (context, state) => const AddFieldScreen(),
+        ),
+        GoRoute(
+          path: '/farm-records/field/:id',
+          name: 'farmRecordsField',
+          builder: (context, state) =>
+              FieldDetailScreen(fieldId: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: '/farm-records/field/:id/season',
+          name: 'farmRecordsNewSeason',
+          builder: (context, state) =>
+              AddFieldScreen(existingFieldId: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: '/farm-records/add/:kind',
+          name: 'farmRecordsAdd',
+          builder: (context, state) {
+            final kindName = state.pathParameters['kind'];
+            final kind = RecordKind.values.firstWhere(
+              (k) => k.name == kindName,
+              orElse: () => RecordKind.expense,
+            );
+            final extra = state.extra;
+            return AddRecordScreen(
+              kind: kind,
+              fieldId: state.uri.queryParameters['field'],
+              prefill: extra is FarmRecord ? extra : null,
+            );
+          },
+        ),
+        GoRoute(
+          path: '/farm-records/reports',
+          name: 'farmRecordsReports',
+          builder: (context, state) => const ReportsScreen(),
         ),
 
       ],

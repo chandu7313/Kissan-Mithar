@@ -5,9 +5,11 @@ import { IntentService } from './intent.service.js';
 import { GeminiProvider } from './providers/gemini.provider.js';
 import { MockAgronomicProvider } from './providers/mock.provider.js';
 import { LLMProvider } from './providers/provider.interface.js';
-import { agentTools } from './tools/registry.js';
+import { agentTools, ToolExecutionResponse } from './tools/registry.js';
 import { RAGService } from './rag.service.js';
 import { logger } from '../../config/logger.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { LlmBudget } from './limits.service.js';
 
 export class OrchestratorService {
   private static geminiProvider = new GeminiProvider();
@@ -18,7 +20,7 @@ export class OrchestratorService {
    */
   static async processMessage(dto: ChatRequestDto): Promise<ChatResponseDto> {
     const startTime = Date.now();
-    const { farmerId, message, audioUrl, imageUrl } = dto;
+    const { farmerId, message, audioUrl, imageUrl, imageBase64 } = dto;
 
     // 1. Language & Intent Detection
     const detected = IntentService.classifyIntent(message);
@@ -29,9 +31,19 @@ export class OrchestratorService {
     context.languageCode = languageCode;
 
     // 3. Resolve or Create Conversation Session
-    let session = dto.sessionId
+    let session = dto.sessionId && !dto.sessionId.startsWith('session_')
       ? await prisma.conversationSession.findUnique({ where: { id: dto.sessionId } })
       : null;
+
+    // A caller may only continue their own conversation. Guests own none, so a supplied id is
+    // rejected; 404 (not 403) so session ids cannot be probed. Nothing is written for them.
+    if (session && session.farmerId !== farmerId) {
+      throw new AppError('Conversation not found', 404);
+    }
+
+    // 3b. Recent history of a conversation the farmer is resuming (read before this turn is saved,
+    //     so the current message is not duplicated). A brand-new session has none.
+    const history: LLMMessage[] = session ? await this.loadHistory(session.id) : [];
 
     if (!session && farmerId && farmerId !== 'guest') {
       try {
@@ -66,7 +78,7 @@ export class OrchestratorService {
           data: {
             sessionId: session.id,
             sender: 'USER',
-            contentType: imageUrl ? 'IMAGE' : audioUrl ? 'VOICE' : 'TEXT',
+            contentType: imageUrl || imageBase64 ? 'IMAGE' : audioUrl ? 'VOICE' : 'TEXT',
             text: message,
             audioUrl,
             imageUrl,
@@ -90,7 +102,7 @@ export class OrchestratorService {
     }
 
     // Build System Prompt & History
-    const systemPrompt = `You are "Kissan Mithar AI", an empathetic, highly knowledgeable agricultural expert and conversational commerce assistant for Indian farmers.
+    const systemPrompt = `You are "KM 360", an empathetic, highly knowledgeable agricultural expert and conversational commerce assistant for Indian farmers.
 Farmer Profile:
 - Name: ${context.name}
 - Location: ${context.village || 'Telangana'}, ${context.district || 'India'}
@@ -100,81 +112,116 @@ Farmer Profile:
 
 Guidelines:
 1. Speak warmly, respectfully, and simply in the farmer's language (${languageCode === 'te' ? 'Telugu' : languageCode === 'hi' ? 'Hindi' : 'English'}).
-2. For crop diseases, diagnose causes clearly and recommend safe, verified remedies. Never invent chemical dosages.
-3. Suggest relevant products, machinery, or services when the farmer needs them.
-4. Keep answers concise first (2-4 bullet points), then offer follow-up help.${ragContextText}`;
+2. Never name a crop disease as certain from text alone, and never invent chemical dosages. If the diagnosis tool declined, ask for a clear daylight photo of the leaf or send the farmer to the nearest Agricultural Extension Officer (AEO) or KVK.
+3. Use only facts from tool results and the verified knowledge base. Never invent prices, weather, availability, wages, doses or yields.
+4. If a tool says details are missing, ask the farmer for exactly those details. If a tool says it is unavailable or has no data, say so plainly; do not substitute your own numbers.
+5. You cannot book machinery or submit labour requests in this chat. Send the farmer to the Farm Machinery or Farm Labour section of the Kissan Mithar app, or to the field team. Never say a booking, request or callback has been made.
+6. Keep answers concise first (2-4 bullet points), then offer follow-up help.${ragContextText}`;
 
-    const messages: LLMMessage[] = [
-      { role: 'user', content: message },
-    ];
+    const messages: LLMMessage[] = this.withCurrentMessage(history, message);
 
     // 6. Select LLM Provider (Gemini if available, fallback otherwise)
-    const provider: LLMProvider = this.geminiProvider.isAvailable()
-      ? this.geminiProvider
-      : this.fallbackProvider;
+    const usingLlm = this.geminiProvider.isAvailable();
+    const provider: LLMProvider = usingLlm ? this.geminiProvider : this.fallbackProvider;
 
     let reply = '';
+    let tokensThisTurn = 0;
     const collectedCards: UICard[] = [];
     const toolsExecuted: string[] = [];
+    const toolRuns: Array<{ name: string; output: ToolExecutionResponse }> = [];
 
-    try {
+    const runToolCalls = async (calls: Array<{ name: string; arguments: any }> | undefined) => {
+      for (const tc of calls || []) {
+        const matchedTool = agentTools.find((t) => t.name === tc.name);
+        if (!matchedTool) continue;
+        toolsExecuted.push(tc.name);
+        try {
+          const output: ToolExecutionResponse = await matchedTool.execute(tc.arguments || {}, context);
+          toolRuns.push({ name: tc.name, output });
+        } catch (err) {
+          logger.warn({ err, tool: tc.name }, '[Orchestrator] Tool failed');
+          toolRuns.push({
+            name: tc.name,
+            output: {
+              summary: `${tc.name} failed unexpectedly. Do not guess its result; tell the farmer it is unavailable.`,
+              status: 'unavailable',
+              farmerMessage: 'That information is not available right now. Please try again later or contact your nearest Agricultural Extension Officer (AEO) or KVK.',
+            },
+          });
+        }
+      }
+    };
+
+    let activeProvider: LLMProvider = provider;
+    if (imageBase64) {
+      // A photo always goes to the KM 360 disease model; no LLM can pass the image to it.
+      await runToolCalls([{
+        name: 'ml_predict_disease',
+        arguments: { imageBase64, farmer_symptoms: message, crop_name: detected.extractedEntities.crop },
+      }]);
+    } else try {
       const llmResult = await provider.generateResponse(messages, agentTools, systemPrompt);
       reply = llmResult.content;
-
-      // 7. Execute any Tool Calls returned by LLM
-      if (llmResult.toolCalls && llmResult.toolCalls.length > 0) {
-        for (const tc of llmResult.toolCalls) {
-          const matchedTool = agentTools.find((t) => t.name === tc.name);
-          if (matchedTool) {
-            toolsExecuted.push(tc.name);
-            const toolOutput = await matchedTool.execute(tc.arguments, context);
-            if (toolOutput.uiCards) {
-              collectedCards.push(...toolOutput.uiCards);
-            }
-          }
-        }
-      }
+      tokensThisTurn += llmResult.tokensUsed || 0;
+      await runToolCalls(llmResult.toolCalls);
     } catch (error) {
       logger.warn({ error }, '[Orchestrator] Primary provider failed, invoking fallback');
+      activeProvider = this.fallbackProvider;
       const fallbackResult = await this.fallbackProvider.generateResponse(messages, agentTools, systemPrompt);
       reply = fallbackResult.content;
-      if (fallbackResult.toolCalls) {
-        for (const tc of fallbackResult.toolCalls) {
-          const matchedTool = agentTools.find((t) => t.name === tc.name);
-          if (matchedTool) {
-            toolsExecuted.push(tc.name);
-            const toolOutput = await matchedTool.execute(tc.arguments, context);
-            if (toolOutput.uiCards) {
-              collectedCards.push(...toolOutput.uiCards);
-            }
-          }
+      await runToolCalls(fallbackResult.toolCalls);
+    }
+
+    // 7. Auto-run a tool when the intent is clear but the model called none
+    if (toolRuns.length === 0) {
+      const injected: Array<{ name: string; arguments: any }> = [];
+      if (detected.intent === 'MANDI_PRICE') {
+        injected.push({ name: 'get_mandi_prices', arguments: { commodity: detected.extractedEntities.crop } });
+      } else if (detected.intent === 'WEATHER_INQUIRY') {
+        injected.push({ name: 'get_weather_forecast', arguments: {} });
+      } else if ((detected.intent === 'COMMERCE_SEARCH' || detected.intent === 'FERTILIZER_GUIDE') && detected.extractedEntities.crop) {
+        // Only search for something the farmer actually mentioned. Never push a default product,
+        // and never attach a pesticide to a disease question before a diagnosis exists.
+        injected.push({ name: 'search_products', arguments: { query: detected.extractedEntities.crop } });
+      }
+      await runToolCalls(injected);
+    }
+
+    for (const run of toolRuns) {
+      if (run.output.uiCards) collectedCards.push(...run.output.uiCards);
+    }
+
+    // 8. Compose the final reply from the tool results (the model never saw them in the first pass)
+    if (toolRuns.length > 0) {
+      // The gateway allows 25 s per request: skip the phrasing pass on a slow turn and use the tools' own words.
+      const timeLeftForSecondPass = Date.now() - startTime < OrchestratorService.SECOND_PASS_CUTOFF_MS;
+      if (activeProvider === this.geminiProvider && usingLlm && timeLeftForSecondPass) {
+        try {
+          const resultsBlock = toolRuns
+            .map((r) => `- ${r.name} [${r.output.status || 'ok'}]: ${r.output.summary}`)
+            .join('\n');
+          const second = await this.geminiProvider.generateResponse(
+            this.withCurrentMessage(
+              history,
+              `${message}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Reply to the farmer now, in their language. Do not call tools.]\n${resultsBlock}`
+            ),
+            undefined,
+            systemPrompt
+          );
+          tokensThisTurn += second.tokensUsed || 0;
+          if (second.content) reply = second.content;
+        } catch (err) {
+          logger.warn({ err }, '[Orchestrator] Second pass failed, using tool messages');
+          reply = toolRuns.map((r) => r.output.farmerMessage).filter(Boolean).join('\n') || reply;
         }
+      } else {
+        // No LLM to phrase the answer (offline fallback): say plainly what the tools reported.
+        reply = toolRuns.map((r) => r.output.farmerMessage).filter(Boolean).join('\n') || reply;
       }
     }
 
-    // 8. Auto-inject cards if intent strongly dictates it and none were collected yet
-    if (collectedCards.length === 0) {
-      if (detected.intent === 'MANDI_PRICE') {
-        const tool = agentTools.find((t) => t.name === 'get_mandi_prices');
-        if (tool) {
-          const res = await tool.execute({ commodity: detected.extractedEntities.crop }, context);
-          if (res.uiCards) collectedCards.push(...res.uiCards);
-        }
-      } else if (detected.intent === 'WEATHER_INQUIRY') {
-        const tool = agentTools.find((t) => t.name === 'get_weather_forecast');
-        if (tool) {
-          const res = await tool.execute({}, context);
-          if (res.uiCards) collectedCards.push(...res.uiCards);
-        }
-      } else if (detected.intent === 'COMMERCE_SEARCH' || detected.intent === 'DISEASE_DIAGNOSIS' || detected.intent === 'FERTILIZER_GUIDE') {
-        const tool = agentTools.find((t) => t.name === 'search_products');
-        if (tool) {
-          const query = detected.extractedEntities.crop || (detected.intent === 'FERTILIZER_GUIDE' ? 'DAP' : 'Blitox');
-          const res = await tool.execute({ query }, context);
-          if (res.uiCards) collectedCards.push(...res.uiCards);
-        }
-      }
-    }
+    // Bill the real token usage (all LLM calls this turn) against the caller's and the global daily budgets.
+    void LlmBudget.recordTokens(farmerId ?? null, tokensThisTurn);
 
     // 9. Persist Assistant Reply
     let assistantMessageId = 'msg_' + Date.now();
@@ -188,6 +235,7 @@ Guidelines:
             text: reply,
             uiCards: collectedCards.length > 0 ? (collectedCards as any) : undefined,
             toolCalls: toolsExecuted.length > 0 ? (toolsExecuted as any) : undefined,
+            tokensUsed: tokensThisTurn,
           },
         });
         assistantMessageId = saved.id;
@@ -214,5 +262,50 @@ Guidelines:
       uiCards: collectedCards,
       toolCallsExecuted: toolsExecuted,
     };
+  }
+
+  /** After this long a turn skips the second Gemini pass (up to 15 s with fallback) so it finishes inside the gateway's 25 s. */
+  static readonly SECOND_PASS_CUTOFF_MS = 8000;
+
+  /** How many earlier messages of a resumed conversation are sent to the model, and how long each may be. */
+  static readonly HISTORY_MESSAGES = 6;
+  static readonly HISTORY_CHARS = 600;
+
+  /**
+   * Last few text messages of a conversation as LLM turns, oldest first, strictly alternating
+   * user/assistant and starting with a user turn (Gemini rejects anything else). Never throws.
+   */
+  static async loadHistory(sessionId: string): Promise<LLMMessage[]> {
+    try {
+      const rows = await prisma.chatMessage.findMany({
+        where: { sessionId },
+        orderBy: { createdAt: 'desc' },
+        take: this.HISTORY_MESSAGES,
+        select: { sender: true, text: true },
+      });
+      const turns: LLMMessage[] = [];
+      for (const row of [...rows].reverse()) {
+        const text = (row.text || '').trim().slice(0, this.HISTORY_CHARS);
+        if (!text) continue;
+        const role = row.sender === 'ASSISTANT' ? 'assistant' : 'user';
+        const last = turns[turns.length - 1];
+        if (last && last.role === role) last.content += `\n${text}`;
+        else turns.push({ role, content: text });
+      }
+      while (turns.length > 0 && turns[0].role !== 'user') turns.shift();
+      return turns;
+    } catch (err) {
+      logger.warn({ err }, '[Orchestrator] Could not load conversation history');
+      return [];
+    }
+  }
+
+  /** History plus the new user message, keeping user/assistant turns alternating. */
+  static withCurrentMessage(history: LLMMessage[], content: string): LLMMessage[] {
+    const turns = history.map((m) => ({ ...m }));
+    const last = turns[turns.length - 1];
+    if (last && last.role === 'user') last.content += `\n${content}`;
+    else turns.push({ role: 'user', content });
+    return turns;
   }
 }

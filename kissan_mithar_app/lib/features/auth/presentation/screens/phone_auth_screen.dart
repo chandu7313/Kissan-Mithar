@@ -66,6 +66,23 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
     }
   }
 
+  Future<void> _onLoginAsRam() async {
+    setState(() => _isSending = true);
+    final ok = await ref.read(authProvider.notifier).loginWithRamAccount();
+    if (!mounted) return;
+    setState(() => _isSending = false);
+    if (ok) {
+      context.go('/home');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not connect to server to sign in as RAM.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -224,6 +241,30 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                       size: 20,
                     ),
                     onPressed: _isSending ? null : _onSendOtp,
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: _isSending ? null : _onLoginAsRam,
+                      icon: const Icon(Icons.agriculture_rounded, color: AppColors.primaryGreen),
+                      label: const Text(
+                        'Quick Login as RAM (+91 9900112233)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryGreen,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
                   ),
 
                   const SizedBox(height: 24),

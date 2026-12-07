@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../../shared/widgets/farmer_app_bar.dart';
 import '../../../../../core/constants/app_colors.dart';
+import '../../../../../l10n/app_localizations.dart';
 
 class FarmMachineryHomeScreen extends StatelessWidget {
   const FarmMachineryHomeScreen({super.key});
@@ -10,7 +11,7 @@ class FarmMachineryHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: const FarmerAppBar(title: 'Farm Machinery'),
+      appBar: FarmerAppBar(title: AppLocalizations.of(context)!.serviceFarmMachinery),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20.0),

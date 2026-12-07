@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../shared/widgets/farmer_app_bar.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../l10n/app_localizations.dart';
 
 class CropBuyingSellingHomeScreen extends StatelessWidget {
   const CropBuyingSellingHomeScreen({super.key});
@@ -10,7 +10,7 @@ class CropBuyingSellingHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F7),
-      appBar: const FarmerAppBar(title: 'Agri Bazaar'),
+      appBar: FarmerAppBar(title: AppLocalizations.of(context)!.serviceAgriBazaar),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),

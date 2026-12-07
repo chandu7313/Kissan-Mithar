@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../consultation/presentation/screens/consultation_history_screen.dart';
-import '../../../orchard_planning/presentation/screens/land_size_screen.dart';
 import '../../../orchard_planning/presentation/screens/plan_tracker_screen.dart';
+import '../../../orchard_planning/providers/my_orchard_requests_provider.dart';
 
-class MyActivityScreen extends StatelessWidget {
+class MyActivityScreen extends ConsumerWidget {
   final VoidCallback? onHomeTap;
 
   const MyActivityScreen({
@@ -15,7 +16,9 @@ class MyActivityScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orchard = ref.watch(myOrchardRequestsProvider).valueOrNull;
+    final latestOrchard = (orchard != null && orchard.isNotEmpty) ? orchard.first : null;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -67,112 +70,11 @@ class MyActivityScreen extends StatelessWidget {
 
                   const SizedBox(height: 14),
 
-                  // Active Card 1: Orchard Planning Request #4928
-                  InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const PlanTrackerScreen(
-                            landSize: '2.5 Acres',
-                            soilType: 'Red Soil (Lal Mitti)',
-                            hasMap: true,
-                          ),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(18),
-                    child: Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withAlpha(8),
-                            blurRadius: 14,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F5E9),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  AppLocalizations.of(context)!.orchardPlanning,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1B6327),
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE3F2FD),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  AppLocalizations.of(context)!.underReview,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1976D2),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            '${AppLocalizations.of(context)!.requestNo} #4928 • 2.5 Acres Land',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Red Soil • Khed, Pune • Survey Map Attached',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Divider(height: 1),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                AppLocalizations.of(context)!.tapToViewTracker,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1B6327),
-                                ),
-                              ),
-                              const Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFF1B6327)),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
+                  // Active Card 1: the farmer's latest Crop and Orchard Planning request (real data, if any)
+                  if (latestOrchard != null) ...[
+                    _buildOrchardCard(context, latestOrchard),
+                    const SizedBox(height: 16),
+                  ],
 
                   // Active Card 2: Expert Consultation Booking
                   InkWell(
@@ -284,10 +186,7 @@ class MyActivityScreen extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const LandSizeScreen()),
-                        );
+                        context.push('/orchard/survey');
                       },
                       icon: const Icon(Icons.add_circle_outline_rounded),
                       label: Text(
@@ -302,6 +201,124 @@ class MyActivityScreen extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrchardCard(BuildContext context, MyOrchardRequest request) {
+    final l10n = AppLocalizations.of(context)!;
+    final statusLabel = [
+      l10n.stageSubmittedTitle,
+      l10n.stageReviewTitle,
+      l10n.stageExpertTitle,
+      l10n.stageReadyTitle,
+      l10n.stageCompletedTitle,
+    ][request.stage];
+    final title = request.landSize.isEmpty
+        ? '${l10n.requestNo} #${request.shortId}'
+        : '${l10n.requestNo} #${request.shortId} • ${request.landSize}';
+
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const PlanTrackerScreen()),
+        );
+      },
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(8),
+              blurRadius: 14,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F5E9),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      l10n.orchardPlanning,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1B6327),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE3F2FD),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1976D2),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (request.soilType.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                request.soilType,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l10n.tapToViewTracker,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1B6327),
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFF1B6327)),
+              ],
+            ),
+          ],
         ),
       ),
     );

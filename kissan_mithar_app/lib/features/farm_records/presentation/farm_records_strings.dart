@@ -1,0 +1,453 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/localization/app_language.dart';
+import '../domain/farm_record_models.dart';
+
+/// Short, simple words for the Farm Records service in the four app
+/// languages. Kept deliberately brief: the screens lean on pictures, and every
+/// prompt can also be heard aloud.
+///
+/// Each entry is [English, Telugu, Hindi, Kannada].
+const Map<String, List<String>> _t = {
+  // --- Service ---
+  'title': ['Farm Records', 'పొలం లెక్కలు', 'खेत का हिसाब', 'ಹೊಲದ ಲೆಕ್ಕ'],
+  'tagline': [
+    'Every Farm. Every Activity. Every Rupee.',
+    'ప్రతి పొలం. ప్రతి పని. ప్రతి రూపాయి.',
+    'हर खेत. हर काम. हर रुपया.',
+    'ಪ್ರತಿ ಹೊಲ. ಪ್ರತಿ ಕೆಲಸ. ಪ್ರತಿ ರೂಪಾಯಿ.',
+  ],
+  'slogan': [
+    'You speak. We record your farm accounts.',
+    'మీరు మాట్లాడండి. మీ పొలం లెక్కలు మేము నమోదు చేస్తాం.',
+    'आप बोलिए. आपके खेत का हिसाब हम लिखेंगे.',
+    'ನೀವು ಮಾತನಾಡಿ. ನಿಮ್ಮ ಹೊಲದ ಲೆಕ್ಕ ನಾವು ಬರೆಯುತ್ತೇವೆ.',
+  ],
+
+  // --- Main menu ---
+  'speakRecord': ['Speak & Record', 'మాట్లాడి నమోదు', 'बोलकर लिखें', 'ಮಾತನಾಡಿ ದಾಖಲಿಸಿ'],
+  'myFarm': ['My Farm', 'నా పొలం', 'मेरा खेत', 'ನನ್ನ ಹೊಲ'],
+  'expense': ['Expense', 'ఖర్చు', 'खर्च', 'ಖರ್ಚು'],
+  'activity': ['Work', 'పనులు', 'काम', 'ಕೆಲಸ'],
+  'harvest': ['Harvest', 'దిగుబడి', 'उपज', 'ಇಳುವರಿ'],
+  'sale': ['Sale', 'అమ్మకం', 'बिक्री', 'ಮಾರಾಟ'],
+  'problem': ['Pest', 'పురుగు', 'कीट', 'ಕೀಟ'],
+  'reports': ['Reports', 'లెక్కలు', 'हिसाब', 'ವರದಿ'],
+
+  // --- Big figures ---
+  'investment': ['Investment', 'పెట్టుబడి', 'लागत', 'ಹೂಡಿಕೆ'],
+  'income': ['Income', 'ఆదాయం', 'आमदनी', 'ಆದಾಯ'],
+  'production': ['Production', 'దిగుబడి', 'उपज', 'ಇಳುವರಿ'],
+  'profit': ['Profit', 'లాభం', 'मुनाफ़ा', 'ಲಾಭ'],
+  'loss': ['Loss', 'నష్టం', 'नुकसान', 'ನಷ್ಟ'],
+  'pendingMoney': ['Money to receive', 'రావాల్సిన డబ్బు', 'बकाया पैसा', 'ಬರಬೇಕಾದ ಹಣ'],
+  'sold': ['Sold', 'అమ్మింది', 'बेचा', 'ಮಾರಿದ್ದು'],
+
+  // --- Fields ---
+  'field': ['Field', 'పొలం', 'खेत', 'ಹೊಲ'],
+  'acres': ['acres', 'ఎకరాలు', 'एकड़', 'ಎಕರೆ'],
+  'trees': ['trees', 'చెట్లు', 'पेड़', 'ಮರಗಳು'],
+  'addField': ['Add field', 'పొలం చేర్చండి', 'खेत जोड़ें', 'ಹೊಲ ಸೇರಿಸಿ'],
+  'active': ['Active', 'సాగులో', 'चालू', 'ಚಾಲ್ತಿ'],
+  'past': ['Past', 'గతం', 'पुराना', 'ಹಿಂದಿನದು'],
+  'newSeason': ['New season', 'కొత్త పంట', 'नई फसल', 'ಹೊಸ ಬೆಳೆ'],
+  'allFields': ['All', 'అన్నీ', 'सभी', 'ಎಲ್ಲಾ'],
+  'noFields': [
+    'Add your first field',
+    'మీ మొదటి పొలం చేర్చండి',
+    'अपना पहला खेत जोड़ें',
+    'ನಿಮ್ಮ ಮೊದಲ ಹೊಲ ಸೇರಿಸಿ',
+  ],
+  'plantedYear': ['Planted', 'నాటిన సంవత్సరం', 'लगाया', 'ನೆಟ್ಟ ವರ್ಷ'],
+  'years': ['years', 'సంవత్సరాలు', 'साल', 'ವರ್ಷ'],
+
+  // --- Seasons ---
+  'kharif': ['Kharif', 'ఖరీఫ్', 'खरीफ़', 'ಮುಂಗಾರು'],
+  'rabi': ['Rabi', 'రబీ', 'रबी', 'ಹಿಂಗಾರು'],
+  'summer': ['Summer', 'వేసవి', 'ज़ायद', 'ಬೇಸಿಗೆ'],
+  'orchard': ['Orchard', 'తోట', 'बाग', 'ತೋಟ'],
+
+  // --- Crops ---
+  'crop_paddy': ['Paddy', 'వరి', 'धान', 'ಭತ್ತ'],
+  'crop_chilli': ['Chilli', 'మిర్చి', 'मिर्च', 'ಮೆಣಸಿನಕಾಯಿ'],
+  'crop_cotton': ['Cotton', 'పత్తి', 'कपास', 'ಹತ್ತಿ'],
+  'crop_maize': ['Maize', 'మొక్కజొన్న', 'मक्का', 'ಮೆಕ್ಕೆಜೋಳ'],
+  'crop_groundnut': ['Groundnut', 'వేరుశనగ', 'मूंगफली', 'ಶೇಂಗಾ'],
+  'crop_redgram': ['Red gram', 'కంది', 'अरहर', 'ತೊಗರಿ'],
+  'crop_tomato': ['Tomato', 'టమాట', 'टमाटर', 'ಟೊಮೆಟೊ'],
+  'crop_onion': ['Onion', 'ఉల్లి', 'प्याज़', 'ಈರುಳ್ಳಿ'],
+  'crop_wheat': ['Wheat', 'గోధుమ', 'गेहूं', 'ಗೋಧಿ'],
+  'crop_sugarcane': ['Sugarcane', 'చెరకు', 'गन्ना', 'ಕಬ್ಬು'],
+  'crop_vegetables': ['Vegetables', 'కూరగాయలు', 'सब्ज़ियां', 'ತರಕಾರಿ'],
+  'crop_mango': ['Mango', 'మామిడి', 'आम', 'ಮಾವು'],
+  'crop_banana': ['Banana', 'అరటి', 'केला', 'ಬಾಳೆ'],
+  'crop_coconut': ['Coconut', 'కొబ్బరి', 'नारियल', 'ತೆಂಗು'],
+  'crop_citrus': ['Lemon / Sweet lime', 'నిమ్మ / బత్తాయి', 'नींबू / मौसंबी', 'ನಿಂಬೆ / ಮೂಸಂಬಿ'],
+  'crop_guava': ['Guava', 'జామ', 'अमरूद', 'ಸೀಬೆ'],
+  'crop_pomegranate': ['Pomegranate', 'దానిమ్మ', 'अनार', 'ದಾಳಿಂಬೆ'],
+  'crop_other': ['Other', 'ఇతర', 'अन्य', 'ಇತರೆ'],
+
+  // --- Expense categories ---
+  'exp_seeds': ['Seeds', 'విత్తనాలు', 'बीज', 'ಬೀಜ'],
+  'exp_fertilizer': ['Fertilizer', 'ఎరువులు', 'खाद', 'ಗೊಬ್ಬರ'],
+  'exp_pesticide': ['Pesticide', 'పురుగు మందు', 'कीटनाशक', 'ಕೀಟನಾಶಕ'],
+  'exp_labour': ['Labour', 'కూలీలు', 'मज़दूरी', 'ಕೂಲಿ'],
+  'exp_machinery': ['Machinery', 'యంత్రాలు', 'मशीन', 'ಯಂತ್ರ'],
+  'exp_irrigation': ['Irrigation', 'నీటి పారుదల', 'सिंचाई', 'ನೀರಾವರಿ'],
+  'exp_transport': ['Transport', 'రవాణా', 'ढुलाई', 'ಸಾಗಣೆ'],
+  'exp_landPrep': ['Land preparation', 'దుక్కి', 'जुताई', 'ಉಳುಮೆ'],
+  'exp_harvesting': ['Harvesting', 'కోత', 'कटाई', 'ಕೊಯ್ಲು'],
+  'exp_other': ['Other', 'ఇతర', 'अन्य', 'ಇತರೆ'],
+
+  // --- Activities ---
+  'act_landPrep': ['Ploughing', 'దుక్కి', 'जुताई', 'ಉಳುಮೆ'],
+  'act_sowing': ['Sowing', 'విత్తడం', 'बुवाई', 'ಬಿತ್ತನೆ'],
+  'act_transplanting': ['Transplanting', 'నాట్లు', 'रोपाई', 'ನಾಟಿ'],
+  'act_irrigation': ['Watering', 'నీళ్లు పెట్టడం', 'पानी देना', 'ನೀರು ಹಾಯಿಸುವುದು'],
+  'act_spraying': ['Spraying', 'మందు పిచికారీ', 'छिड़काव', 'ಸಿಂಪಡಣೆ'],
+  'act_weeding': ['Weeding', 'కలుపు తీత', 'निराई', 'ಕಳೆ ತೆಗೆಯುವುದು'],
+  'act_fertilizing': ['Fertilizing', 'ఎరువు వేయడం', 'खाद डालना', 'ಗೊಬ್ಬರ ಹಾಕುವುದು'],
+  'act_harvesting': ['Harvesting', 'కోత', 'कटाई', 'ಕೊಯ್ಲು'],
+  'act_pruning': ['Pruning', 'కొమ్మల కత్తిరింపు', 'छंटाई', 'ಸವರುವಿಕೆ'],
+
+  // --- Problems ---
+  'prob_pest': ['Pest', 'పురుగు', 'कीट', 'ಕೀಟ'],
+  'prob_disease': ['Disease', 'తెగులు', 'रोग', 'ರೋಗ'],
+  'prob_heavyRain': ['Heavy rain', 'భారీ వర్షం', 'भारी बारिश', 'ಭಾರೀ ಮಳೆ'],
+  'prob_drought': ['Drought', 'కరువు', 'सूखा', 'ಬರ'],
+  'prob_hailstorm': ['Hailstorm', 'వడగళ్లు', 'ओले', 'ಆಲಿಕಲ್ಲು'],
+  'prob_strongWind': ['Strong wind', 'గాలివాన', 'तेज़ हवा', 'ಬಿರುಗಾಳಿ'],
+
+  // --- Units ---
+  'unit_quintal': ['Quintal', 'క్వింటాల్', 'क्विंटल', 'ಕ್ವಿಂಟಾಲ್'],
+  'unit_kg': ['Kg', 'కిలో', 'किलो', 'ಕೆಜಿ'],
+  'unit_tonne': ['Tonne', 'టన్ను', 'टन', 'ಟನ್'],
+  'unit_bag': ['Bag', 'బస్తా', 'बोरी', 'ಚೀಲ'],
+
+  // --- Payment & grade ---
+  'paid': ['Paid', 'డబ్బు వచ్చింది', 'पैसा मिला', 'ಹಣ ಬಂದಿದೆ'],
+  'pending': ['Pending', 'బాకీ', 'बकाया', 'ಬಾಕಿ'],
+  'markPaid': ['Money received', 'డబ్బు వచ్చింది', 'पैसा मिल गया', 'ಹಣ ಬಂತು'],
+  'grade_a': ['Good', 'మంచి', 'अच्छा', 'ಉತ್ತಮ'],
+  'grade_b': ['Medium', 'మధ్యస్థం', 'मध्यम', 'ಮಧ್ಯಮ'],
+  'grade_c': ['Low', 'తక్కువ', 'कम', 'ಕಡಿಮೆ'],
+
+  // --- Questions (shown big and also spoken) ---
+  'qWhichCrop': ['Which crop?', 'ఏ పంట?', 'कौन सी फसल?', 'ಯಾವ ಬೆಳೆ?'],
+  'qWhichSeason': ['Which season?', 'ఏ సీజన్?', 'कौन सा मौसम?', 'ಯಾವ ಹಂಗಾಮು?'],
+  'qHowManyAcres': ['How many acres?', 'ఎన్ని ఎకరాలు?', 'कितने एकड़?', 'ಎಷ್ಟು ಎಕರೆ?'],
+  'qHowManyTrees': ['How many trees?', 'ఎన్ని చెట్లు?', 'कितने पेड़?', 'ಎಷ್ಟು ಮರಗಳು?'],
+  'qWhichField': ['Which field?', 'ఏ పొలం?', 'कौन सा खेत?', 'ಯಾವ ಹೊಲ?'],
+  'qWhatExpense': ['Spent on what?', 'దేనికి ఖర్చు?', 'किस पर खर्च?', 'ಯಾವುದಕ್ಕೆ ಖರ್ಚು?'],
+  'qWhatWork': ['What work?', 'ఏ పని?', 'कौन सा काम?', 'ಯಾವ ಕೆಲಸ?'],
+  'qWhatProblem': ['What problem?', 'ఏ సమస్య?', 'क्या समस्या?', 'ಏನು ಸಮಸ್ಯೆ?'],
+  'qHowMuchMoney': ['How much money?', 'ఎంత డబ్బు?', 'कितना पैसा?', 'ಎಷ್ಟು ಹಣ?'],
+  'qHowMuchCrop': ['How much crop?', 'ఎంత పంట?', 'कितनी फसल?', 'ಎಷ್ಟು ಬೆಳೆ?'],
+  'qPrice': ['Price for one', 'ఒక్కదానికి ధర', 'एक का भाव', 'ಒಂದರ ಬೆಲೆ'],
+  'qBuyer': ['Buyer name', 'కొనుగోలుదారు పేరు', 'खरीदार का नाम', 'ಖರೀದಿದಾರರ ಹೆಸರು'],
+  'qPayment': ['Money received?', 'డబ్బు వచ్చిందా?', 'पैसा मिला?', 'ಹಣ ಬಂತಾ?'],
+  'qQuality': ['Quality?', 'నాణ్యత?', 'गुणवत्ता?', 'ಗುಣಮಟ್ಟ?'],
+  'qWhatToRecord': [
+    'What should I record?',
+    'ఏమి నమోదు చేయాలి?',
+    'क्या लिखना है?',
+    'ಏನು ದಾಖಲಿಸಬೇಕು?',
+  ],
+
+  // --- Labour calculator ---
+  'workers': ['Workers', 'కూలీలు', 'मज़दूर', 'ಕೂಲಿಗಳು'],
+  'days': ['Days', 'రోజులు', 'दिन', 'ದಿನಗಳು'],
+  'wage': ['Wage / day', 'రోజు కూలి', 'रोज़ की मज़दूरी', 'ದಿನದ ಕೂಲಿ'],
+  'total': ['Total', 'మొత్తం', 'कुल', 'ಒಟ್ಟು'],
+
+  // --- Actions ---
+  'save': ['Save', 'సేవ్', 'सेव करें', 'ಉಳಿಸಿ'],
+  'saved': ['Saved ✓', 'సేవ్ అయింది ✓', 'सेव हो गया ✓', 'ಉಳಿಸಲಾಗಿದೆ ✓'],
+  'next': ['Next', 'తర్వాత', 'आगे', 'ಮುಂದೆ'],
+  'skip': ['Skip', 'వదిలేయండి', 'छोड़ें', 'ಬಿಡಿ'],
+  'yes': ['Yes, save', 'అవును, సేవ్', 'हाँ, सेव करें', 'ಹೌದು, ಉಳಿಸಿ'],
+  'edit': ['Change', 'మార్చండి', 'बदलें', 'ಬದಲಿಸಿ'],
+  'tryAgain': ['Speak again', 'మళ్ళీ చెప్పండి', 'फिर से बोलें', 'ಮತ್ತೆ ಹೇಳಿ'],
+  'delete': ['Delete', 'తొలగించు', 'हटाएं', 'ಅಳಿಸಿ'],
+  'cancel': ['Cancel', 'వద్దు', 'रद्द करें', 'ರದ್ದು'],
+  'listen': ['Listen', 'వినండి', 'सुनें', 'ಕೇಳಿ'],
+  'billPhoto': ['Bill photo', 'బిల్లు ఫోటో', 'बिल फ़ोटो', 'ಬಿಲ್ ಫೋಟೋ'],
+  'photo': ['Photo', 'ఫోటో', 'फ़ोटो', 'ಫೋಟೋ'],
+  'deleteAsk': ['Delete this?', 'దీన్ని తొలగించాలా?', 'इसे हटाएं?', 'ಇದನ್ನು ಅಳಿಸಬೇಕೆ?'],
+  'today': ['Today', 'ఈరోజు', 'आज', 'ಇಂದು'],
+  'recent': ['Recent', 'ఇటీవలివి', 'हाल के', 'ಇತ್ತೀಚಿನವು'],
+  'noRecords': [
+    'No records yet',
+    'ఇంకా నమోదు లేదు',
+    'अभी कुछ नहीं लिखा',
+    'ಇನ್ನೂ ದಾಖಲೆ ಇಲ್ಲ',
+  ],
+  'byCrop': ['Crop-wise', 'పంట వారీగా', 'फसल के हिसाब से', 'ಬೆಳೆವಾರು'],
+  'whereMoneyWent': ['Where money went', 'డబ్బు ఎక్కడ ఖర్చైంది', 'पैसा कहाँ गया', 'ಹಣ ಎಲ್ಲಿ ಹೋಯಿತು'],
+
+  // --- Voice ---
+  'tapMic': ['Tap and speak', 'నొక్కి మాట్లాడండి', 'दबाकर बोलें', 'ಒತ್ತಿ ಮಾತನಾಡಿ'],
+  'listening': ['Listening…', 'వింటున్నాను…', 'सुन रहा हूँ…', 'ಕೇಳುತ್ತಿದ್ದೇನೆ…'],
+  'didntUnderstand': [
+    'Sorry, please say it again',
+    'క్షమించండి, మళ్ళీ చెప్పండి',
+    'माफ़ कीजिए, फिर से बोलिए',
+    'ಕ್ಷಮಿಸಿ, ಮತ್ತೆ ಹೇಳಿ',
+  ],
+  'isThisRight': ['Is this right?', 'ఇది సరైనదేనా?', 'क्या यह सही है?', 'ಇದು ಸರಿಯೇ?'],
+  'voiceUnavailable': [
+    'Voice is not available on this phone. Use the buttons.',
+    'ఈ ఫోన్‌లో వాయిస్ పనిచేయదు. బటన్లు వాడండి.',
+    'इस फ़ोन पर आवाज़ नहीं चलती. बटन इस्तेमाल करें.',
+    'ಈ ಫೋನ್‌ನಲ್ಲಿ ಧ್ವನಿ ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ. ಬಟನ್ ಬಳಸಿ.',
+  ],
+  'exampleSay': ['You can say', 'ఇలా చెప్పవచ్చు', 'ऐसे बोलें', 'ಹೀಗೆ ಹೇಳಬಹುದು'],
+  'ex1': [
+    'Bought urea for 1,200',
+    'యూరియా 1200 కి కొన్నాను',
+    '1200 का यूरिया खरीदा',
+    '1200 ಕ್ಕೆ ಯೂರಿಯಾ ಖರೀದಿಸಿದೆ',
+  ],
+  'ex2': [
+    'Paid labour 2,000',
+    'కూలీలకు 2,000 ఇచ్చాను',
+    'मज़दूरों को 2000 दिए',
+    'ಕೂಲಿಗೆ 2000 ಕೊಟ್ಟೆ',
+  ],
+  'ex3': [
+    'Sold 20 quintals at 2,500',
+    '20 క్వింటాళ్ల ధాన్యం 2500 కి అమ్మాను',
+    '20 क्विंटल 2500 में बेचा',
+    '20 ಕ್ವಿಂಟಾಲ್ 2500 ಕ್ಕೆ ಮಾರಿದೆ',
+  ],
+
+  // --- Spoken report ---
+  'sayInvestment': [
+    'Total investment {0} rupees.',
+    'మొత్తం పెట్టుబడి {0} రూపాయలు.',
+    'कुल लागत {0} रुपये.',
+    'ಒಟ್ಟು ಹೂಡಿಕೆ {0} ರೂಪಾಯಿ.',
+  ],
+  'sayProduction': [
+    'Production {0} quintals.',
+    'దిగుబడి {0} క్వింటాళ్లు.',
+    'उपज {0} क्विंटल.',
+    'ಇಳುವರಿ {0} ಕ್ವಿಂಟಾಲ್.',
+  ],
+  'sayIncome': [
+    'Total income {0} rupees.',
+    'మొత్తం ఆదాయం {0} రూపాయలు.',
+    'कुल आमदनी {0} रुपये.',
+    'ಒಟ್ಟು ಆದಾಯ {0} ರೂಪಾಯಿ.',
+  ],
+  'sayProfit': [
+    'You made a profit of {0} rupees.',
+    'మీకు {0} రూపాయల లాభం వచ్చింది.',
+    'आपको {0} रुपये का मुनाफ़ा हुआ.',
+    'ನಿಮಗೆ {0} ರೂಪಾಯಿ ಲಾಭ ಬಂದಿದೆ.',
+  ],
+  'sayLoss': [
+    'You had a loss of {0} rupees.',
+    'మీకు {0} రూపాయల నష్టం వచ్చింది.',
+    'आपको {0} रुपये का नुकसान हुआ.',
+    'ನಿಮಗೆ {0} ರೂಪಾಯಿ ನಷ್ಟವಾಗಿದೆ.',
+  ],
+  'saySaved': ['Saved.', 'సేవ్ అయింది.', 'सेव हो गया.', 'ಉಳಿಸಲಾಗಿದೆ.'],
+};
+
+int _index(AppLanguage lang) {
+  switch (lang) {
+    case AppLanguage.english:
+      return 0;
+    case AppLanguage.telugu:
+      return 1;
+    case AppLanguage.hindi:
+      return 2;
+    case AppLanguage.kannada:
+      return 3;
+  }
+}
+
+/// Looks up Farm Records text in the farmer's language.
+class FrText {
+  final AppLanguage lang;
+  const FrText(this.lang);
+
+  String call(String key, [List<Object?> args = const []]) {
+    final entry = _t[key];
+    var s = entry == null ? key : entry[_index(lang)];
+    for (var i = 0; i < args.length; i++) {
+      s = s.replaceAll('{$i}', '${args[i]}');
+    }
+    return s;
+  }
+
+  String crop(String cropId) => call('crop_$cropId');
+  String season(Season s) => call(s.name);
+  String expense(ExpenseCategory c) => call('exp_${c.name}');
+  String activity(ActivityType a) => call('act_${a.name}');
+  String problem(ProblemType p) => call('prob_${p.name}');
+  String unit(QuantityUnit u) => call('unit_${u.name}');
+  String grade(Grade g) => call('grade_${g.name}');
+  String kind(RecordKind k) => call(k.name);
+
+  /// Speech-recognition locale for speech_to_text.
+  String get speechLocale {
+    switch (lang) {
+      case AppLanguage.telugu:
+        return 'te_IN';
+      case AppLanguage.hindi:
+        return 'hi_IN';
+      case AppLanguage.kannada:
+        return 'kn_IN';
+      case AppLanguage.english:
+        return 'en_IN';
+    }
+  }
+
+  /// TTS voice for flutter_tts.
+  String get ttsLocale => speechLocale.replaceAll('_', '-');
+}
+
+final frTextProvider = Provider<FrText>((ref) {
+  return FrText(ref.watch(languageNotifierProvider));
+});
+
+final _rupees = NumberFormat.decimalPattern('en_IN');
+
+/// ₹1,00,000 style (Indian grouping).
+String rupees(double v) => '₹${_rupees.format(v.round())}';
+
+/// Plain number for speech, e.g. 100000 → "1,00,000".
+String plainAmount(double v) => _rupees.format(v.round());
+
+/// Quantity without needless decimals: 40 → "40", 2.5 → "2.5".
+String qty(double v) {
+  if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+  return v.toStringAsFixed(v * 10 == (v * 10).roundToDouble() ? 1 : 2);
+}
+
+// --- Pictures for each choice (shown big so the farmer need not read) ---
+
+String seasonEmoji(Season s) {
+  switch (s) {
+    case Season.kharif:
+      return '🌧️';
+    case Season.rabi:
+      return '❄️';
+    case Season.summer:
+      return '☀️';
+    case Season.orchard:
+      return '🌳';
+  }
+}
+
+String expenseEmoji(ExpenseCategory c) {
+  switch (c) {
+    case ExpenseCategory.seeds:
+      return '🌱';
+    case ExpenseCategory.fertilizer:
+      return '🧪';
+    case ExpenseCategory.pesticide:
+      return '🧴';
+    case ExpenseCategory.labour:
+      return '👩‍🌾';
+    case ExpenseCategory.machinery:
+      return '🚜';
+    case ExpenseCategory.irrigation:
+      return '💧';
+    case ExpenseCategory.transport:
+      return '🚚';
+    case ExpenseCategory.landPrep:
+      return '⛏️';
+    case ExpenseCategory.harvesting:
+      return '🌾';
+    case ExpenseCategory.other:
+      return '🧾';
+  }
+}
+
+String activityEmoji(ActivityType a) {
+  switch (a) {
+    case ActivityType.landPrep:
+      return '🚜';
+    case ActivityType.sowing:
+      return '🌱';
+    case ActivityType.transplanting:
+      return '🌿';
+    case ActivityType.irrigation:
+      return '💧';
+    case ActivityType.spraying:
+      return '💨';
+    case ActivityType.weeding:
+      return '🪴';
+    case ActivityType.fertilizing:
+      return '🧪';
+    case ActivityType.harvesting:
+      return '🌾';
+    case ActivityType.pruning:
+      return '✂️';
+  }
+}
+
+String problemEmoji(ProblemType p) {
+  switch (p) {
+    case ProblemType.pest:
+      return '🐛';
+    case ProblemType.disease:
+      return '🍂';
+    case ProblemType.heavyRain:
+      return '🌧️';
+    case ProblemType.drought:
+      return '🏜️';
+    case ProblemType.hailstorm:
+      return '🧊';
+    case ProblemType.strongWind:
+      return '🌪️';
+  }
+}
+
+String unitEmoji(QuantityUnit u) {
+  switch (u) {
+    case QuantityUnit.quintal:
+      return '⚖️';
+    case QuantityUnit.kg:
+      return '🪨';
+    case QuantityUnit.tonne:
+      return '🚛';
+    case QuantityUnit.bag:
+      return '🛍️';
+  }
+}
+
+String kindEmoji(RecordKind k) {
+  switch (k) {
+    case RecordKind.expense:
+      return '💸';
+    case RecordKind.activity:
+      return '🧑‍🌾';
+    case RecordKind.harvest:
+      return '🧺';
+    case RecordKind.sale:
+      return '💰';
+    case RecordKind.problem:
+      return '🐛';
+  }
+}
+
+/// Picture for a saved record (most specific first).
+String recordEmoji(FarmRecord r) {
+  if (r.expenseCategory != null) return expenseEmoji(r.expenseCategory!);
+  if (r.activityType != null) return activityEmoji(r.activityType!);
+  if (r.problemType != null) return problemEmoji(r.problemType!);
+  return kindEmoji(r.kind);
+}
+
+/// Short label for a saved record.
+String recordLabel(FarmRecord r, FrText t) {
+  if (r.expenseCategory != null) return t.expense(r.expenseCategory!);
+  if (r.activityType != null) return t.activity(r.activityType!);
+  if (r.problemType != null) return t.problem(r.problemType!);
+  return t.kind(r.kind);
+}

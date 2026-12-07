@@ -1,0 +1,183 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../domain/farm_record_models.dart';
+
+/// Offline-first storage for the farm record book. Everything is kept on the
+/// phone in SharedPreferences so the farmer can record in the field without
+/// signal.
+class FarmRecordsRepository {
+  static const String storageKey = 'kissan_farm_records_v1';
+
+  Future<FarmBook> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(storageKey);
+      if (raw == null || raw.isEmpty) return const FarmBook();
+      return FarmBook.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('[FarmRecords] Failed to load: $e');
+      return const FarmBook();
+    }
+  }
+
+  Future<void> save(FarmBook book) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(storageKey, jsonEncode(book.toJson()));
+    } catch (e) {
+      debugPrint('[FarmRecords] Failed to save: $e');
+    }
+  }
+}
+
+class FarmRecordsState {
+  final FarmBook book;
+  final bool loaded;
+
+  const FarmRecordsState({this.book = const FarmBook(), this.loaded = false});
+}
+
+final _rand = Random();
+String newId(String prefix) =>
+    '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_rand.nextInt(1 << 20)}';
+
+class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
+  final FarmRecordsRepository _repo;
+
+  FarmRecordsNotifier(this._repo) : super(const FarmRecordsState()) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final book = await _repo.load();
+    if (!mounted) return;
+    state = FarmRecordsState(book: book, loaded: true);
+  }
+
+  Future<void> _commit(FarmBook book) async {
+    state = FarmRecordsState(book: book, loaded: true);
+    await _repo.save(book);
+  }
+
+  FarmBook get book => state.book;
+
+  /// Registers a new field with its first crop. Returns the new field.
+  Future<FarmField> addField({
+    required String cropId,
+    required Season season,
+    required double acres,
+    int? treeCount,
+    int? plantingYear,
+  }) async {
+    final now = DateTime.now();
+    final nextNumber = book.fields.fold<int>(0, (m, f) => max(m, f.number)) + 1;
+    final field = FarmField(
+      id: newId('field'),
+      number: nextNumber,
+      acres: acres,
+      treeCount: treeCount,
+      plantingYear: plantingYear,
+      seasons: [
+        CropSeason(
+          id: newId('season'),
+          cropId: cropId,
+          season: season,
+          year: now.year,
+          startedOn: now,
+        ),
+      ],
+    );
+    await _commit(FarmBook(
+      fields: [...book.fields, field],
+      records: book.records,
+    ));
+    return field;
+  }
+
+  /// Closes the current crop on a field and starts a new one.
+  Future<void> startNewSeason({
+    required String fieldId,
+    required String cropId,
+    required Season season,
+  }) async {
+    final now = DateTime.now();
+    final fields = book.fields.map((f) {
+      if (f.id != fieldId) return f;
+      return f.copyWith(seasons: [
+        ...f.seasons.map((s) => s.copyWith(active: false)),
+        CropSeason(
+          id: newId('season'),
+          cropId: cropId,
+          season: season,
+          year: now.year,
+          startedOn: now,
+        ),
+      ]);
+    }).toList();
+    await _commit(FarmBook(fields: fields, records: book.records));
+  }
+
+  Future<void> updateField(FarmField updated) async {
+    await _commit(FarmBook(
+      fields: [for (final f in book.fields) f.id == updated.id ? updated : f],
+      records: book.records,
+    ));
+  }
+
+  Future<void> deleteField(String fieldId) async {
+    await _commit(FarmBook(
+      fields: book.fields.where((f) => f.id != fieldId).toList(),
+      records: book.records.where((r) => r.fieldId != fieldId).toList(),
+    ));
+  }
+
+  /// Saves a record. If it names a field but no season, it is attached to
+  /// that field's current crop season automatically.
+  Future<FarmRecord> addRecord(FarmRecord record) async {
+    var r = record;
+    if (r.fieldId != null && r.seasonId == null) {
+      final season = book.fieldById(r.fieldId)?.currentSeason;
+      if (season != null) {
+        r = FarmRecord.fromJson({...r.toJson(), 'seasonId': season.id});
+      }
+    }
+    await _commit(FarmBook(
+      fields: book.fields,
+      records: [...book.records, r],
+    ));
+    return r;
+  }
+
+  Future<void> deleteRecord(String recordId) async {
+    await _commit(FarmBook(
+      fields: book.fields,
+      records: book.records.where((r) => r.id != recordId).toList(),
+    ));
+  }
+
+  Future<void> markPaid(String recordId) async {
+    await _commit(FarmBook(
+      fields: book.fields,
+      records: [
+        for (final r in book.records)
+          r.id == recordId
+              ? FarmRecord.fromJson(
+                  {...r.toJson(), 'paymentStatus': PaymentStatus.paid.name})
+              : r,
+      ],
+    ));
+  }
+}
+
+final farmRecordsRepositoryProvider =
+    Provider<FarmRecordsRepository>((ref) => FarmRecordsRepository());
+
+final farmRecordsProvider =
+    StateNotifierProvider<FarmRecordsNotifier, FarmRecordsState>((ref) {
+  return FarmRecordsNotifier(ref.watch(farmRecordsRepositoryProvider));
+});

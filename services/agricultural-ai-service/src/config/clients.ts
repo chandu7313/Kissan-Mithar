@@ -107,10 +107,11 @@ export const MarketplaceClient = {
 };
 
 export const FieldClient = {
-  async checkMachinery(machineryType: string, village?: string): Promise<any | null> {
+  async checkMachinery(machineryType: string, village?: string, district?: string): Promise<any | null> {
     if (!env.FIELD_SERVICE_URL) return null;
     const qs = new URLSearchParams({ machineryType });
     if (village) qs.set('village', village);
+    if (district) qs.set('district', district);
     const res = await callInternal(
       env.FIELD_SERVICE_URL,
       'GET',

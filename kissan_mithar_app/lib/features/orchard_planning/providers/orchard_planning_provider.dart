@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/error/failures.dart';
 import '../../../core/network/network_client.dart';
 import '../../../core/services/cloudinary_service.dart';
 
@@ -29,13 +31,14 @@ class OrchardDraftState {
   final bool isLocating;
 
   // Step 3: Land Details
-  final String landSize; // '<1 Acre', '1-3 Acres', '3-5 Acres', 'Above 5 Acres'
+  final String landSize; // '<1 Acre', '1-3 Acres', '3-5 Acres', 'Above 5 Acres'; empty until the farmer chooses
   final List<String> waterSources; // 'Borewell', 'Canal', 'Drip', 'Rain'
   final List<String> soilTypes; // 'Red Soil', 'Black Soil', 'Sandy Soil'
   final List<String> existingCrops; // 'Cotton', 'Soybean', 'Paddy', 'Sugarcane', 'Vegetables', 'None / Fallow'
-  final bool hasElectricity;
-  final bool hasDripIrrigation;
-  final double budget; // ₹20,000 to ₹1,00,000+
+  // Unanswered (null / empty) until the farmer says otherwise. Nothing is assumed on their behalf.
+  final bool? hasElectricity;
+  final bool? hasDripIrrigation;
+  final double? budget; // ₹20,000 to ₹1,00,000+
   final List<String> preferredOrchards; // 'Mango (Kesar Variety)', 'Guava (Taiwan Pink)', etc.
   final bool needExpertSuggestion;
   final String expectedGoal; // 'Higher Profit', 'Less Water', 'Export Quality', 'Organic Farming', 'Long-Term Income'
@@ -51,6 +54,8 @@ class OrchardDraftState {
   final int currentStage; // 0: Submitted, 1: Under Review, 2: Expert Assigned, 3: Plan Ready, 4: Completed
   final String submittedDate;
   final String? errorMessage;
+  /// One-off message for the farmer (e.g. "location could not be detected"); never saved with the draft.
+  final String? notice;
   final Map<String, dynamic>? planReport;
 
   const OrchardDraftState({
@@ -62,32 +67,34 @@ class OrchardDraftState {
     this.rightPhoto,
     this.centerPhoto,
     this.galleryPhotos = const [],
-    this.latitude = 18.6725,
-    this.longitude = 78.0944,
-    this.village = 'Rampur',
-    this.district = 'Nizamabad',
-    this.stateName = 'Telangana',
+    // Location starts unset (0, 0): it is only ever the farmer's real GPS fix, a map pin, or what they type.
+    this.latitude = 0.0,
+    this.longitude = 0.0,
+    this.village = '',
+    this.district = '',
+    this.stateName = '',
     this.isLocating = false,
-    this.landSize = '1-3 Acres',
+    this.landSize = '',
     this.waterSources = const [],
     this.soilTypes = const [],
-    this.existingCrops = const ['Cotton', 'Soybean'],
-    this.hasElectricity = true,
-    this.hasDripIrrigation = false,
-    this.budget = 45000.0,
-    this.preferredOrchards = const ['Mango (Kesar Variety)'],
+    this.existingCrops = const [],
+    this.hasElectricity,
+    this.hasDripIrrigation,
+    this.budget,
+    this.preferredOrchards = const [],
     this.needExpertSuggestion = false,
-    this.expectedGoal = 'Higher Profit',
+    this.expectedGoal = '',
     this.voiceNotePath,
     this.voiceDurationSeconds = 0,
     this.isRecordingVoice = false,
     this.isPlayingVoice = false,
     this.isSubmitting = false,
     this.submissionSuccess = false,
-    this.requestId = 'KM-2023-8841',
-    this.currentStage = 1, // Under Review default for demo
-    this.submittedDate = '24 Oct 2023',
+    this.requestId = '',
+    this.currentStage = 0, // 0: Submitted
+    this.submittedDate = '',
     this.errorMessage,
+    this.notice,
     this.planReport,
   });
 
@@ -104,7 +111,10 @@ class OrchardDraftState {
   }
 
   bool get isStep1Valid => capturedPhotosCount > 0;
-  bool get isStep2Valid => village.isNotEmpty && district.isNotEmpty;
+  /// True once the farmer has a real location: a GPS fix or a pin on the map.
+  bool get hasLocation => latitude != 0.0 || longitude != 0.0;
+
+  bool get isStep2Valid => hasLocation;
   bool get isStep3Valid => landSize.isNotEmpty && soilTypes.isNotEmpty;
 
   OrchardDraftState copyWith({
@@ -142,8 +152,10 @@ class OrchardDraftState {
     int? currentStage,
     String? submittedDate,
     String? errorMessage,
+    String? notice,
     Map<String, dynamic>? planReport,
     bool clearVoiceNote = false,
+    bool clearMessages = false,
   }) {
     return OrchardDraftState(
       currentStep: currentStep ?? this.currentStep,
@@ -179,7 +191,8 @@ class OrchardDraftState {
       requestId: requestId ?? this.requestId,
       currentStage: currentStage ?? this.currentStage,
       submittedDate: submittedDate ?? this.submittedDate,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearMessages ? null : (errorMessage ?? this.errorMessage),
+      notice: clearMessages ? null : (notice ?? this.notice),
       planReport: planReport ?? this.planReport,
     );
   }
@@ -223,36 +236,50 @@ class OrchardDraftState {
       rightPhoto: json['rightPhoto'],
       centerPhoto: json['centerPhoto'],
       galleryPhotos: List<String>.from(json['galleryPhotos'] ?? []),
-      latitude: (json['latitude'] as num?)?.toDouble() ?? 18.6725,
-      longitude: (json['longitude'] as num?)?.toDouble() ?? 78.0944,
-      village: json['village'] ?? 'Rampur',
-      district: json['district'] ?? 'Nizamabad',
-      stateName: json['stateName'] ?? 'Telangana',
-      landSize: json['landSize'] ?? '1-3 Acres',
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
+      village: json['village'] ?? '',
+      district: json['district'] ?? '',
+      stateName: json['stateName'] ?? '',
+      landSize: json['landSize'] ?? '',
       waterSources: json['waterSources'] != null ? List<String>.from(json['waterSources']) : [],
       soilTypes: json['soilTypes'] != null ? List<String>.from(json['soilTypes']) : [],
-      existingCrops: List<String>.from(json['existingCrops'] ?? ['Cotton', 'Soybean']),
-      hasElectricity: json['hasElectricity'] ?? true,
-      hasDripIrrigation: json['hasDripIrrigation'] ?? false,
-      budget: (json['budget'] as num?)?.toDouble() ?? 45000.0,
-      preferredOrchards: List<String>.from(json['preferredOrchards'] ?? ['Mango (Kesar Variety)']),
+      existingCrops: List<String>.from(json['existingCrops'] ?? const []),
+      hasElectricity: json['hasElectricity'] as bool?,
+      hasDripIrrigation: json['hasDripIrrigation'] as bool?,
+      budget: (json['budget'] as num?)?.toDouble(),
+      preferredOrchards: List<String>.from(json['preferredOrchards'] ?? const []),
       needExpertSuggestion: json['needExpertSuggestion'] ?? false,
-      expectedGoal: json['expectedGoal'] ?? 'Higher Profit',
+      expectedGoal: json['expectedGoal'] ?? '',
       voiceNotePath: json['voiceNotePath'],
       voiceDurationSeconds: json['voiceDurationSeconds'] ?? 0,
-      requestId: json['requestId'] ?? 'KM-2023-8841',
-      currentStage: json['currentStage'] ?? 1,
-      submittedDate: json['submittedDate'] ?? '24 Oct 2023',
+      requestId: json['requestId'] ?? '',
+      currentStage: json['currentStage'] ?? 0,
+      submittedDate: json['submittedDate'] ?? '',
     );
   }
 }
 
 class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
   final NetworkClient _networkClient;
-  static const String _storageKey = 'kissan_mithar_orchard_draft_v2';
+  final Future<String> Function(String path) _uploadImage;
+  final Future<String> Function(String path) _uploadAudio;
+  // v3: drafts saved by older versions contain made-up defaults (location, budget, electricity...) that
+  // would otherwise be restored as if the farmer had answered them.
+  static const String _storageKey = 'kissan_mithar_orchard_draft_v3';
+  static const String _legacyStorageKey = 'kissan_mithar_orchard_draft_v2';
+  static const String _submissionKeyStorageKey = 'kissan_mithar_orchard_submission_key_v1';
 
-  OrchardPlanningNotifier({NetworkClient? networkClient})
-      : _networkClient = networkClient ?? NetworkClient(),
+  /// Local file path -> uploaded https URL, so a retry after a failed submit never uploads a file twice.
+  final Map<String, String> _uploaded = {};
+
+  OrchardPlanningNotifier({
+    NetworkClient? networkClient,
+    Future<String> Function(String path)? uploadImage,
+    Future<String> Function(String path)? uploadAudio,
+  })  : _networkClient = networkClient ?? NetworkClient(),
+        _uploadImage = uploadImage ?? CloudinaryService.uploadImage,
+        _uploadAudio = uploadAudio ?? CloudinaryService.uploadAudio,
         super(const OrchardDraftState()) {
     loadDraftFromStorage();
   }
@@ -361,76 +388,41 @@ class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
   }
 
   // --- Step 2: Location ---
+  /// Uses the device's real GPS fix. If it cannot get one, the location stays as it was (unset until the
+  /// farmer picks it on the map); nothing is ever guessed. Village / district / state are left for the
+  /// farmer to fill in, because no address lookup is available here.
   Future<void> autoDetectLocation() async {
     state = state.copyWith(isLocating: true);
+    const couldNotDetect =
+        'Could not detect your location. Please turn on location access, or choose your land on the map.';
     try {
-      // First check if location services are enabled on the device
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        // Prompt user to enable location services
-        serviceEnabled = await Geolocator.isLocationServiceEnabled();
-        if (!serviceEnabled) {
-          state = state.copyWith(isLocating: false);
-          return;
-        }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        state = state.copyWith(isLocating: false, notice: couldNotDetect);
+        return;
       }
 
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.deniedForever) {
-        // Permissions are permanently denied
-        state = state.copyWith(isLocating: false);
+      if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
+        state = state.copyWith(isLocating: false, notice: couldNotDetect);
         return;
       }
 
-      Position? position;
-      if (permission == LocationPermission.whileInUse ||
-          permission == LocationPermission.always) {
-        position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 10),
-        );
-      }
-
-      final lat = position?.latitude ?? 18.6725;
-      final lng = position?.longitude ?? 78.0944;
-
-      // Reverse geocoding simulated for local reliability
-      String detectedVillage = 'Rampur';
-      String detectedDistrict = 'Nizamabad';
-      String detectedState = 'Telangana';
-
-      if (lat > 19.0) {
-        detectedVillage = 'Khed';
-        detectedDistrict = 'Pune';
-        detectedState = 'Maharashtra';
-      } else if (lat < 16.0) {
-        detectedVillage = 'Gubbi';
-        detectedDistrict = 'Tumakuru';
-        detectedState = 'Karnataka';
-      }
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 10),
+      );
 
       state = state.copyWith(
-        latitude: lat,
-        longitude: lng,
-        village: detectedVillage,
-        district: detectedDistrict,
-        stateName: detectedState,
+        latitude: position.latitude,
+        longitude: position.longitude,
         isLocating: false,
       );
       saveDraftToStorage();
     } catch (e) {
-      // Fallback cleanly
-      state = state.copyWith(
-        latitude: 18.6725,
-        longitude: 78.0944,
-        village: 'Rampur',
-        district: 'Nizamabad',
-        stateName: 'Telangana',
-        isLocating: false,
-      );
+      state = state.copyWith(isLocating: false, notice: couldNotDetect);
     }
   }
 
@@ -563,183 +555,162 @@ class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
   }
 
   // --- Submission Pipeline ---
+
+  /// One key per submission attempt, kept on the device until the attempt succeeds. The server treats the
+  /// same key as the same submission, so a retry (this app also retries automatically on timeouts), a
+  /// lost response or a double tap can never create a second request.
+  Future<String> _submissionKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString(_submissionKeyStorageKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final random = Random.secure();
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final key = 'km-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-'
+        '${List.generate(16, (_) => chars[random.nextInt(chars.length)]).join()}';
+    await prefs.setString(_submissionKeyStorageKey, key);
+    return key;
+  }
+
+  /// Uploads a local file and returns its https URL. Anything that is not a real URL (the upload helpers
+  /// hand back the local path when an upload fails) is an error: a device path must never be submitted.
+  Future<String> _uploadOnce(String path, {bool audio = false}) async {
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    final cached = _uploaded[path];
+    if (cached != null) return cached;
+    final url = audio ? await _uploadAudio(path) : await _uploadImage(path);
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      throw const ServerFailure('upload failed');
+    }
+    return _uploaded[path] = url;
+  }
+
   Future<bool> submitOrchardPlan() async {
-    state = state.copyWith(isSubmitting: true, errorMessage: null);
+    if (state.isSubmitting) return false; // a second tap while one is already running
+
+    if (!state.hasLocation) {
+      state = state.copyWith(errorMessage: 'Please set the location of your land before submitting.');
+      return false;
+    }
+
+    if (state.landSize.isEmpty) {
+      state = state.copyWith(errorMessage: 'Please choose your land size before submitting.');
+      return false;
+    }
+
+    state = state.copyWith(isSubmitting: true, clearMessages: true);
 
     try {
-      // 1. Upload photos to Cloudinary if available
-      String? frontUrl = state.frontPhoto;
-      String? leftUrl = state.leftPhoto;
-      String? rightUrl = state.rightPhoto;
-      String? centerUrl = state.centerPhoto;
+      final key = await _submissionKey();
 
+      // 1. Upload every photo and the survey map. If any fail, nothing is submitted and the draft is kept.
+      final named = <String, String>{
+        if ((state.frontPhoto ?? '').isNotEmpty) 'front': state.frontPhoto!,
+        if ((state.leftPhoto ?? '').isNotEmpty) 'left': state.leftPhoto!,
+        if ((state.rightPhoto ?? '').isNotEmpty) 'right': state.rightPhoto!,
+        if ((state.centerPhoto ?? '').isNotEmpty) 'center': state.centerPhoto!,
+        if ((state.surveyMapPath ?? '').isNotEmpty) 'surveyMap': state.surveyMapPath!,
+      };
+      final List<String> uploadedNamed;
+      final List<String> uploadedGallery;
       try {
-        if (frontUrl != null && frontUrl.isNotEmpty && !frontUrl.startsWith('http')) {
-          frontUrl = await CloudinaryService.uploadImage(frontUrl);
-        }
-        if (leftUrl != null && leftUrl.isNotEmpty && !leftUrl.startsWith('http')) {
-          leftUrl = await CloudinaryService.uploadImage(leftUrl);
-        }
-        if (rightUrl != null && rightUrl.isNotEmpty && !rightUrl.startsWith('http')) {
-          rightUrl = await CloudinaryService.uploadImage(rightUrl);
-        }
-        if (centerUrl != null && centerUrl.isNotEmpty && !centerUrl.startsWith('http')) {
-          centerUrl = await CloudinaryService.uploadImage(centerUrl);
-        }
-      } catch (uploadError) {
-        debugPrint('Image upload note: $uploadError');
+        uploadedNamed = await Future.wait(named.values.map(_uploadOnce));
+        uploadedGallery = await Future.wait(state.galleryPhotos.where((p) => p.isNotEmpty).map(_uploadOnce));
+      } catch (_) {
+        state = state.copyWith(
+          isSubmitting: false,
+          errorMessage: 'Photo upload failed, so nothing was submitted. Please check your internet connection and try again.',
+        );
+        return false;
       }
+      final urls = Map<String, String>.fromIterables(named.keys, uploadedNamed);
 
-      List<String> finalGallery = [];
-      for (var path in state.galleryPhotos) {
-        if (!path.startsWith('http')) {
-          try {
-            finalGallery.add(await CloudinaryService.uploadImage(path));
-          } catch (_) {}
-        } else {
-          finalGallery.add(path);
-        }
-      }
-
-      String? finalSurveyMapUrl = state.surveyMapPath;
-      if (finalSurveyMapUrl != null && finalSurveyMapUrl.isNotEmpty && !finalSurveyMapUrl.startsWith('http')) {
+      // 2. The voice note is optional: if it cannot be uploaded, submit without it and say so.
+      String? voiceUrl;
+      String? notice;
+      if ((state.voiceNotePath ?? '').isNotEmpty) {
         try {
-          finalSurveyMapUrl = await CloudinaryService.uploadImage(finalSurveyMapUrl);
-        } catch (_) {}
-      }
-
-      String? finalVoiceUrl = state.voiceNotePath;
-      if (finalVoiceUrl != null && !finalVoiceUrl.startsWith('http')) {
-        try {
-          finalVoiceUrl = await CloudinaryService.uploadImage(finalVoiceUrl);
+          voiceUrl = await _uploadOnce(state.voiceNotePath!, audio: true);
         } catch (_) {
-          // ignore
+          notice = 'Your plan was submitted, but the voice note could not be uploaded and was not sent.';
         }
       }
-
-      final now = DateTime.now();
-      final dateStr = '${now.day} ${_monthName(now.month)} ${now.year}';
 
       final payload = {
+        'clientRequestId': key,
         'photos': {
-          'front': ?frontUrl,
-          'left': ?leftUrl,
-          'right': ?rightUrl,
-          'center': ?centerUrl,
-          if (finalGallery.isNotEmpty) 'gallery': finalGallery,
+          for (final angle in const ['front', 'left', 'right', 'center'])
+            if (urls[angle] != null) angle: urls[angle],
+          if (uploadedGallery.isNotEmpty) 'gallery': uploadedGallery,
         },
-        'surveyMapUrl': ?finalSurveyMapUrl,
-        if (state.surveyMapType != null) 'surveyMapType': state.surveyMapType,
+        if (urls['surveyMap'] != null) 'surveyMapUrl': urls['surveyMap'],
+        if (state.surveyMapType != null && urls['surveyMap'] != null) 'surveyMapType': state.surveyMapType,
         'gps': {
           'latitude': state.latitude,
           'longitude': state.longitude,
-          'village': state.village,
-          'district': state.district,
-          'state': state.stateName,
+          if (state.village.isNotEmpty) 'village': state.village,
+          if (state.district.isNotEmpty) 'district': state.district,
+          if (state.stateName.isNotEmpty) 'state': state.stateName,
         },
         'landDetails': {
           'size': state.landSize,
           'soilType': state.soilTypes.join(', '),
           'waterSources': state.waterSources,
           'existingCrops': state.existingCrops,
-          'electricity': state.hasElectricity,
-          'drip': state.hasDripIrrigation,
+          if (state.hasElectricity != null) 'electricity': state.hasElectricity,
+          if (state.hasDripIrrigation != null) 'drip': state.hasDripIrrigation,
         },
         'preferences': {
-          'budget': state.budget,
-          'expectedGoal': state.expectedGoal,
+          if (state.budget != null) 'budget': state.budget,
+          if (state.expectedGoal.isNotEmpty) 'expectedGoal': state.expectedGoal,
           'preferredOrchards': state.preferredOrchards,
           'needExpertSuggestion': state.needExpertSuggestion,
         },
-        'voiceNoteUrl': ?finalVoiceUrl,
+        'voiceNoteUrl': ?voiceUrl,
       };
 
       final res = await _networkClient.post<dynamic>('/orchard-requests', data: payload);
-      final responseData = res.data;
-      
-      String generatedId = 'Unknown';
-      if (responseData is Map<String, dynamic> && responseData['success'] == true) {
-        final data = responseData['data'] as Map<String, dynamic>;
-        generatedId = data['id']?.toString() ?? 'Unknown';
+      final body = res.data;
+      final data = body is Map<String, dynamic> && body['success'] == true ? body['data'] : null;
+      final id = data is Map<String, dynamic> ? data['id']?.toString() : null;
+      if (id == null || id.isEmpty) {
+        // Not a confirmed submission: keep the draft and the key so a retry cannot duplicate it.
+        throw const ServerFailure('Submission was not confirmed');
       }
 
+      // 3. Confirmed. Forget the draft and the key so the next survey starts clean.
+      final submittedAt = DateTime.tryParse('${(data as Map<String, dynamic>)['submittedAt']}')?.toLocal() ?? DateTime.now();
+      await _clearStoredDraft();
       state = state.copyWith(
         isSubmitting: false,
         submissionSuccess: true,
-        requestId: generatedId,
+        requestId: id,
         currentStage: 0, // Submitted
-        submittedDate: dateStr,
+        submittedDate: '${submittedAt.day} ${_monthName(submittedAt.month)} ${submittedAt.year}',
+        notice: notice,
       );
-
-      saveDraftToStorage();
       return true;
     } catch (e) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Unable to submit plan. Please try again.',
+        errorMessage: e is ValidationFailure
+            ? e.message
+            : 'Unable to submit your plan. Your answers are saved; please try again.',
       );
       return false;
     }
   }
 
-  Future<void> fetchMyRequests() async {
+  void clearNotice() {
+    if (state.notice != null) state = state.copyWith(clearMessages: true);
+  }
+
+  Future<void> _clearStoredDraft() async {
     try {
-      final res = await _networkClient.get<dynamic>('/orchard-requests/my-requests');
-      final responseData = res.data;
-      if (responseData is Map<String, dynamic> && responseData['success'] == true) {
-        final listData = responseData['data'] as List<dynamic>?;
-        if (listData != null && listData.isNotEmpty) {
-          final firstItem = listData.first as Map<String, dynamic>;
-          final id = firstItem['id']?.toString() ?? 'Unknown';
-          final statusStr = firstItem['status'] as String?;
-          int stage = 0;
-          switch (statusStr) {
-            case 'SUBMITTED':
-              stage = 0;
-              break;
-            case 'UNDER_REVIEW':
-              stage = 1;
-              break;
-            case 'EXPERT_ASSIGNED':
-              stage = 2;
-              break;
-            case 'PLAN_READY':
-              stage = 3;
-              break;
-            case 'COMPLETED':
-              stage = 4;
-              break;
-            default:
-              stage = 0;
-          }
-          state = state.copyWith(
-            requestId: id,
-            currentStage: stage,
-          );
-        }
-      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_storageKey);
+      await prefs.remove(_submissionKeyStorageKey);
     } catch (e) {
-      debugPrint('Failed to fetch my requests: $e');
-    }
-  }
-
-  Future<void> fetchRequestStatus(String id) async {
-    // Just a placeholder to fulfill the expected method if needed by tracking screens.
-    // In our simplified flow we just use fetchMyRequests to get the latest.
-    await fetchMyRequests();
-  }
-
-  void advanceStage() {
-    if (state.currentStage < 4) {
-      state = state.copyWith(currentStage: state.currentStage + 1);
-      saveDraftToStorage();
-    }
-  }
-
-  void setStage(int stage) {
-    if (stage >= 0 && stage <= 4) {
-      state = state.copyWith(currentStage: stage);
-      saveDraftToStorage();
+      debugPrint('Failed to clear orchard draft: $e');
     }
   }
 
@@ -750,6 +721,7 @@ class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
 
   // --- Persistence ---
   Future<void> saveDraftToStorage() async {
+    if (state.submissionSuccess) return; // a submitted survey is not a draft any more
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonString = jsonEncode(state.toJson());
@@ -762,6 +734,7 @@ class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
   Future<void> loadDraftFromStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_legacyStorageKey);
       final jsonString = prefs.getString(_storageKey);
       if (jsonString != null && jsonString.isNotEmpty) {
         final Map<String, dynamic> jsonMap = jsonDecode(jsonString);

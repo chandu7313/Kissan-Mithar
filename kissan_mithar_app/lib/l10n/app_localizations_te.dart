@@ -57,7 +57,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get quickActions => 'త్వరిత సేవలు';
 
   @override
-  String get orchardPlanning => 'తోట ప్రణాళిక';
+  String get orchardPlanning => 'పంట మరియు తోట ప్రణాళిక';
 
   @override
   String get orchardPlanningSubtitle =>
@@ -955,4 +955,67 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get tapMicToSpeak =>
       'మీ ప్రశ్నలు లేదా నిర్దిష్ట అభ్యర్థనలను మీ భాషలో చెప్పడానికి మైక్‌ను నొక్కండి.';
+
+  @override
+  String get homeHeroSubtitle =>
+      'వెంటనే వ్యవసాయ సలహా మరియు వాతావరణ సమాచారం పొందండి';
+
+  @override
+  String get homeAskAssistant => 'KM 360ని అడగండి';
+
+  @override
+  String get homeAssistantCardTitle => 'మీ KM 360 AI సహాయకుడు';
+
+  @override
+  String get serviceExpertConsultancy => 'నిపుణుల సలహా';
+
+  @override
+  String get serviceFertilizerGuide => 'ఎరువుల మార్గదర్శి';
+
+  @override
+  String get serviceDiseaseHelp => 'తెగుళ్ల సహాయం';
+
+  @override
+  String get serviceWeather => 'వాతావరణం';
+
+  @override
+  String get serviceFarmLabour => 'వ్యవసాయ కూలీలు';
+
+  @override
+  String get serviceFarmMachinery => 'వ్యవసాయ యంత్రాలు';
+
+  @override
+  String get serviceAgriBazaar => 'అగ్రి బజార్';
+
+  @override
+  String get orchardLocationRequired =>
+      'కొనసాగే ముందు దయచేసి మీ భూమి స్థానాన్ని సెట్ చేయండి.';
+
+  @override
+  String get orchardLocationNotSet => 'సెట్ చేయలేదు';
+
+  @override
+  String get planNotReadyTitle => 'మీ ప్రణాళిక సిద్ధమవుతోంది';
+
+  @override
+  String get planNotReadyBody =>
+      'మా నిపుణులు మీ ప్రణాళికపై పని చేస్తున్నారు. సిద్ధమైన వెంటనే మీకు తెలియజేస్తాము.';
+
+  @override
+  String get planLoadFailed =>
+      'మీ ప్రణాళికను లోడ్ చేయలేకపోయాము. దయచేసి మీ ఇంటర్నెట్ కనెక్షన్ తనిఖీ చేయండి.';
+
+  @override
+  String get planTryAgain => 'మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get planPlantsNeeded => 'అవసరమైన మొక్కలు';
+
+  @override
+  String get orchardNoRequestYet =>
+      'మీరు ఇంకా పంట మరియు తోట ప్రణాళిక అభ్యర్థనను సమర్పించలేదు.';
+
+  @override
+  String get orchardLandSizeRequired =>
+      'సమర్పించే ముందు దయచేసి మీ భూమి విస్తీర్ణాన్ని ఎంచుకోండి.';
 }

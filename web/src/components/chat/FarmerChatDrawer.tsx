@@ -10,7 +10,6 @@ import {
   CloudSun,
   Tractor,
   Users,
-  Check,
   Loader2,
   Sparkles,
 } from 'lucide-react';
@@ -33,10 +32,10 @@ export const FarmerChatDrawer: React.FC = () => {
     if (messages.length === 0) {
       const greeting =
         language === 'te'
-          ? 'నమస్కారం! నేను మీ కిసాన్ మిత్ర AI సహాయకుడిని. పంట తెగుళ్లు, ఎరువుల మోతాదు, మార్కెట్ ధరలు, లేదా ట్రాక్టర్ బుకింగ్ గురించి ఏదైనా అడగండి.'
+          ? 'నమస్కారం! నేను మీ KM 360 AI సహాయకుడిని. పంట తెగుళ్లు, ఎరువుల మోతాదు, మార్కెట్ ధరలు, లేదా ట్రాక్టర్ బుకింగ్ గురించి ఏదైనా అడగండి.'
           : language === 'hi'
-          ? 'नमस्ते! मैं आपका किसान मित्र AI सहायक हूँ। फसल रोग, खाद, मंडी भाव या ट्रैक्टर बुकिंग के बारे में पूछें।'
-          : 'Namaste! I am your Kissan Mithar AI assistant. Ask me about crop diseases, fertilizer dosage, mandi prices, or tractor booking.';
+          ? 'नमस्ते! मैं आपका KM 360 AI सहायक हूँ। फसल रोग, खाद, मंडी भाव या ट्रैक्टर बुकिंग के बारे में पूछें।'
+          : 'Namaste! I am your KM 360 AI assistant. Ask me about crop diseases, fertilizer dosage, mandi prices, or tractor booking.';
 
       setMessages([
         {
@@ -167,7 +166,7 @@ export const FarmerChatDrawer: React.FC = () => {
         </span>
         <MessageCircle className="w-6 h-6" />
         <span className="font-bold text-sm tracking-wide">
-          {language === 'te' ? 'కిసాన్ AI అసిస్టెంట్' : 'Kissan AI Assistant'}
+          {language === 'te' ? 'KM 360 AI అసిస్టెంట్' : 'KM 360 AI Assistant'}
         </span>
         {cartItemsCount > 0 && (
           <span className="bg-amber-400 text-emerald-950 font-black text-xs px-2 py-0.5 rounded-full">
@@ -187,7 +186,7 @@ export const FarmerChatDrawer: React.FC = () => {
                   <Sparkles className="w-5 h-5 text-amber-300" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base leading-tight">Kissan Mithar AI</h3>
+                  <h3 className="font-bold text-base leading-tight">KM 360</h3>
                   <p className="text-xs text-emerald-200 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span>
                     Online Agronomy Specialist
@@ -354,27 +353,23 @@ export const FarmerChatDrawer: React.FC = () => {
                                 {card.title}
                               </div>
                               <div className="bg-emerald-50/70 p-2.5 rounded-lg text-xs space-y-1">
-                                <p className="text-slate-700">
-                                  <span className="font-semibold">Operator Area:</span>{' '}
-                                  {card.data.operatorLocation || card.data.location}
-                                </p>
-                                <p className="text-slate-700">
-                                  <span className="font-semibold">Rate:</span> ₹
-                                  {card.data.hourlyRate || card.data.suggestedDailyWage}{' '}
-                                  {card.data.rateUnit || 'per day'}
-                                </p>
+                                {(card.data.operatorLocation || card.data.location) && (
+                                  <p className="text-slate-700">
+                                    <span className="font-semibold">Area:</span>{' '}
+                                    {card.data.operatorLocation || card.data.location}
+                                  </p>
+                                )}
+                                {(card.data.hourlyRate || card.data.suggestedDailyWage) && (
+                                  <p className="text-slate-700">
+                                    <span className="font-semibold">Rate:</span> ₹
+                                    {card.data.hourlyRate || card.data.suggestedDailyWage}{' '}
+                                    {card.data.rateUnit || 'per day'}
+                                  </p>
+                                )}
+                                {card.data.message && (
+                                  <p className="text-slate-600">{card.data.message}</p>
+                                )}
                               </div>
-                              <button
-                                onClick={() =>
-                                  alert(
-                                    `Booking registered for ${card.data.machineryType || card.data.taskType}! Our coordinator will call you.`
-                                  )
-                                }
-                                className="w-full mt-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                                Confirm Booking Request
-                              </button>
                             </div>
                           )}
 

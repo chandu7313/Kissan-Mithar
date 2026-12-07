@@ -31,6 +31,10 @@ export interface ChatResponse {
   detectedIntent: string;
   uiCards: UICard[];
   toolCallsExecuted: string[];
+  /** True when the request was refused by the LLM budget; `reply` explains why. */
+  limited?: boolean;
+  limitReason?: string;
+  retryAfterSeconds?: number;
 }
 
 export class AIApi {

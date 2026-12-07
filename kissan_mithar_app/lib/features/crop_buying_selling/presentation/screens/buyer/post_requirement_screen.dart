@@ -423,7 +423,7 @@ class _PostRequirementScreenState extends ConsumerState<PostRequirementScreen> {
                   Expanded(
                     flex: 2,
                     child: DropdownButtonFormField<String>(
-                      value: _quantityUnit,
+                      initialValue: _quantityUnit,
                       decoration: InputDecoration(
                         labelText: 'Unit *',
                         filled: true,
@@ -466,7 +466,7 @@ class _PostRequirementScreenState extends ConsumerState<PostRequirementScreen> {
                   Expanded(
                     flex: 4,
                     child: DropdownButtonFormField<String>(
-                      value: _priceUnit,
+                      initialValue: _priceUnit,
                       decoration: InputDecoration(
                         labelText: 'Price Unit',
                         filled: true,
@@ -671,7 +671,7 @@ class _PostRequirementScreenState extends ConsumerState<PostRequirementScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _selectedPhotos.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final photo = _selectedPhotos[index];
                 return Stack(

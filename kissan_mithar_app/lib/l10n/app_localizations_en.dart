@@ -57,7 +57,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickActions => 'Quick Services';
 
   @override
-  String get orchardPlanning => 'Orchard Planning';
+  String get orchardPlanning => 'Crop and Orchard Planning';
 
   @override
   String get orchardPlanningSubtitle =>
@@ -950,4 +950,67 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tapMicToSpeak =>
       'Tap mic to speak your questions or specific requests in your language.';
+
+  @override
+  String get homeHeroSubtitle =>
+      'Get instant farming advice and weather updates';
+
+  @override
+  String get homeAskAssistant => 'Ask KM 360';
+
+  @override
+  String get homeAssistantCardTitle => 'Your KM 360 AI Assistant';
+
+  @override
+  String get serviceExpertConsultancy => 'Expert Consultancy';
+
+  @override
+  String get serviceFertilizerGuide => 'Fertilizer Guide';
+
+  @override
+  String get serviceDiseaseHelp => 'Disease Help';
+
+  @override
+  String get serviceWeather => 'Weather';
+
+  @override
+  String get serviceFarmLabour => 'Farm Labour';
+
+  @override
+  String get serviceFarmMachinery => 'Farm Machinery';
+
+  @override
+  String get serviceAgriBazaar => 'Agri Bazaar';
+
+  @override
+  String get orchardLocationRequired =>
+      'Please set the location of your land before continuing.';
+
+  @override
+  String get orchardLocationNotSet => 'Not set';
+
+  @override
+  String get planNotReadyTitle => 'Your plan is being prepared';
+
+  @override
+  String get planNotReadyBody =>
+      'Our experts are working on your plan. We will notify you as soon as it is ready.';
+
+  @override
+  String get planLoadFailed =>
+      'We could not load your plan. Please check your internet connection.';
+
+  @override
+  String get planTryAgain => 'Try again';
+
+  @override
+  String get planPlantsNeeded => 'Plants Needed';
+
+  @override
+  String get orchardNoRequestYet =>
+      'You have not submitted a Crop and Orchard Planning request yet.';
+
+  @override
+  String get orchardLandSizeRequired =>
+      'Please choose your land size before submitting.';
 }

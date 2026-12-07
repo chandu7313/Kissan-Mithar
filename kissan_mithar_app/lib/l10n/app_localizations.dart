@@ -201,7 +201,7 @@ abstract class AppLocalizations {
   /// No description provided for @orchardPlanning.
   ///
   /// In en, this message translates to:
-  /// **'Orchard Planning'**
+  /// **'Crop and Orchard Planning'**
   String get orchardPlanning;
 
   /// No description provided for @orchardPlanningSubtitle.
@@ -1893,6 +1893,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap mic to speak your questions or specific requests in your language.'**
   String get tapMicToSpeak;
+
+  /// No description provided for @homeHeroSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get instant farming advice and weather updates'**
+  String get homeHeroSubtitle;
+
+  /// No description provided for @homeAskAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask KM 360'**
+  String get homeAskAssistant;
+
+  /// No description provided for @homeAssistantCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your KM 360 AI Assistant'**
+  String get homeAssistantCardTitle;
+
+  /// No description provided for @serviceExpertConsultancy.
+  ///
+  /// In en, this message translates to:
+  /// **'Expert Consultancy'**
+  String get serviceExpertConsultancy;
+
+  /// No description provided for @serviceFertilizerGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Fertilizer Guide'**
+  String get serviceFertilizerGuide;
+
+  /// No description provided for @serviceDiseaseHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Disease Help'**
+  String get serviceDiseaseHelp;
+
+  /// No description provided for @serviceWeather.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get serviceWeather;
+
+  /// No description provided for @serviceFarmLabour.
+  ///
+  /// In en, this message translates to:
+  /// **'Farm Labour'**
+  String get serviceFarmLabour;
+
+  /// No description provided for @serviceFarmMachinery.
+  ///
+  /// In en, this message translates to:
+  /// **'Farm Machinery'**
+  String get serviceFarmMachinery;
+
+  /// No description provided for @serviceAgriBazaar.
+  ///
+  /// In en, this message translates to:
+  /// **'Agri Bazaar'**
+  String get serviceAgriBazaar;
+
+  /// No description provided for @orchardLocationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please set the location of your land before continuing.'**
+  String get orchardLocationRequired;
+
+  /// No description provided for @orchardLocationNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get orchardLocationNotSet;
+
+  /// No description provided for @planNotReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan is being prepared'**
+  String get planNotReadyTitle;
+
+  /// No description provided for @planNotReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Our experts are working on your plan. We will notify you as soon as it is ready.'**
+  String get planNotReadyBody;
+
+  /// No description provided for @planLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not load your plan. Please check your internet connection.'**
+  String get planLoadFailed;
+
+  /// No description provided for @planTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get planTryAgain;
+
+  /// No description provided for @planPlantsNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Plants Needed'**
+  String get planPlantsNeeded;
+
+  /// No description provided for @orchardNoRequestYet.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not submitted a Crop and Orchard Planning request yet.'**
+  String get orchardNoRequestYet;
+
+  /// No description provided for @orchardLandSizeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose your land size before submitting.'**
+  String get orchardLandSizeRequired;
 }
 
 class _AppLocalizationsDelegate

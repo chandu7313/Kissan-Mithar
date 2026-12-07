@@ -28,7 +28,7 @@ class _DiseasePhotosScreenState extends ConsumerState<DiseasePhotosScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F7),
-      appBar: const FarmerAppBar(title: 'Disease Help'),
+      appBar: FarmerAppBar(title: l10n.serviceDiseaseHelp),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20.0),
@@ -74,7 +74,7 @@ class _DiseasePhotosScreenState extends ConsumerState<DiseasePhotosScreen> {
                     child: Image.asset(
                       'assets/images/disease-leaf-photo-taking.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorBuilder: (_, _, _) => const Icon(
                         Icons.bug_report_rounded,
                         size: 100,
                         color: Color(0xFF1B6327),
