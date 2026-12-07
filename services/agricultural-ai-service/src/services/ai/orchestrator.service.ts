@@ -193,7 +193,9 @@ Guidelines:
 
     // 8. Compose the final reply from the tool results (the model never saw them in the first pass)
     if (toolRuns.length > 0) {
-      if (activeProvider === this.geminiProvider && usingLlm) {
+      // The gateway allows 25 s per request: skip the phrasing pass on a slow turn and use the tools' own words.
+      const timeLeftForSecondPass = Date.now() - startTime < OrchestratorService.SECOND_PASS_CUTOFF_MS;
+      if (activeProvider === this.geminiProvider && usingLlm && timeLeftForSecondPass) {
         try {
           const resultsBlock = toolRuns
             .map((r) => `- ${r.name} [${r.output.status || 'ok'}]: ${r.output.summary}`)
@@ -261,6 +263,9 @@ Guidelines:
       toolCallsExecuted: toolsExecuted,
     };
   }
+
+  /** After this long a turn skips the second Gemini pass (up to 15 s with fallback) so it finishes inside the gateway's 25 s. */
+  static readonly SECOND_PASS_CUTOFF_MS = 8000;
 
   /** How many earlier messages of a resumed conversation are sent to the model, and how long each may be. */
   static readonly HISTORY_MESSAGES = 6;
