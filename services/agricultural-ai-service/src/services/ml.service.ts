@@ -108,6 +108,10 @@ export interface FertilizerRecommendInput {
 export interface FertilizerRecommendResult {
   status: string;
   model_version: string;
+  /** False unless N, P, K and pH were all supplied: doses are then general, not field-adjusted. */
+  soil_test_supplied?: boolean;
+  /** Present when status is 'unsupported_crop'. */
+  supported_crops?: string[];
   soil_summary: Record<string, any>;
   potential_deficiencies: Array<any>;
   nutrient_recommendations: Array<{
@@ -148,7 +152,12 @@ export interface DiseasePredictInput {
 }
 
 export interface DiseasePredictResult {
+  /** "success" = preliminary diagnosis present; "no_diagnosis" = the engine declined to guess. */
   status: string;
+  diagnosis_available?: boolean;
+  no_diagnosis_reason?: string | null;
+  validation_status?: string;
+  next_steps?: string[];
   model_version: string;
   predicted_condition: string;
   disease_name: string;
@@ -259,6 +268,25 @@ export interface IrrigationRecommendResult {
   warnings: string[];
 }
 
+/**
+ * Thrown when the KM 360 ML microservice cannot be reached or returns an error.
+ * Callers must tell the farmer the prediction is unavailable. They must never substitute
+ * a locally invented "baseline" prediction.
+ */
+/**
+ * The registry's accuracy column is required, but no KM 360 model has been evaluated on real field data
+ * (their reported scores come from generated training data; see KM_360/DATASET_SOURCES.md).
+ * 0 means "no real-world accuracy measured". Never store a synthetic-data score here.
+ */
+const NO_MEASURED_ACCURACY = 0;
+
+export class MLServiceUnavailableError extends Error {
+  constructor(public readonly model: string, cause?: string) {
+    super(`${model} is temporarily unavailable${cause ? `: ${cause}` : ''}`);
+    this.name = 'MLServiceUnavailableError';
+  }
+}
+
 // ============================================================================
 // CENTRAL MACHINE LEARNING SERVICE CLIENT
 // ============================================================================
@@ -303,7 +331,7 @@ export class MLService {
     farmerId: string | undefined,
     sanitizedFeatures: Record<string, any>,
     outputLabel: string,
-    confidence: number,
+    confidence: number | undefined,
     latencyMs: number
   ): Promise<void> {
     if (!modelId) return;
@@ -313,9 +341,10 @@ export class MLService {
         data: {
           modelId,
           farmerId: farmerId || null,
-          inputFeatures: sanitizedFeatures,
+          // The column is NOT NULL: 0 plus this flag means "the model reported no confidence".
+          inputFeatures: { ...sanitizedFeatures, _confidenceReported: confidence !== undefined },
           outputLabel,
-          confidence,
+          confidence: confidence ?? 0,
           latencyMs,
         },
       });
@@ -353,35 +382,15 @@ export class MLService {
       const topCrop = result.recommended_crops?.[0]?.crop || 'Unknown';
       this.getOrRegisterModel(
         'crop_recommendation', result.model_version || 'v1.2.0',
-        'Crop Recommendation Ensemble', 'RandomForest-XGBoost', 0.9944,
+        'Crop Recommendation Ensemble', 'RandomForest-XGBoost', NO_MEASURED_ACCURACY,
         ['N', 'P', 'K', 'temperature', 'humidity', 'ph', 'rainfall']
-      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, topCrop, result.confidence || 0.9, latencyMs))
+      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, topCrop, result.confidence ?? undefined, latencyMs))
       .catch((e) => logger.debug(`Audit log error: ${e.message}`));
 
       return result;
     } catch (error: any) {
-      logger.error(`Crop ML connection error: ${error.message}. Engaging fallback.`);
-      const isBlackSoil = input.soil_type?.toLowerCase().includes('black') || input.ph > 7.0;
-      const topCrop = (isBlackSoil && input.N >= 90) ? 'Cotton' : (input.rainfall > 150 ? 'Rice (Paddy)' : 'Maize');
-
-      return {
-        status: 'fallback',
-        recommended_crops: [{
-          crop: topCrop, confidence: 0.80,
-          description: `Agronomic baseline match based on ${input.soil_type || 'local'} soil and rainfall of ${input.rainfall}mm.`,
-          seasonal_suitability: input.season || 'Kharif',
-          soil_suitability: input.soil_type || 'Medium Arable Soil',
-          agronomic_advisory: 'Advisable to verify with nearest Krishi Vigyan Kendra (KVK) soil specialist.'
-        }],
-        alternative_crops: [{
-          crop: isBlackSoil ? 'Chilli' : 'Groundnut', confidence: 0.65,
-          description: 'Secondary viable crop suitable for prevailing conditions.'
-        }],
-        model_version: 'fallback-rules-v1.0.0',
-        confidence: 0.80,
-        warnings: ['Live ML microservice was temporarily unreachable; generated via verified agronomic rule baseline.'],
-        relevant_input_conditions: payload,
-      };
+      logger.error(`Crop ML connection error: ${error.message}. No fallback prediction is generated.`);
+      throw new MLServiceUnavailableError('Crop recommendation', error.message);
     }
   }
 
@@ -413,25 +422,15 @@ export class MLService {
 
       this.getOrRegisterModel(
         'soil_fertilizer', result.model_version || 'v1.0.0',
-        'Soil Health Card Analysis Engine', 'GradientBoosting-SHC', 0.9911,
+        'Soil Health Card Analysis Engine', 'GradientBoosting-SHC', NO_MEASURED_ACCURACY,
         ['N', 'P', 'K', 'ph', 'ec', 'organic_carbon']
-      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, result.soil_summary?.predicted_fertility_tier || 'Analysis', 0.95, latencyMs))
+      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, result.soil_summary?.predicted_fertility_tier || 'Analysis', undefined, latencyMs))
       .catch((e) => logger.debug(`Audit log error: ${e.message}`));
 
       return result;
     } catch (error: any) {
-      logger.error(`Soil ML error: ${error.message}. Engaging fallback.`);
-      return {
-        status: 'fallback',
-        model_version: 'fallback-rules-v1.0.0',
-        soil_summary: {
-          soil_reaction_class: input.ph < 6.0 ? 'Acidic' : (input.ph > 8.0 ? 'Alkaline' : 'Neutral'),
-          predicted_fertility_tier: 'Medium Fertility (Rule Baseline)'
-        },
-        potential_deficiencies: [],
-        expert_review_required: input.ph < 5.2 || input.ph > 8.5,
-        warnings: ['Generated via fallback rules due to temporary ML microservice unavailability.']
-      };
+      logger.error(`Soil ML error: ${error.message}. No fallback prediction is generated.`);
+      throw new MLServiceUnavailableError('Soil analysis', error.message);
     }
   }
 
@@ -441,8 +440,8 @@ export class MLService {
     const targetUrl = `${env.ML_SERVICE_URL}/ml/fertilizer/recommend`;
     const payload = {
       crop_name: input.crop_name,
-      crop_growth_stage: input.crop_growth_stage || 'Basal',
-      land_acres: input.land_acres || 1.0,
+      crop_growth_stage: input.crop_growth_stage,
+      land_acres: input.land_acres,
       measured_n: input.measured_n,
       measured_p: input.measured_p,
       measured_k: input.measured_k,
@@ -471,33 +470,15 @@ export class MLService {
 
       this.getOrRegisterModel(
         'soil_fertilizer', result.model_version || 'v1.0.0',
-        'Crop Fertilizer STCR Engine', 'ICAR-PJTSAU-STCR', 0.9911,
+        'Crop Fertilizer STCR Engine', 'ICAR-PJTSAU-STCR', NO_MEASURED_ACCURACY,
         ['crop_name', 'measured_n', 'measured_p', 'measured_k', 'land_acres']
-      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, `${input.crop_name} Fertilizer Plan`, 0.95, latencyMs))
+      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, `${input.crop_name} Fertilizer Plan`, undefined, latencyMs))
       .catch((e) => logger.debug(`Audit log error: ${e.message}`));
 
       return result;
     } catch (error: any) {
-      logger.error(`Fertilizer ML error: ${error.message}. Engaging fallback.`);
-      return {
-        status: 'fallback',
-        model_version: 'fallback-rules-v1.0.0',
-        soil_summary: {},
-        potential_deficiencies: [],
-        nutrient_recommendations: [
-          { nutrient: 'Nitrogen (N)', stcr_adjusted_dose_per_acre_kg: 50.0, total_field_requirement_kg: 50.0 * (input.land_acres || 1.0), adjustment_rationale: 'Baseline general recommendation' },
-          { nutrient: 'Phosphorus (P2O5)', stcr_adjusted_dose_per_acre_kg: 25.0, total_field_requirement_kg: 25.0 * (input.land_acres || 1.0), adjustment_rationale: 'Baseline general recommendation' },
-          { nutrient: 'Potassium (K2O)', stcr_adjusted_dose_per_acre_kg: 25.0, total_field_requirement_kg: 25.0 * (input.land_acres || 1.0), adjustment_rationale: 'Baseline general recommendation' }
-        ],
-        schedule: [
-          { stage: 'Basal (At Sowing)', timing: 'Day 0', fertilizers: [{ product: 'IFFCO DAP', dosage_per_acre: '50 kg' }] }
-        ],
-        fertilizer_options: [
-          { product_name: 'IFFCO DAP (50kg)', sku: 'KM-FERT-DAP-50KG', brand: 'IFFCO', category: 'Phosphatic', total_quantity_needed: '1 bag', estimated_cost_inr: 1350 }
-        ],
-        expert_review_required: false,
-        warnings: ['Generated via baseline recommendations due to temporary service unavailability.']
-      };
+      logger.error(`Fertilizer ML error: ${error.message}. No fallback prediction is generated.`);
+      throw new MLServiceUnavailableError('Fertilizer recommendation', error.message);
     }
   }
 
@@ -535,32 +516,40 @@ export class MLService {
 
       this.getOrRegisterModel(
         'crop_disease', result.model_version || 'v1.0.0',
-        'Crop Disease & Pest Vision Classifier', 'RandomForest-CV', 0.8582,
+        'Crop Disease & Pest Vision Classifier', 'RandomForest-CV', NO_MEASURED_ACCURACY,
         ['vision_features_8d', 'crop', 'symptoms']
       ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, { crop: input.crop_name, symptoms: input.farmer_symptoms }, result.predicted_condition, result.confidence, latencyMs))
       .catch((e) => logger.debug(`Audit log error: ${e.message}`));
 
       return result;
     } catch (error: any) {
-      logger.error(`Disease ML error: ${error.message}. Engaging fallback.`);
+      // Never invent a diagnosis when the ML service is unreachable.
+      logger.error(`Disease ML error: ${error.message}. Returning no_diagnosis.`);
       return {
-        status: 'fallback',
-        model_version: 'fallback-rules-v1.0.0',
-        predicted_condition: 'Suspected Leaf Spot / Foliar Infection',
-        disease_name: 'Suspected Leaf Spot / Foliar Infection',
+        status: 'no_diagnosis',
+        diagnosis_available: false,
+        no_diagnosis_reason: 'SERVICE_UNAVAILABLE',
+        validation_status: 'UNVALIDATED_PROTOTYPE',
+        model_version: 'unavailable',
+        predicted_condition: 'Unable to diagnose',
+        disease_name: 'Unable to diagnose',
         crop: input.crop_name || 'Crop',
-        causal_organism: 'Fungus / Physiological Stress',
-        confidence: 0.65,
-        severity: 'MEDIUM',
+        causal_organism: 'Unknown',
+        confidence: 0,
+        severity: 'UNKNOWN',
         alternative_possibilities: [],
-        visible_observations: ['Chlorotic spotting and marginal leaf scorching'],
-        recommended_verification: 'Take a sample to the nearest Agricultural Extension Officer (AEO).',
+        visible_observations: [],
+        recommended_verification: 'The diagnosis service is temporarily unavailable. Please show the affected leaves to your nearest Agricultural Extension Officer (AEO) or KVK.',
+        next_steps: [
+          'Take a clear photo of the affected leaf in daylight and try again later.',
+          'Contact your nearest Agricultural Extension Officer (AEO) or Krishi Vigyan Kendra (KVK).',
+        ],
         expert_escalation_status: true,
-        chemical_treatment: 'Mancozeb 75% WP @ 400g in 200 Litres of water per acre.',
-        organic_treatment: 'Foliar spray of 5% Neem Seed Kernel Extract (NSKE).',
-        preventative_measures: 'Avoid excessive nitrogen top-dressing; maintain optimal spacing.',
-        limitations_and_disclaimers: 'DISCLAIMER: Preliminary assessment. Consult local agronomist before spraying.',
-        warnings: ['Service temporarily unreachable; generated via agronomic emergency baseline.']
+        chemical_treatment: '',
+        organic_treatment: '',
+        preventative_measures: '',
+        limitations_and_disclaimers: 'DISCLAIMER: No diagnosis was made. Consult a local agronomist before spraying any chemical.',
+        warnings: ['Diagnosis service unreachable; no diagnosis was generated.'],
       };
     }
   }
@@ -572,15 +561,15 @@ export class MLService {
     const payload = {
       crop: input.crop,
       land_acres: input.land_acres,
-      district: input.district || 'Warangal',
-      irrigation_type: input.irrigation_type || 'Borewell',
-      soil_type: input.soil_type || 'Black Cotton (Vertisol)',
-      seasonal_rainfall_mm: input.seasonal_rainfall_mm || 780.0,
-      temperature_c: input.temperature_c || 27.5,
-      fertilizer_applied_kg_per_acre: input.fertilizer_applied_kg_per_acre || 110.0,
-      ph: input.ph || 7.1,
+      district: input.district,
+      irrigation_type: input.irrigation_type,
+      soil_type: input.soil_type,
+      seasonal_rainfall_mm: input.seasonal_rainfall_mm,
+      temperature_c: input.temperature_c,
+      fertilizer_applied_kg_per_acre: input.fertilizer_applied_kg_per_acre,
+      ph: input.ph,
       sowing_date: input.sowing_date,
-      season: input.season || 'Kharif'
+      season: input.season
     };
 
     try {
@@ -601,31 +590,15 @@ export class MLService {
 
       this.getOrRegisterModel(
         'crop_yield', result.model_version || 'v1.0.0',
-        'Crop Harvest Yield Regressor', 'GradientBoostingRegressor', 0.9799,
+        'Crop Harvest Yield Regressor', 'GradientBoostingRegressor', NO_MEASURED_ACCURACY,
         ['crop', 'district', 'acres', 'irrigation', 'rainfall', 'fertilizer', 'ph']
-      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, `${result.estimated_yield_per_acre_quintals} Q/acre`, 0.95, latencyMs))
+      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, `${result.estimated_yield_per_acre_quintals} Q/acre`, undefined, latencyMs))
       .catch((e) => logger.debug(`Audit log error: ${e.message}`));
 
       return result;
     } catch (error: any) {
-      logger.error(`Yield ML error: ${error.message}. Engaging fallback.`);
-      const baseQ = input.crop.toLowerCase().includes('cotton') ? 9.5 : (input.crop.toLowerCase().includes('chilli') ? 14.0 : 24.0);
-      return {
-        status: 'fallback',
-        model_version: 'fallback-rules-v1.0.0',
-        crop: input.crop,
-        district: input.district || 'Warangal',
-        cultivated_land_acres: input.land_acres,
-        estimated_yield_per_acre_quintals: baseQ,
-        total_estimated_production_quintals: baseQ * input.land_acres,
-        prediction_range: { min: baseQ - 2.0, max: baseQ + 2.0, unit: 'Quintals/Acre' },
-        confidence_interval_90: `${baseQ - 2.0} to ${baseQ + 2.0} Quintals/Acre`,
-        benchmark_district_average_quintals: baseQ,
-        important_contributing_factors: [],
-        optimization_suggestions: ['Adopt drip irrigation for higher water efficiency.'],
-        prediction_limitations: ['Statistical estimate. Unforeseen weather or pest attacks can affect actual yields.'],
-        warnings: ['Generated via district benchmark averages due to temporary service unavailability.']
-      };
+      logger.error(`Yield ML error: ${error.message}. No fallback prediction is generated.`);
+      throw new MLServiceUnavailableError('Yield prediction', error.message);
     }
   }
 
@@ -635,16 +608,16 @@ export class MLService {
     const targetUrl = `${env.ML_SERVICE_URL}/ml/irrigation/recommend`;
     const payload = {
       crop: input.crop,
-      growth_stage: input.growth_stage || 'Vegetative',
-      soil_type: input.soil_type || 'Black Cotton (Vertisol)',
+      growth_stage: input.growth_stage,
+      soil_type: input.soil_type,
       soil_moisture_pct: input.soil_moisture_pct,
-      temperature_c: input.temperature_c || 30.5,
-      humidity_pct: input.humidity_pct || 60.0,
-      rainfall_past_48h_mm: input.rainfall_past_48h_mm || 0.0,
-      forecast_rain_48h_mm: input.forecast_rain_48h_mm || 0.0,
-      farm_location: input.farm_location || 'Warangal, Telangana',
-      irrigation_method: input.irrigation_method || 'Drip',
-      land_acres: input.land_acres || 1.0
+      temperature_c: input.temperature_c,
+      humidity_pct: input.humidity_pct,
+      rainfall_past_48h_mm: input.rainfall_past_48h_mm,
+      forecast_rain_48h_mm: input.forecast_rain_48h_mm,
+      farm_location: input.farm_location,
+      irrigation_method: input.irrigation_method,
+      land_acres: input.land_acres
     };
 
     try {
@@ -665,39 +638,15 @@ export class MLService {
 
       this.getOrRegisterModel(
         'smart_irrigation', result.model_version || 'v1.0.0',
-        'Smart Irrigation Recommendation Engine', 'FAO-56-GradientBoosting', 0.9978,
+        'Smart Irrigation Recommendation Engine', 'FAO-56-GradientBoosting', NO_MEASURED_ACCURACY,
         ['crop', 'growth_stage', 'soil_type', 'moisture', 'temperature', 'forecast_rain']
-      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, result.irrigation_needed ? 'Irrigation Needed' : 'No Irrigation', 0.98, latencyMs))
+      ).then((modelId) => this.logPredictionAudit(modelId, input.farmerId, payload, result.irrigation_needed ? 'Irrigation Needed' : 'No Irrigation', undefined, latencyMs))
       .catch((e) => logger.debug(`Audit log error: ${e.message}`));
 
       return result;
     } catch (error: any) {
-      logger.error(`Irrigation ML error: ${error.message}. Engaging fallback.`);
-      const needed = (input.soil_moisture_pct !== undefined && input.soil_moisture_pct < 22.0) || (input.forecast_rain_48h_mm || 0) < 5.0;
-      return {
-        status: 'fallback',
-        model_version: 'fallback-rules-v1.0.0',
-        crop: input.crop,
-        growth_stage: input.growth_stage || 'Vegetative',
-        soil_type: input.soil_type || 'Black Cotton (Vertisol)',
-        farm_location: input.farm_location || 'Telangana',
-        irrigation_method: input.irrigation_method || 'Drip',
-        irrigation_needed: needed,
-        urgency: needed ? 'HIGH' : 'NONE',
-        assessment_summary: needed ? 'Soil moisture depleted; schedule light watering.' : 'Sufficient moisture present.',
-        soil_water_balance: {},
-        water_requirement: {
-          net_irrigation_depth_mm: needed ? 5.0 : 0.0,
-          gross_irrigation_depth_mm: needed ? 5.5 : 0.0,
-          litres_per_acre: needed ? 22000 : 0,
-          total_litres_for_field: needed ? 22000 * (input.land_acres || 1.0) : 0,
-          recommended_runtime_hours: needed ? 2.5 : 0.0
-        },
-        suggested_timing: 'Irrigate early morning (6:00 - 8:30 AM) to minimize evaporative loss.',
-        rainfall_warnings: [],
-        uncertainty_and_limitations: ['Generated via FAO-56 baseline rules due to temporary ML unavailability.'],
-        warnings: ['Live ML microservice was temporarily unreachable.']
-      };
+      logger.error(`Irrigation ML error: ${error.message}. No fallback prediction is generated.`);
+      throw new MLServiceUnavailableError('Irrigation recommendation', error.message);
     }
   }
 }

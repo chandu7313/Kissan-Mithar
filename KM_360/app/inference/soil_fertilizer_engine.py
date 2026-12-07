@@ -4,6 +4,7 @@ Hybrid Architecture: Soil Data + ML Analysis + Agronomic Rules (ICAR/PJTSAU STCR
 """
 
 import os
+import re
 from typing import Dict, Any, List, Optional
 import numpy as np
 import joblib
@@ -30,6 +31,35 @@ class SoilFertilizerEngine:
         "pigeonpea": {"N": 12.0, "P": 25.0, "K": 12.0, "opt_ph": (6.0, 7.8), "water": "Moderate / Drought hardy"},
         "sugarcane": {"N": 110.0, "P": 45.0, "K": 55.0, "opt_ph": (6.5, 8.0), "water": "Very High"}
     }
+
+    # Local and common names farmers use, mapped to a benchmark key above.
+    CROP_ALIASES = {
+        "vari": "paddy", "dhan": "paddy", "dhaan": "paddy",
+        "pratti": "cotton", "kapas": "cotton",
+        "chili": "chilli", "chillies": "chilli", "chilies": "chilli", "mirchi": "chilli", "mirapa": "chilli",
+        "corn": "maize", "makka": "maize", "mokkajonna": "maize",
+        "peanut": "groundnut", "verusenaga": "groundnut", "moongphali": "groundnut",
+        "chana": "chickpea", "senagalu": "chickpea", "gram": "chickpea",
+        "black gram": "blackgram", "urad": "blackgram", "minumulu": "blackgram",
+        "pigeon pea": "pigeonpea", "red gram": "pigeonpea", "redgram": "pigeonpea", "tur": "pigeonpea",
+        "toor": "pigeonpea", "arhar": "pigeonpea", "kandulu": "pigeonpea",
+        "sugar cane": "sugarcane", "cheruku": "sugarcane", "ganna": "sugarcane",
+    }
+
+    @classmethod
+    def resolve_crop(cls, crop_name: Optional[str]) -> Optional[str]:
+        """Benchmark key for a crop name, or None if KM 360 has no recommended dose for it."""
+        if not crop_name:
+            return None
+        name = re.sub(r"\(.*?\)", " ", crop_name).strip().lower()  # "Rice (Paddy)" -> "rice"
+        name = re.sub(r"\s+", " ", name)
+        if name in cls.CROP_GRD_BENCHMARKS:
+            return name
+        return cls.CROP_ALIASES.get(name)
+
+    @classmethod
+    def supported_crops(cls) -> List[str]:
+        return sorted({k for k in cls.CROP_GRD_BENCHMARKS if k not in ("rice", "bengal gram")})
 
     # KM 360 Certified Commercial Product Catalogue for Exact Active Nutrient Formulation
     PRODUCT_CATALOGUE = {
@@ -321,33 +351,68 @@ class SoilFertilizerEngine:
         Uses ICAR/PJTSAU STCR (Soil Test Crop Response) adjustment equations to calculate exact elemental
         requirements and maps them to commercially available Kissan Mithar certified fertilizers.
         """
-        crop_clean = (crop_name or "cotton").strip().lower()
+        crop_clean = cls.resolve_crop(crop_name)
+        if crop_clean is None:
+            # Never borrow another crop's doses: say this crop is not covered.
+            return {
+                "status": "unsupported_crop",
+                "model_version": "v1.0.0",
+                "soil_test_supplied": False,
+                "soil_summary": {},
+                "potential_deficiencies": [],
+                "nutrient_recommendations": [],
+                "schedule": [],
+                "fertilizer_options": [],
+                "expert_review_required": True,
+                "supported_crops": cls.supported_crops(),
+                "warnings": [
+                    f"KM 360 has no fertilizer recommendation for '{crop_name or 'an unnamed crop'}'. "
+                    "Please consult the nearest Agricultural Extension Officer (AEO) or KVK."
+                ],
+            }
         stage_clean = (growth_stage or "Vegetative").strip()
         acres = max(0.1, float(land_acres or 1.0))
 
-        # 1. First run soil diagnostic analysis
-        n_val = measured_n if measured_n is not None else 210.0
-        p_val = measured_p if measured_p is not None else 20.0
-        k_val = measured_k if measured_k is not None else 180.0
-        ph_val = ph if ph is not None else 7.2
-        ec_val = ec if ec is not None else 0.45
-        oc_val = organic_carbon if organic_carbon is not None else 0.50
-
-        analysis = cls.analyze_soil(
-            n=n_val, p=p_val, k=k_val, ph=ph_val, ec=ec_val,
-            organic_carbon=oc_val, soil_type=soil_texture
-        )
+        # 1. Soil diagnostic analysis, only on a real soil test. No soil value is ever invented:
+        #    a made-up "low" reading would raise doses and report deficiencies the field may not have.
+        soil_test_supplied = all(v is not None for v in (measured_n, measured_p, measured_k, ph))
+        if soil_test_supplied:
+            analysis = cls.analyze_soil(
+                n=measured_n, p=measured_p, k=measured_k, ph=ph, ec=ec,
+                organic_carbon=organic_carbon, soil_type=soil_texture
+            )
+        else:
+            analysis = {
+                "soil_summary": {
+                    "soil_test_supplied": False,
+                    "note": "No complete soil test (N, P, K and pH) was supplied, so no soil rating or deficiency check was made."
+                },
+                "potential_deficiencies": [],
+                "expert_review_required": False,
+                "warnings": [],
+            }
 
         # 2. STCR Nutrient Requirement Adjustment
-        grd = cls.CROP_GRD_BENCHMARKS.get(crop_clean, cls.CROP_GRD_BENCHMARKS["cotton"])
+        grd = cls.CROP_GRD_BENCHMARKS[crop_clean]
         
         # PJTSAU STCR adjustment factor:
         # Low soil nutrient: +25% adjustment to GRD
         # Medium soil nutrient: 100% GRD
         # High soil nutrient: -25% adjustment to GRD
-        adj_n_pct = 1.25 if n_val < 280 else (0.75 if n_val > 560 else 1.0)
-        adj_p_pct = 1.25 if p_val < 23 else (0.75 if p_val > 56 else 1.0)
-        adj_k_pct = 1.25 if k_val < 145 else (0.75 if k_val > 337 else 1.0)
+        # Without a measured value the nutrient stays at 100% GRD (the general recommended dose).
+        def stcr_factor(value: Optional[float], low: float, high: float) -> float:
+            if value is None:
+                return 1.0
+            return 1.25 if value < low else (0.75 if value > high else 1.0)
+
+        adj_n_pct = stcr_factor(measured_n, 280, 560)
+        adj_p_pct = stcr_factor(measured_p, 23, 56)
+        adj_k_pct = stcr_factor(measured_k, 145, 337)
+
+        def rationale(pct: float, label: str, value: Optional[float]) -> str:
+            if value is None:
+                return f"No soil test value for {label}; general recommended dose for {crop_clean} used, not adjusted to this field"
+            return f"Adjusted by {pct*100:.0f}% based on soil test available {label} of {value:.1f} kg/ha"
 
         req_n_per_acre = round(grd["N"] * adj_n_pct, 1)
         req_p_per_acre = round(grd["P"] * adj_p_pct, 1)
@@ -473,14 +538,22 @@ class SoilFertilizerEngine:
 
         # 6. Agronomic and Safety Warnings
         warnings = list(analysis["warnings"])
+        if not soil_test_supplied:
+            warnings.append(
+                f"No complete soil test was supplied. These are general recommended doses for {crop_clean}, "
+                "not adjusted to this field. Get a Soil Health Card test for a field-specific plan."
+            )
+        elif ec is None or organic_carbon is None:
+            warnings.append("EC and/or organic carbon were not supplied; the soil check used typical values (EC 0.45 dS/m, OC 0.50%) for them.")
         if previous_fertilizer_applications:
             warnings.append(f"Consider previous input history: '{previous_fertilizer_applications}'. Adjust first top dressing if organic manures were heavily applied.")
-        if ph_val > 8.0:
+        if ph is not None and ph > 8.0:
             warnings.append("High soil pH impairs phosphorus uptake. Use SSP or split DAP applications with organic mulch.")
 
         return {
             "status": "success",
             "model_version": "v1.0.0",
+            "soil_test_supplied": soil_test_supplied,
             "soil_summary": analysis["soil_summary"],
             "potential_deficiencies": analysis["potential_deficiencies"],
             "nutrient_recommendations": [
@@ -488,19 +561,19 @@ class SoilFertilizerEngine:
                     "nutrient": "Nitrogen (N)",
                     "stcr_adjusted_dose_per_acre_kg": req_n_per_acre,
                     "total_field_requirement_kg": total_req_n,
-                    "adjustment_rationale": f"Adjusted by {adj_n_pct*100:.0f}% based on soil test available N of {n_val:.1f} kg/ha"
+                    "adjustment_rationale": rationale(adj_n_pct, "N", measured_n)
                 },
                 {
                     "nutrient": "Phosphorus (P2O5)",
                     "stcr_adjusted_dose_per_acre_kg": req_p_per_acre,
                     "total_field_requirement_kg": total_req_p,
-                    "adjustment_rationale": f"Adjusted by {adj_p_pct*100:.0f}% based on soil test available P of {p_val:.1f} kg/ha"
+                    "adjustment_rationale": rationale(adj_p_pct, "P", measured_p)
                 },
                 {
                     "nutrient": "Potassium (K2O)",
                     "stcr_adjusted_dose_per_acre_kg": req_k_per_acre,
                     "total_field_requirement_kg": total_req_k,
-                    "adjustment_rationale": f"Adjusted by {adj_k_pct*100:.0f}% based on soil test available K of {k_val:.1f} kg/ha"
+                    "adjustment_rationale": rationale(adj_k_pct, "K", measured_k)
                 }
             ],
             "schedule": schedule,

@@ -12,7 +12,7 @@ The **KM 360 Crop Recommendation Engine** is a production-grade machine learning
 |                                    KM 360 ML LIFECYCLE WORKFLOW                                     |
 +----------------------------------------------------------------------------------------------------+
 |                                                                                                    |
-|  [Authentic Datasets]          [Preprocessing & Splits]              [Model Comparison]            |
+|  [Training Datasets]          [Preprocessing & Splits]              [Model Comparison]            |
 |  - ICAR / FAO Data             - 0 Missing Values                    - Decision Tree (98.1% F1)    |
 |  - PJTSAU (Telangana)          - Leakage-Free Stratified Split       - Gradient Boosting (97.8% F1)|
 |  - ANGRAU (Andhra Pradesh)     - 70% Train / 15% Val / 15% Test      - XGBoost (98.6% F1)          |
@@ -41,7 +41,7 @@ The **KM 360 Crop Recommendation Engine** is a production-grade machine learning
   * Total Instances: 2,400 balanced records (100 samples per class).
   * Number of Classes: 24 major Indian staple, cash, pulse, and horticultural crops.
   * Crops Represented: Rice (Paddy), Maize, Chickpea, Kidney beans, Pigeonpeas, Mothbeans, Mungbean, Blackgram, Lentil, Pomegranate, Banana, Mango, Grapes, Watermelon, Muskmelon, Apple, Orange, Papaya, Coconut, Cotton, Jute, Coffee, Chilli, Groundnut.
-  * Extended for Deccan Plateau: Groundnut and Chilli incorporated using authentic field measurement distributions from PJTSAU research stations (Warangal, Guntur, Khammam, Kadiri).
+  * Extended for Deccan Plateau: Groundnut and Chilli incorporated as 100 generated rows each (`np.random.normal` with developer-chosen means, `training/preprocess.py`). These are **not** field measurements from research stations; replace them with real data.
 
 ---
 

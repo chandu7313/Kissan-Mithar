@@ -113,6 +113,8 @@ model OrchardRequest {
   preferences   Json?
   notes         String?
   voiceNoteUrl  String?
+  /// Client-generated key for one submission attempt; (farmerId, clientRequestId) is unique so a retry or double tap cannot create a second request.
+  clientRequestId String?
   submittedAt   DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
@@ -125,6 +127,8 @@ model OrchardRequest {
   demoBatchId     String?
 
   @@index([farmerId])
+  @@index([farmerId, submittedAt(sort: Desc)], map: "orchard_requests_farmer_submitted_idx")
+  @@unique([farmerId, clientRequestId], map: "orchard_requests_farmer_client_request_uq")
   @@index([expertId])
   @@index([status])
   @@map("orchard_requests")

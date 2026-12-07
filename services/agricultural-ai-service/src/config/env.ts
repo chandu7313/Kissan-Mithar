@@ -29,7 +29,8 @@ export const env = {
     'kissan_mithar_internal_service_secret_dev_2026'
   ),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-  GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-1.5-pro',
+  // Stable Gemini model with no announced shutdown (1.5 and 2.5 are retired). Override per environment.
+  GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, ''),
   MEDIA_SERVICE_URL: process.env.MEDIA_SERVICE_URL || '',
   NOTIFICATION_SERVICE_URL: process.env.NOTIFICATION_SERVICE_URL || '',

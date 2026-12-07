@@ -22,12 +22,17 @@ Machine learning predictions in agriculture impact farmer livelihoods, input inv
   * **Salinity Hazard:** If electrical conductivity $EC \ge 2.0\text{ dS/m}$, the engine warns against salt-sensitive pulses and requires drainage.
   * **Dosage Safety:** Fertilizer prescriptions strictly follow ICAR/PJTSAU STCR calibration equations and never exceed maximum permissible split-dressing guidelines.
 
-### 3. Crop Disease Detection Vision Model
+### 3. Crop Disease Detection Model (unvalidated prototype)
+* **Status:** The classifier takes 8 colour statistics computed from a photo (it is not a CNN) and was trained on
+  generated feature distributions, not on field photographs. It has never been evaluated on real leaf images.
+  Its confidence value is a raw model score, not a calibrated probability.
 * **Limitation:** A 2D smartphone photograph cannot conclusively differentiate between fungal infection and physiological nutrient deficiency (e.g., nitrogen chlorosis vs viral chlorosis, or potassium deficiency marginal scorch vs bacterial blight).
 * **Guardrails & Escalation Criteria:**
-  * **Blur & Focus Filter:** If Laplacian variance $< 35.0$, the image is flagged as blurry, `expert_escalation_status` is set to `True`, and the farmer is asked to re-take the photo in bright daylight.
-  * **Statutory Compliance (Insecticides Act 1968):** Pesticide recommendations provide CIBRC-registered active technical names with standard dilution rates, coupled with non-chemical cultural and bio-agent remedies.
+  * **Declines instead of guessing:** the engine returns `status: "no_diagnosis"` (no disease name, `confidence: 0`, no chemical advice) when there is no photograph, the file cannot be read, the photo is blurry (Laplacian variance < 35.0), the classifier is unavailable, or the AI service cannot reach KM 360. Symptom text alone is never used to name a disease. The farmer is told how to retake the photo or to see an AEO.
+  * **Always escalated:** every diagnosis that is returned carries `validation_status: "UNVALIDATED_PROTOTYPE"`, `expert_escalation_status: true` and a warning to confirm with an Agricultural Extension Officer before spraying.
+  * **Statutory Compliance (Insecticides Act 1968):** Pesticide advisories name CIBRC-registered active ingredients with standard dilution rates, coupled with non-chemical cultural and bio-agent remedies. These come from the written knowledge base, not from the model.
   * **Mandatory Physical Verification:** Advises physical tests (e.g. bacterial ooze test in clear water, leaf underside loupe inspection) before purchasing chemical sprays.
+* **Retired:** the old `POST /ml/disease-detection` endpoint ignored the uploaded image and returned a fixed disease with a hard-coded 0.91–0.94 confidence chosen from the crop name. It now returns HTTP 410.
 
 ### 4. Harvest Yield Prediction Model
 * **Limitation:** Harvest yield is subject to catastrophic non-linear risks, such as hailstorms, cyclonic lodging during maturity, unseasonal monsoon breaks, or sudden migratory pest invasions (e.g. Fall Armyworm swarms).

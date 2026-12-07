@@ -86,15 +86,31 @@ def run_ml_tests():
     Image.fromarray(arr).save(buf, format="JPEG")
     leaf_bytes = buf.getvalue()
 
-    disease_res = CropDiseaseEngine.predict_disease(
-        image_bytes=leaf_bytes, crop_hint="cotton",
-        farmer_symptoms="Upward curling leaves and enations on vein underside"
+    # A perfectly flat image has no focus detail, so the engine must decline rather than guess.
+    flat_res = CropDiseaseEngine.predict_disease(image_bytes=leaf_bytes, crop_hint="cotton")
+    check(flat_res["status"] == "no_diagnosis" and flat_res["confidence"] == 0.0,
+          "Blurry/flat photo is declined (no invented diagnosis)")
+    check(flat_res["chemical_treatment"] == "", "No chemical advice when no diagnosis is made")
+
+    # No photo at all: symptom text alone must not name a disease.
+    nophoto_res = CropDiseaseEngine.predict_disease(
+        crop_hint="cotton", farmer_symptoms="Upward curling leaves and enations on vein underside"
     )
-    check(disease_res["status"] == "success", "Disease diagnosis executes successfully")
-    check(bool(disease_res["disease_name"]), f"Predicts disease condition ({disease_res['disease_name']})")
-    check(bool(disease_res["chemical_treatment"]), "Provides CIBRC-registered active chemical formulations")
-    check(bool(disease_res["organic_treatment"]), "Provides organic bio-pesticide alternative")
-    check("DISCLAIMER" in disease_res["limitations_and_disclaimers"], "Includes mandatory statutory disclaimer")
+    check(nophoto_res["status"] == "no_diagnosis" and nophoto_res["no_diagnosis_reason"] == "NO_IMAGE",
+          "No photo returns no_diagnosis (NO_IMAGE)")
+
+    # A textured, in-focus image may be diagnosed, but must be flagged as an unvalidated prototype.
+    rng = np.random.default_rng(0)
+    noisy = np.clip(arr.astype(np.int16) + rng.integers(-25, 25, arr.shape), 0, 255).astype(np.uint8)
+    nbuf = io.BytesIO()
+    Image.fromarray(noisy).save(nbuf, format="JPEG")
+    disease_res = CropDiseaseEngine.predict_disease(image_bytes=nbuf.getvalue(), crop_hint="cotton")
+    if disease_res["status"] == "success":
+        check(disease_res["validation_status"] == "UNVALIDATED_PROTOTYPE", "Diagnosis flagged as unvalidated prototype")
+        check(disease_res["expert_escalation_status"] is True, "Diagnosis always escalated to an expert")
+        check("DISCLAIMER" in disease_res["limitations_and_disclaimers"], "Includes mandatory statutory disclaimer")
+    else:
+        check(disease_res["status"] == "no_diagnosis", "Textured photo handled (declined or diagnosed)")
 
     # --- 4. Model 4: Crop Harvest Yield Prediction Regressor ---
     print("\n--- 4. Testing Harvest Yield Prediction Regressor (Prompt 4) ---")

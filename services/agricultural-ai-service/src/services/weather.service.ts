@@ -196,6 +196,33 @@ export class WeatherService {
   }
 
   /**
+   * Resolves a village / district name to coordinates through the Open-Meteo geocoding API (India only).
+   * Returns null when the place cannot be found; callers must not substitute a default location.
+   */
+  static async geocode(name: string): Promise<{ name: string; region?: string; lat: number; lon: number } | null> {
+    const query = (name || '').trim();
+    if (!query) return null;
+    const cacheKey = `geocode:${query.toLowerCase()}`;
+    const cached = await cacheGetJson<{ name: string; region?: string; lat: number; lon: number } | { miss: true }>(cacheKey);
+    if (cached) return 'miss' in cached ? null : cached;
+
+    try {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json&countryCode=IN`;
+      const response = await axios.get(url, { timeout: 5000 });
+      const hit = response.data?.results?.[0];
+      if (!hit || typeof hit.latitude !== 'number' || typeof hit.longitude !== 'number') {
+        await cacheSetJson(cacheKey, { miss: true }, 3600);
+        return null;
+      }
+      const resolved = { name: hit.name as string, region: (hit.admin2 || hit.admin1) as string | undefined, lat: hit.latitude as number, lon: hit.longitude as number };
+      await cacheSetJson(cacheKey, resolved, 24 * 3600);
+      return resolved;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Fetches weather data with 10-minute in-memory caching and agriculture alerts
    */
   static async getWeather(lat: number, lng: number): Promise<WeatherResponseDto> {
