@@ -16,7 +16,8 @@
     "test:orchestrator": "tsx test/orchestrator.test.ts",
     "test:weather-audit": "tsx test/weather-audit.test.ts",
     "test:orchard": "tsx test/orchard.test.ts",
-    "test:km360-chat": "tsx test/km360-chat.test.ts"
+    "test:km360-chat": "tsx test/km360-chat.test.ts",
+    "test:gemini": "tsx test/gemini.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",
