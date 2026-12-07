@@ -1,5 +1,6 @@
 import { LLMProvider, LLMResponse } from './provider.interface.js';
 import { LLMMessage, AgentTool } from '../types.js';
+import { detectMlIntent, extractFarmInputs, mergeFarmInputs, mlToolArgs } from '../farm-inputs.js';
 
 export class MockAgronomicProvider implements LLMProvider {
   name = 'Agronomic Rule Engine (Offline Fallback)';
@@ -15,34 +16,39 @@ export class MockAgronomicProvider implements LLMProvider {
   ): Promise<LLMResponse> {
     const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user')?.content.toLowerCase() || '';
 
+    // A crop the farmer actually named (never a guessed default)
+    const mentionedCrop = ['paddy', 'rice', 'cotton', 'chilli', 'maize', 'groundnut', 'tomato', 'mango', 'wheat'].find((c) => new RegExp(`(^|[^a-z])${c}($|[^a-z])`).test(lastUserMsg));
+
     // Check if any tool should be triggered based on user intent keywords
     if (tools && tools.length > 0) {
       if (lastUserMsg.includes('mandi') || lastUserMsg.includes('price') || lastUserMsg.includes('dhara') || lastUserMsg.includes('rate')) {
         const mandiTool = tools.find((t) => t.name === 'get_mandi_prices');
         if (mandiTool) {
           return {
-            content: 'Fetching live market mandi prices...',
-            toolCalls: [{ name: 'get_mandi_prices', arguments: { commodity: 'Paddy' } }],
+            content: 'Here are the mandi prices I found.',
+            toolCalls: [{ name: 'get_mandi_prices', arguments: mentionedCrop ? { commodity: mentionedCrop } : {} }], // else the tool uses the profile crop or asks
           };
         }
       }
 
-      if (lastUserMsg.includes('weather') || lastUserMsg.includes('rain') || lastUserMsg.includes('varsham') || lastUserMsg.includes('barish')) {
+      // Whole word "rain" only: "rainfall 200" is a crop-model input, not a weather question.
+      if (/weather|\brain(ing|s)?\b|varsham|barish/.test(lastUserMsg)) {
         const weatherTool = tools.find((t) => t.name === 'get_weather_forecast');
         if (weatherTool) {
           return {
-            content: 'Checking current weather and rainfall forecast...',
+            content: 'Here is the current weather.',
             toolCalls: [{ name: 'get_weather_forecast', arguments: {} }],
           };
         }
       }
 
-      if (lastUserMsg.includes('buy') || lastUserMsg.includes('kavali') || lastUserMsg.includes('chahiye') || lastUserMsg.includes('dap') || lastUserMsg.includes('urea') || lastUserMsg.includes('fertilizer') || lastUserMsg.includes('pesticide')) {
+      // Shopping only when the farmer asks to buy; "which fertilizer for my crop" goes to the ML fertilizer model below.
+      if (lastUserMsg.includes('buy') || lastUserMsg.includes('kavali') || lastUserMsg.includes('chahiye') || lastUserMsg.includes('pesticide')) {
         const productTool = tools.find((t) => t.name === 'search_products');
         if (productTool) {
-          const query = lastUserMsg.includes('dap') ? 'DAP' : lastUserMsg.includes('urea') ? 'Urea' : 'Fertilizer';
+          const query = lastUserMsg.includes('dap') ? 'DAP' : lastUserMsg.includes('urea') ? 'Urea' : lastUserMsg.includes('pesticide') ? 'Pesticide' : 'Fertilizer';
           return {
-            content: 'Searching agricultural store catalog for certified inputs...',
+            content: 'Here are matching products from our store.',
             toolCalls: [{ name: 'search_products', arguments: { query } }],
           };
         }
@@ -52,8 +58,8 @@ export class MockAgronomicProvider implements LLMProvider {
         const machTool = tools.find((t) => t.name === 'book_machinery');
         if (machTool) {
           return {
-            content: 'Checking nearby agricultural machinery operators...',
-            toolCalls: [{ name: 'book_machinery', arguments: { machineryType: 'Tractor' } }],
+            content: 'Here is the machinery availability.',
+            toolCalls: [{ name: 'book_machinery', arguments: { machineryType: lastUserMsg.includes('drone') ? 'Drone Sprayer' : 'Tractor' } }],
           };
         }
       }
@@ -62,21 +68,38 @@ export class MockAgronomicProvider implements LLMProvider {
         const labourTool = tools.find((t) => t.name === 'book_labour');
         if (labourTool) {
           return {
-            content: 'Connecting with local farm labour coordinators...',
-            toolCalls: [{ name: 'book_labour', arguments: { taskType: 'HARVESTING', labourersRequired: 5 } }],
+            content: 'Here are the labour details I noted.',
+            toolCalls: [{ name: 'book_labour', arguments: {} }], // task and head-count must come from the farmer
           };
         }
       }
     }
 
-    // Direct synthesized multilingual responses
+    // KM 360 ML models. The question may be in an earlier message ("which crop should I grow?")
+    // with the numbers in this one ("N 90 P 42 ..."), so the latest message that names a model
+    // decides which one runs, and the values come from all of the farmer's messages.
+    if (tools && tools.length > 0) {
+      const userTexts = messages.filter((m) => m.role === 'user').map((m) => m.content);
+      const latest = userTexts[userTexts.length - 1] || '';
+      // An earlier question only carries over when this message supplies values for it.
+      const earlier = [...userTexts].reverse().map((t) => detectMlIntent(t)).find(Boolean);
+      const mlTool = detectMlIntent(latest) ?? (Object.keys(extractFarmInputs(latest)).length ? earlier : undefined);
+      if (mlTool && tools.some((t) => t.name === mlTool)) {
+        return {
+          content: '',
+          toolCalls: [{ name: mlTool, arguments: mlToolArgs(mlTool, mergeFarmInputs(userTexts), latest) }],
+        };
+      }
+    }
+
+    // Offline fallback never diagnoses or gives chemical doses; it can only route the farmer to help.
     if (lastUserMsg.includes('yellow') || lastUserMsg.includes('leaves') || lastUserMsg.includes('akulu') || lastUserMsg.includes('peela')) {
       return {
-        content: `మీ పంటలో ఆకులు పసుపు రంగులోకి మారడానికి రెండు ప్రధాన కారణాలు ఉండవచ్చు:
-1. **నత్రజని (Nitrogen) లోపం**: దిగువ ఆకుల నుంచి పసుపు రంగు మొదలవుతుంది. నివారణకు ఎకరాకు 20-25 కిలోల యూరియా లేదా 19:19:19 ద్రావణాన్ని పిచికారీ చేయండి.
-2. **ఆకు ఎండు తెగులు (Bacterial Leaf Blight)**: ఆకుల అంచులు ఎండిపోతుంటే కాపర్ ఆక్సీక్లోరైడ్ (బ్లైటాక్స్) 500 గ్రాములు ఎకరాకు పిచికారీ చేయండి.
+        content: `ఆకులు పసుపు రంగులోకి మారడానికి అనేక కారణాలు ఉండవచ్చు (పోషకాల లోపం, తెగుళ్లు, నీటి సమస్య). ప్రస్తుతం నేను కచ్చితమైన కారణం చెప్పలేను.
 
-స్పష్టమైన ఫోటో తీసి పంపితే మరింత కచ్చితమైన సలహా ఇవ్వగలను. సంబంధిత మందులు కింద అందుబాటులో ఉన్నాయి:`,
+దయచేసి పగటి వెలుగులో ఆకు స్పష్టమైన ఫోటో తీసి పంపండి, లేదా మీ సమీప వ్యవసాయ విస్తరణ అధికారి (AEO) / కృషి విజ్ఞాన కేంద్రాన్ని (KVK) సంప్రదించండి. నిర్ధారణ లేకుండా మందులు పిచికారీ చేయవద్దు.
+
+I can't tell the cause of yellow leaves from text alone. Please send a clear daylight photo of the leaf, or ask your nearest AEO/KVK, before spraying anything.`,
       };
     }
 

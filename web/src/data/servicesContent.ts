@@ -87,8 +87,8 @@ export const servicesContent: Record<string, ServiceContent> = {
   'crop-planning': {
     id: 'crop-planning',
     slug: 'crop-planning',
-    title: 'Orchard & Crop Planning',
-    titleTe: 'పంట ప్రణాళిక',
+    title: 'Crop and Orchard Planning',
+    titleTe: 'పంట మరియు తోట ప్రణాళిక',
     shortProposition: 'Decide what to grow before you spend on seed.',
     explanation:
       'Tell us about your land, water and budget. We help you pick crops that suit your soil and season, plan spacing for orchards, and lay out the whole season from land preparation to harvest.',
@@ -180,7 +180,7 @@ export const servicesContent: Record<string, ServiceContent> = {
 
     relatedServices: ['govt-schemes', 'fertilizer-guide', 'expert-consultancy'],
 
-    metaTitle: 'Orchard & Crop Planning | Kissan Mithar',
+    metaTitle: 'Crop and Orchard Planning | Kissan Mithar',
     metaDescription: 'Choose crops that suit your soil, water and season, plan orchard spacing, and get a week-by-week cultivation calendar from Kissan Mithar.',
   },
 
@@ -925,8 +925,8 @@ export const servicesContent: Record<string, ServiceContent> = {
   'ai-farming-assistant': {
     id: 'ai-farming-assistant',
     slug: 'ai-farming-assistant',
-    title: 'AI Farming Assistant',
-    titleTe: 'AI వ్యవసాయ సహాయకుడు',
+    title: 'KM 360 AI Assistant',
+    titleTe: 'KM 360 AI సహాయకుడు',
     shortProposition: 'Ask any farming question, any time, in your language.',
     explanation:
       'Type or speak your question in Telugu, Hindi or English and get an answer in seconds. For anything serious, the assistant points you to a human expert.',
@@ -984,7 +984,7 @@ export const servicesContent: Record<string, ServiceContent> = {
       result: 'He avoided crop damage and a wasted spray.',
     },
 
-    provider: 'Kissan Mithar AI assistant, trained on agricultural guidance and backed by human experts.',
+    provider: 'KM 360 AI assistant, trained on agricultural guidance and backed by human experts.',
 
     requirements: [
       'The Kissan Mithar app',
@@ -1006,7 +1006,7 @@ export const servicesContent: Record<string, ServiceContent> = {
 
     relatedServices: ['expert-consultancy', 'disease-help', 'weather'],
 
-    metaTitle: 'AI Farming Assistant in Telugu & Hindi | Kissan Mithar',
+    metaTitle: 'KM 360 AI Assistant in Telugu & Hindi | Kissan Mithar',
     metaDescription: 'Ask farming questions by voice or text in Telugu, Hindi or English and get answers any time, with expert backup.',
   },
 };

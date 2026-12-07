@@ -1,16 +1,17 @@
 import { Router } from 'express';
 import { AIController } from '../controllers/ai.controller.js';
-import { optionalAuth } from '../middleware/auth.js';
+import { llmLimiter } from '../middleware/llmLimiter.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
 // Chat endpoint (supports both authenticated farmers and guest visitors)
-router.post('/chat', optionalAuth, AIController.chat);
+router.post('/chat', optionalAuth, llmLimiter, AIController.chat);
 
-// Session endpoints
-router.get('/sessions', optionalAuth, AIController.getSessions);
-router.post('/sessions', optionalAuth, AIController.createSession);
-router.get('/sessions/:id/messages', optionalAuth, AIController.getSessionMessages);
-router.delete('/sessions/:id', optionalAuth, AIController.deleteSession);
+// Session endpoints: saved conversations belong to signed-in farmers only
+router.get('/sessions', requireAuth, AIController.getSessions);
+router.post('/sessions', requireAuth, AIController.createSession);
+router.get('/sessions/:id/messages', requireAuth, AIController.getSessionMessages);
+router.delete('/sessions/:id', requireAuth, AIController.deleteSession);
 
 export default router;

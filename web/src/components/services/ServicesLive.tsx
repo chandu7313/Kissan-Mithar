@@ -58,7 +58,7 @@ export const ServicesOverview: React.FC<{ onOpenTab?: (tab: 'fertilizer' | 'dise
   const s = summary?.services;
   const categories = s
     ? [
-        { label: 'Orchard planning', value: s.orchards.total },
+        { label: 'Crop and orchard planning', value: s.orchards.total },
         { label: 'Fertilizer guidance', value: s.fertilizers.total },
         { label: 'Disease assistance', value: s.diseases.total },
         { label: 'Farm labour', value: s.labour.total },

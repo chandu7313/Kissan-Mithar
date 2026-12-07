@@ -1,13 +1,99 @@
 import { AgentTool, FarmerContext, UICard } from '../types.js';
 import { WeatherService } from '../../weather.service.js';
 import { RAGService } from '../rag.service.js';
-import { MLService } from '../../ml.service.js';
+import { MLService, MLServiceUnavailableError } from '../../ml.service.js';
 import { MarketplaceClient, FieldClient } from '../../../config/clients.js';
 
 export interface ToolExecutionResponse {
+  /** Facts for the LLM to base its reply on (not shown to the farmer as-is). */
   summary: string;
   uiCards?: UICard[];
   rawResult?: any;
+  /** 'ok' when omitted. Anything else means the tool produced no answer and the reply must say why. */
+  status?: 'ok' | 'needs_input' | 'unavailable' | 'no_data' | 'declined';
+  /** Plain, farmer-facing sentence (English) used directly when no LLM is available to phrase the reply. */
+  farmerMessage?: string;
+}
+
+// ----------------------------------------------------------------------------
+// Honesty helpers. A tool never invents a value the farmer, their profile or a
+// live data source did not supply. If something required is missing it says so
+// and the assistant asks the farmer; if a service is down it says so.
+// ----------------------------------------------------------------------------
+const present = (v: unknown): boolean =>
+  v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && Number.isNaN(v));
+
+const num = (v: unknown): number | undefined =>
+  present(v) && Number.isFinite(Number(v)) ? Number(v) : undefined;
+
+const needInputs = (toolLabel: string, missing: string[], hint = ''): ToolExecutionResponse => ({
+  summary:
+    `${toolLabel} cannot run yet. Missing: ${missing.join(', ')}. ` +
+    `Ask the farmer for these values. Do not guess, estimate or assume any of them.${hint ? ' ' + hint : ''}`,
+  rawResult: { status: 'needs_input', missing },
+  status: 'needs_input',
+  farmerMessage: `I need a few details first: ${missing.join(', ')}. Please tell me and I will continue.`,
+});
+
+const serviceUnavailable = (toolLabel: string): ToolExecutionResponse => ({
+  summary:
+    `${toolLabel} is temporarily unavailable. Do not produce a substitute answer or numbers of your own; ` +
+    `tell the farmer to try again later or to contact the nearest Agricultural Extension Officer (AEO) or KVK.`,
+  rawResult: { status: 'unavailable' },
+  status: 'unavailable',
+  farmerMessage: `${toolLabel} is not available right now. Please try again later, or contact your nearest Agricultural Extension Officer (AEO) or KVK.`,
+});
+
+const assumedNote = (items: string[]): string =>
+  items.length
+    ? ` These inputs were not provided, so the model used its built-in typical values: ${items.join('; ')}. Tell the farmer this clearly.`
+    : '';
+
+/** Runs an ML-backed tool, turning an unreachable ML service into an honest "unavailable" answer. */
+async function withMl(toolLabel: string, run: () => Promise<ToolExecutionResponse>): Promise<ToolExecutionResponse> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof MLServiceUnavailableError) return serviceUnavailable(toolLabel);
+    throw err;
+  }
+}
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/**
+ * When the farmer named no crop, tools use the crop in their profile. Say so, so a reply is never
+ * silently about a different crop than the one the farmer had in mind.
+ */
+const profileCropNote = (namedCrop: unknown, context: FarmerContext): string =>
+  !present(namedCrop) && present(context.primaryCrop) ? ' (the crop in your profile)' : '';
+
+/** Farmer-facing note about inputs the model filled with typical values. */
+const assumedForFarmer = (items: string[]): string =>
+  items.length ? ` I used typical values for: ${items.join('; ')}.` : '';
+
+/** Live (never simulated) weather for the first place name that can be geocoded. */
+async function liveWeatherFor(placeNames: Array<string | undefined>) {
+  for (const name of placeNames) {
+    if (!present(name)) continue;
+    const place = await WeatherService.geocode(String(name));
+    if (!place) continue;
+    const weather = await WeatherService.getWeather(place.lat, place.lon);
+    if (weather.source !== 'live') return null;
+    const f0 = num(weather.forecast?.[0]?.rainfallMm);
+    const f1 = num(weather.forecast?.[1]?.rainfallMm);
+    const hist = weather.rainfallHistory || [];
+    const h1 = num(hist[hist.length - 1]?.rainfallMm);
+    const h2 = num(hist[hist.length - 2]?.rainfallMm);
+    return {
+      place,
+      weather,
+      // "Today + tomorrow" and "yesterday + the day before" as 48-hour approximations.
+      rainNext48hMm: f0 !== undefined && f1 !== undefined ? round1(f0 + f1) : undefined,
+      rainPast48hMm: h1 !== undefined && h2 !== undefined ? round1(h1 + h2) : undefined,
+    };
+  }
+  return null;
 }
 
 export const agentTools: AgentTool[] = [
@@ -24,125 +110,54 @@ export const agentTools: AgentTool[] = [
       required: ['query'],
     },
     execute: async (args: { query: string; category?: string }, _context: FarmerContext): Promise<ToolExecutionResponse> => {
-      // Call Marketplace Service via authenticated REST instead of querying product_catalog DB directly
-      let products: any[] = (await MarketplaceClient.searchProducts(args.query, args.category)) || [];
+      if (!present(args.query)) return needInputs('Product search', ['product or nutrient name']);
 
-      // Verified seed fallback if Marketplace Service is unreachable or catalog empty
-      if (!products || products.length === 0) {
-          products = [
-            {
-              id: 'prod_blitox_500g',
-              sku: 'KM-CHEM-001',
-              name: 'Blitox 50 Fungicide (Copper Oxychloride 50% WP)',
-              brand: 'Rallis India',
-              category: 'CROP_PROTECTION_CHEMICAL' as any,
-              technicalName: 'Copper Oxychloride 50% WP',
-              npkRatio: null,
-              applicableCrops: ['Cotton', 'Paddy', 'Chilli'],
-              dosageGuide: '2.5g per litre of water (500g / acre)',
-              packagingSize: '500 grams',
-              unit: 'Pack',
-              price: 480.0,
-              mrp: 550.0,
-              discountPercent: 12.7,
-              stockQuantity: 45,
-              inStock: true,
-              imageUrls: ['https://images.unsplash.com/photo-1592417817098-8f3d6910985b?auto=format&fit=crop&w=400&q=80'],
-              description: 'Broad spectrum protective copper fungicide against leaf spots, blight, and downy mildew.',
-              usageInstructions: 'Foliar spray during early morning or late evening.',
-              isOrganic: false,
-              rating: 4.8,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            },
-            {
-              id: 'prod_iffco_dap_50kg',
-              sku: 'KM-FERT-002',
-              name: 'IFFCO DAP Fertilizer (18-46-0)',
-              brand: 'IFFCO',
-              category: 'FERTILIZERS' as any,
-              technicalName: 'Di-Ammonium Phosphate (18:46:0)',
-              npkRatio: '18:46:0',
-              applicableCrops: ['Paddy', 'Cotton', 'Maize', 'Chilli'],
-              dosageGuide: '50 kg per acre during basal application',
-              packagingSize: '50 kg Bag',
-              unit: 'Bag',
-              price: 1350.0,
-              mrp: 1350.0,
-              discountPercent: 0,
-              stockQuantity: 120,
-              inStock: true,
-              imageUrls: ['https://images.unsplash.com/photo-1585314062340-f1a5a7c9328d?auto=format&fit=crop&w=400&q=80'],
-              description: 'Primary source of phosphorus and nitrogen for root development and plant vigor.',
-              usageInstructions: 'Apply at sowing or transplanting stage.',
-              isOrganic: false,
-              rating: 4.9,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            },
-            {
-              id: 'prod_tricho_viride',
-              sku: 'KM-BIO-003',
-              name: 'Trichoderma Viride Bio-Fungicide',
-              brand: 'Kissan Organic',
-              category: 'ORGANIC_INPUTS' as any,
-              technicalName: 'Trichoderma Viride 1.5% WP (2x10^8 CFU/g)',
-              npkRatio: null,
-              applicableCrops: ['All Crops'],
-              dosageGuide: '2 kg mixed with 100 kg FYM per acre',
-              packagingSize: '1 kg Pack',
-              unit: 'Pack',
-              price: 220.0,
-              mrp: 260.0,
-              discountPercent: 15.3,
-              stockQuantity: 80,
-              inStock: true,
-              imageUrls: ['https://images.unsplash.com/photo-1628352081506-83c43123ed6d?auto=format&fit=crop&w=400&q=80'],
-              description: 'Ecofriendly biological control against root rot, collar rot, and damping off.',
-              usageInstructions: 'Soil application mixed with farm yard manure.',
-              isOrganic: true,
-              rating: 4.7,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            },
-          ];
-        }
-
-        const uiCards: UICard[] = products.map((prod) => ({
-          type: 'PRODUCT_CARD',
-          title: prod.name,
-          data: {
-            productId: prod.id,
-            sku: prod.sku,
-            name: prod.name,
-            brand: prod.brand,
-            technicalName: prod.technicalName,
-            packagingSize: prod.packagingSize,
-            price: prod.price,
-            mrp: prod.mrp,
-            discountPercent: prod.discountPercent,
-            inStock: prod.inStock,
-            imageUrl: prod.imageUrls?.[0] || 'https://images.unsplash.com/photo-1592417817098-8f3d6910985b?auto=format&fit=crop&w=400&q=80',
-            dosageGuide: prod.dosageGuide,
-          },
-          actions: [
-            {
-              label: 'Add to Cart',
-              actionType: 'CART_ADD',
-              payload: { productId: prod.id, productName: prod.name, price: prod.price, quantity: 1 },
-            },
-            {
-              label: 'Buy Now (COD)',
-              actionType: 'QUICK_BUY',
-              payload: { productId: prod.id, productName: prod.name, price: prod.price, quantity: 1 },
-            },
-          ],
-        }));
-
+      // Real catalogue only. No placeholder products, prices, stock or ratings.
+      const products: any[] = (await MarketplaceClient.searchProducts(args.query, args.category)) || [];
+      if (products.length === 0) {
         return {
-          summary: `Found ${products.length} certified products matching "${args.query}".`,
-          uiCards,
+          summary: `No products matching "${args.query}" were found in the store catalogue right now (or the catalogue could not be reached). Do not name, price or recommend any product from memory.`,
+          rawResult: { status: 'no_results' },
+          status: 'no_data',
+          farmerMessage: `I could not find "${args.query}" in the store catalogue right now.`,
         };
+      }
+
+      const uiCards: UICard[] = products.map((prod) => ({
+        type: 'PRODUCT_CARD',
+        title: prod.name,
+        data: {
+          productId: prod.id,
+          sku: prod.sku,
+          name: prod.name,
+          brand: prod.brand,
+          technicalName: prod.technicalName,
+          packagingSize: prod.packagingSize,
+          price: prod.price,
+          mrp: prod.mrp,
+          discountPercent: prod.discountPercent,
+          inStock: prod.inStock,
+          imageUrl: prod.imageUrls?.[0],
+          dosageGuide: prod.dosageGuide,
+        },
+        actions: [
+          {
+            label: 'Add to Cart',
+            actionType: 'CART_ADD',
+            payload: { productId: prod.id, productName: prod.name, price: prod.price, quantity: 1 },
+          },
+          {
+            label: 'Buy Now (COD)',
+            actionType: 'QUICK_BUY',
+            payload: { productId: prod.id, productName: prod.name, price: prod.price, quantity: 1 },
+          },
+        ],
+      }));
+
+      return {
+        summary: `Found ${products.length} products matching "${args.query}" in the store catalogue.`,
+        uiCards,
+      };
     },
   },
 
@@ -159,58 +174,39 @@ export const agentTools: AgentTool[] = [
       required: [],
     },
     execute: async (args: { commodity?: string; state?: string }, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const commodity = args.commodity || context.primaryCrop || 'Paddy';
-      // Call Marketplace Service API instead of querying mandi_prices DB directly
-      const prices: any[] =
-        (await MarketplaceClient.getMandiPrices(commodity, args.state || context.state)) || [];
+      const commodity = present(args.commodity) ? String(args.commodity) : context.primaryCrop;
+      if (!present(commodity)) return needInputs('Mandi price lookup', ['commodity (which crop)']);
 
-      const list = prices && prices.length > 0 ? prices : [
-          {
-            commodity: 'Paddy (Common)',
-            market: 'Gadwal APMC',
-            district: 'Jogulamba Gadwal',
-            state: 'Telangana',
-            minPrice: 2200,
-            maxPrice: 2350,
-            modalPrice: 2320,
-            trend: 'UP',
-            priceDate: new Date(),
-          },
-          {
-            commodity: 'Cotton (Medium Staple)',
-            market: 'Khammam APMC',
-            district: 'Khammam',
-            state: 'Telangana',
-            minPrice: 6800,
-            maxPrice: 7450,
-            modalPrice: 7200,
-            trend: 'STABLE',
-            priceDate: new Date(),
-          },
-        ];
-
-        const uiCards: UICard[] = [
-          {
-            type: 'MANDI_CARD',
-            title: `APMC Mandi Rates for ${commodity}`,
-            data: {
-              commodity,
-              markets: list,
-            },
-          },
-        ];
-
+      // Real marketplace data only. No sample markets or prices.
+      const prices: any[] = (await MarketplaceClient.getMandiPrices(commodity as string, args.state || context.state)) || [];
+      if (prices.length === 0) {
         return {
-          summary: `Fetched current market mandi rates for ${commodity}.`,
-          uiCards,
+          summary: `No current mandi price data is available for ${commodity}${profileCropNote(args.commodity, context)} right now. Do not quote, estimate or recall any price; suggest checking the nearest APMC market or the e-NAM portal.`,
+          rawResult: { status: 'no_data' },
+          status: 'no_data',
+          farmerMessage: `I do not have current mandi prices for ${commodity}${profileCropNote(args.commodity, context)} right now. Please check your nearest APMC market or the e-NAM portal.`,
         };
+      }
+
+      const uiCards: UICard[] = [
+        {
+          type: 'MANDI_CARD',
+          title: `APMC Mandi Rates for ${commodity}`,
+          data: { commodity, markets: prices },
+        },
+      ];
+
+      return {
+        summary: `Fetched current market mandi rates for ${commodity}${profileCropNote(args.commodity, context)} from ${prices.length} market record(s).`,
+        uiCards,
+      };
     },
   },
 
   // 3. Hyperlocal Weather Forecast
   {
     name: 'get_weather_forecast',
-    description: 'Retrieves local weather, rainfall probability, humidity, and agronomy spraying advisories for the farm location.',
+    description: 'Retrieves live local weather, rainfall probability, humidity, and agronomy spraying advisories for the farm location.',
     parameters: {
       type: 'object',
       properties: {
@@ -219,51 +215,49 @@ export const agentTools: AgentTool[] = [
       required: [],
     },
     execute: async (args: { location?: string }, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      try {
-        const village = args.location || context.village || 'Gadwal';
-        const weather = await WeatherService.getWeather(16.23, 77.80);
-        const temp = weather.current?.tempC || 30;
-        const condition = weather.current?.conditionText || 'Partly Cloudy';
-        const humidity = weather.current?.humidity || 60;
-        const rainProb = weather.forecast?.[0]?.rainProbability || 20;
+      const candidates = [args.location, context.village, context.district].filter(present) as string[];
+      if (candidates.length === 0) return needInputs('Weather forecast', ['location (village or district name)']);
 
-        const uiCards: UICard[] = [
-          {
-            type: 'WEATHER_CARD',
-            title: `Weather & Spray Advisory for ${village}`,
-            data: {
-              location: village,
-              temp,
-              condition,
-              humidity,
-              rainfallProbability: rainProb,
-              sprayAdvisory: rainProb > 50
-                ? '⚠️ Rain likely today. Delay pesticide or foliar fertilizer spraying.'
-                : '✅ Weather favorable for morning agricultural spray operations.',
-            },
-          },
-        ];
-
+      const live = await liveWeatherFor(candidates);
+      if (!live) {
         return {
-          summary: `Current temperature is ${temp}°C, condition: ${condition}.`,
-          uiCards,
+          summary: `Live weather could not be retrieved for ${candidates[0]}. Do not state or estimate any weather conditions; suggest checking the IMD forecast or trying again shortly.`,
+          rawResult: { status: 'unavailable' },
+          status: 'unavailable',
+          farmerMessage: `I could not get live weather for ${candidates[0]} right now. Please check the IMD forecast or try again shortly.`,
         };
-      } catch {
-        const uiCards: UICard[] = [
-          {
-            type: 'WEATHER_CARD',
-            title: 'Weather & Spray Advisory',
-            data: {
-              location: context.village || 'Gadwal',
-              temp: 31,
-              condition: 'Partly Cloudy',
-              humidity: 65,
-              sprayAdvisory: '✅ Clear skies with 15% rain chance. Safe for spray operations today.',
-            },
-          },
-        ];
-        return { summary: 'Weather forecast retrieved.', uiCards };
       }
+
+      const { place, weather } = live;
+      const placeLabel = place.region ? `${place.name}, ${place.region}` : place.name;
+      const rainProb = num(weather.forecast?.[0]?.rainProbability);
+      const temp = num(weather.current?.tempC);
+      const sprayAdvisory =
+        rainProb === undefined
+          ? 'Spray advisory unavailable: rain probability was not reported.'
+          : rainProb > 50
+            ? '⚠️ Rain likely today. Delay pesticide or foliar fertilizer spraying.'
+            : '✅ Low chance of rain today; morning or evening is suitable for spraying.';
+
+      const uiCards: UICard[] = [
+        {
+          type: 'WEATHER_CARD',
+          title: `Weather & Spray Advisory for ${placeLabel}`,
+          data: {
+            location: placeLabel,
+            temp,
+            condition: weather.current?.conditionText,
+            humidity: num(weather.current?.humidity),
+            rainfallProbability: rainProb,
+            sprayAdvisory,
+          },
+        },
+      ];
+
+      return {
+        summary: `Live weather for ${placeLabel}: ${temp !== undefined ? temp + '°C' : 'temperature n/a'}, ${weather.current?.conditionText || 'condition n/a'}${rainProb !== undefined ? `, rain probability today ${rainProb}%` : ''}. (Place resolved from the name "${candidates[0]}"; confirm it is the right location.)`,
+        uiCards,
+      };
     },
   },
 
@@ -280,13 +274,15 @@ export const agentTools: AgentTool[] = [
       required: ['machineryType'],
     },
     execute: async (args: { machineryType: string; acreage?: number }, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const type = args.machineryType || 'Tractor';
-      const acres = args.acreage || context.landAcres || 3;
-      const remoteAvail = await FieldClient.checkMachinery(type, context.village);
+      if (!present(args.machineryType)) return needInputs('Machinery lookup', ['machinery type']);
+      const type = String(args.machineryType);
+      const acres = num(args.acreage) ?? num(context.landAcres) ?? null;
+      const remoteAvail = await FieldClient.checkMachinery(type, context.village, context.district);
       // Only report availability that the fleet registry actually confirms.
       const available = remoteAvail?.status === 'AVAILABLE';
       const statusLabel = available ? 'AVAILABLE' : remoteAvail ? 'UNAVAILABLE' : 'UNKNOWN';
 
+      const bookingNote = 'Booking cannot be completed in this chat. Use the Farm Machinery section of the Kissan Mithar app, or contact your field team.';
       const uiCards: UICard[] = [
         {
           type: 'BOOKING_CARD',
@@ -300,75 +296,60 @@ export const agentTools: AgentTool[] = [
             operatorLocation: available ? remoteAvail.operatorLocation : null,
             availableUnits: remoteAvail?.availableUnits ?? 0,
             status: statusLabel,
-            message: available ? undefined : remoteAvail?.message || 'Availability could not be confirmed right now. Our field team will call you back.',
+            message: `${available ? '' : (remoteAvail?.message || 'Availability could not be confirmed right now.') + ' '}${bookingNote}`,
           },
-          actions: [
-            available
-              ? {
-                  label: `Confirm ${type} Booking`,
-                  actionType: 'NAVIGATE',
-                  payload: { path: '/services/machinery/confirm', machineryType: type },
-                }
-              : {
-                  label: 'Request a callback',
-                  actionType: 'NAVIGATE',
-                  payload: { path: '/services/machinery/request', machineryType: type },
-                },
-          ],
+          // No action buttons: no booking is created from chat, so none is offered.
         },
       ];
 
       return {
         summary: available
-          ? `Found ${remoteAvail.availableUnits ?? 1} available ${type} option(s) near ${remoteAvail.operatorLocation || context.village || 'your location'} from ₹${remoteAvail.hourlyRate} ${remoteAvail.rateUnit}.`
-          : `No ${type} is confirmed available near ${context.village || 'your location'} right now; a callback request can be raised.`,
+          ? `Found ${remoteAvail.availableUnits ?? 1} available ${type} option(s) near ${remoteAvail.operatorLocation || context.village || 'your location'} from ₹${remoteAvail.hourlyRate} ${remoteAvail.rateUnit}. ${bookingNote} Do not say a booking or callback has been arranged.`
+          : `No ${type} is confirmed available near ${context.village || context.district || 'your location'} right now. ${bookingNote} Do not say a booking or callback has been arranged.`,
         uiCards,
       };
     },
   },
 
-  // 5. Farm Labour Allocation
+  // 5. Farm Labour Request (request-only: availability and wages are set by the field team)
   {
     name: 'book_labour',
-    description: 'Finds and books local agricultural labour teams for weeding, transplanting, spraying, or harvesting.',
+    description: 'Records what labour the farmer needs (task and number of workers). It cannot submit a request, check availability or quote wages; the reply must send the farmer to the app\'s Farm Labour section or the field team.',
     parameters: {
       type: 'object',
       properties: {
         taskType: { type: 'string', description: 'Task: WEEDING, SOWING, HARVESTING, SPRAYING' },
         labourersRequired: { type: 'number', description: 'Number of workers needed' },
       },
-      required: ['taskType'],
+      required: ['taskType', 'labourersRequired'],
     },
-    execute: async (args: { taskType: string; labourersRequired?: number }, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const task = args.taskType || 'HARVESTING';
-      const count = args.labourersRequired || 6;
-      const dailyWage = 400; // Benchmark INR / day
+    execute: async (args: { taskType?: string; labourersRequired?: number }, context: FarmerContext): Promise<ToolExecutionResponse> => {
+      const task = present(args.taskType) ? String(args.taskType) : undefined;
+      const count = num(args.labourersRequired);
+      const missing: string[] = [];
+      if (!task) missing.push('type of work (weeding, sowing, spraying, harvesting)');
+      if (count === undefined || count <= 0) missing.push('number of workers needed');
+      if (missing.length) return needInputs('Labour request', missing);
 
+      const note = 'This chat cannot submit labour requests. Use the Farm Labour section of the Kissan Mithar app, or contact your field team. Availability and daily wages are set by the field team, not known here.';
       const uiCards: UICard[] = [
         {
           type: 'BOOKING_CARD',
-          title: `Farm Labour Group for ${task}`,
+          title: `Labour needed: ${count} workers for ${task}`,
           data: {
             serviceType: 'LABOUR',
             taskType: task,
             workersCount: count,
-            suggestedDailyWage: dailyWage,
-            estimatedTotal: count * dailyWage,
-            location: context.village || 'Gadwal',
-            status: 'POOL_AVAILABLE',
+            location: context.village || context.district || null,
+            status: 'NOT_SUBMITTED',
+            message: note,
           },
-          actions: [
-            {
-              label: `Request ${count} Workers`,
-              actionType: 'NAVIGATE',
-              payload: { path: '/services/labour/confirm', taskType: task, count },
-            },
-          ],
+          // No action buttons: nothing is submitted from chat, so no submit button is offered.
         },
       ];
 
       return {
-        summary: `Local agricultural labour pool available: ${count} workers for ${task}.`,
+        summary: `Noted: ${count} workers for ${task}. ${note} Do not say a request was submitted, workers are available, or quote any wage.`,
         uiCards,
       };
     },
@@ -377,7 +358,7 @@ export const agentTools: AgentTool[] = [
   // 6. ML Crop Suitability Recommendation
   {
     name: 'ml_recommend_crop',
-    description: 'Invokes the Python ML microservice crop recommendation model to recommend optimal crops based on NPK, pH, temperature, humidity, rainfall, soil type, and location.',
+    description: 'Invokes the Python ML microservice crop recommendation model to recommend optimal crops. Requires N, P, K, pH, temperature, humidity and rainfall; ask the farmer for any that are missing.',
     parameters: {
       type: 'object',
       properties: {
@@ -392,81 +373,77 @@ export const agentTools: AgentTool[] = [
         season: { type: 'string', description: 'Crop season: Kharif, Rabi, Zaid' },
         location: { type: 'string', description: 'District or State e.g. Warangal, Adilabad, Telangana' },
       },
-      required: [],
+      required: ['N', 'P', 'K', 'ph', 'temperature', 'humidity', 'rainfall'],
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      // Hydrate missing values from farmer profile and context
-      const soil = args.soil_type || context.soilType || 'Black Cotton';
-      const loc = args.location || context.district || 'Telangana';
-      const season = args.season || 'Kharif';
-
-      // Default baseline values if not provided by farmer
-      const nVal = args.N !== undefined ? args.N : (soil.toLowerCase().includes('black') ? 110 : 75);
-      const pVal = args.P !== undefined ? args.P : 45;
-      const kVal = args.K !== undefined ? args.K : 35;
-      const phVal = args.ph !== undefined ? args.ph : (soil.toLowerCase().includes('black') ? 7.2 : 6.5);
-      const tempVal = args.temperature !== undefined ? args.temperature : 26.5;
-      const humVal = args.humidity !== undefined ? args.humidity : 70.0;
-      const rainVal = args.rainfall !== undefined ? args.rainfall : (soil.toLowerCase().includes('black') ? 95.0 : 180.0);
-
-      const mlResult = await MLService.recommendCrop({
-        N: nVal,
-        P: pVal,
-        K: kVal,
-        ph: phVal,
-        temperature: tempVal,
-        humidity: humVal,
-        rainfall: rainVal,
-        soil_type: soil,
-        location: loc,
-        season,
-        farmerId: context.farmerId,
-      });
-
-      const primary = mlResult.recommended_crops?.[0];
-      const alternatives = mlResult.alternative_crops || [];
-      const altNames = alternatives.map(a => a.crop).join(', ');
-
-      const warningsText = mlResult.warnings && mlResult.warnings.length > 0
-        ? ` Note: ${mlResult.warnings.join(' ')}`
-        : '';
-
-      const summary = primary
-        ? `ML Crop Recommendation Engine (Model ${mlResult.model_version}) predicts ${primary.crop} as optimal for your field (${Math.round((primary.confidence || 0.9) * 100)}% suitability). Ranked alternatives: ${altNames || 'None'}.${warningsText}`
-        : `No suitable crop identified for current soil parameters.${warningsText}`;
-
-      // Build structured visual UI card for chat
-      const uiCards: UICard[] = [];
-      if (primary) {
-        uiCards.push({
-          type: 'DIAGNOSIS_CARD',
-          title: `🌾 Recommended Crop: ${primary.crop}`,
-          data: {
-            primaryCrop: primary.crop,
-            suitabilityScore: `${Math.round((primary.confidence || 0.9) * 100)}%`,
-            description: primary.description,
-            season: primary.seasonal_suitability,
-            soil: primary.soil_suitability,
-            advisory: primary.agronomic_advisory,
-            alternatives: alternatives.map(a => ({ name: a.crop, score: `${Math.round(a.confidence * 100)}%` })),
-            modelVersion: mlResult.model_version,
-            warnings: mlResult.warnings,
-          },
-        });
+      const required: Array<[string, string]> = [
+        ['N', 'soil nitrogen (N, kg/ha)'], ['P', 'soil phosphorus (P, kg/ha)'], ['K', 'soil potassium (K, kg/ha)'],
+        ['ph', 'soil pH'], ['temperature', 'average temperature (°C)'], ['humidity', 'relative humidity (%)'],
+        ['rainfall', 'seasonal rainfall (mm)'],
+      ];
+      const missing = required.filter(([k]) => num(args[k]) === undefined).map(([, label]) => label);
+      if (missing.length) {
+        return needInputs('Crop recommendation', missing, 'If the farmer has no soil test, advise getting a Soil Health Card test at the nearest KVK or soil testing lab first.');
       }
 
-      return {
-        summary,
-        uiCards,
-        rawResult: mlResult,
-      };
+      return withMl('Crop recommendation', async () => {
+        const mlResult = await MLService.recommendCrop({
+          N: Number(args.N),
+          P: Number(args.P),
+          K: Number(args.K),
+          ph: Number(args.ph),
+          temperature: Number(args.temperature),
+          humidity: Number(args.humidity),
+          rainfall: Number(args.rainfall),
+          soil_type: args.soil_type || context.soilType,
+          location: args.location || context.district,
+          season: args.season,
+          farmerId: context.farmerId,
+        });
+
+        const primary = mlResult.recommended_crops?.[0];
+        const alternatives = mlResult.alternative_crops || [];
+        const altNames = alternatives.map(a => a.crop).join(', ');
+        const warningsText = mlResult.warnings && mlResult.warnings.length > 0
+          ? ` Note: ${mlResult.warnings.join(' ')}`
+          : '';
+        const score = num(primary?.confidence);
+        const scoreText = score !== undefined ? `${Math.round(score * 100)}%` : undefined;
+
+        const summary = primary
+          ? `ML Crop Recommendation Engine (Model ${mlResult.model_version}) suggests ${primary.crop}${scoreText ? ` (model suitability score ${scoreText}, not a guarantee)` : ''}. Ranked alternatives: ${altNames || 'None'}.${warningsText}`
+          : `No suitable crop identified for current soil parameters.${warningsText}`;
+        const farmerMessage = primary
+          ? `The KM 360 crop model suggests ${primary.crop}${scoreText ? ` (suitability score ${scoreText})` : ''}. Other options: ${altNames || 'none'}. This is a model suggestion, not a guarantee.${warningsText}`
+          : `The crop model could not find a suitable crop for these soil values.${warningsText}`;
+
+        const uiCards: UICard[] = [];
+        if (primary) {
+          uiCards.push({
+            type: 'DIAGNOSIS_CARD',
+            title: `🌾 Recommended Crop: ${primary.crop}`,
+            data: {
+              primaryCrop: primary.crop,
+              suitabilityScore: scoreText,
+              description: primary.description,
+              season: primary.seasonal_suitability,
+              soil: primary.soil_suitability,
+              advisory: primary.agronomic_advisory,
+              alternatives: alternatives.map(a => ({ name: a.crop, score: num(a.confidence) !== undefined ? `${Math.round(a.confidence * 100)}%` : undefined })),
+              modelVersion: mlResult.model_version,
+              warnings: mlResult.warnings,
+            },
+          });
+        }
+        return { summary, uiCards, rawResult: mlResult, farmerMessage };
+      });
     },
   },
 
   // 7. ML Soil Nutrient & Deficiency Analysis
   {
     name: 'ml_analyze_soil',
-    description: 'Analyzes soil laboratory test parameters (N, P, K, pH, EC, Organic Carbon) against Indian Soil Health Card standards to diagnose nutrient deficits and edaphic hazards.',
+    description: 'Analyzes soil laboratory test parameters (N, P, K, pH, EC, Organic Carbon) against Indian Soil Health Card standards to diagnose nutrient deficits and edaphic hazards. N, P, K and pH are required.',
     parameters: {
       type: 'object',
       properties: {
@@ -482,40 +459,62 @@ export const agentTools: AgentTool[] = [
       required: ['N', 'P', 'K', 'ph'],
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const result = await MLService.analyzeSoil({
-        N: Number(args.N),
-        P: Number(args.P),
-        K: Number(args.K),
-        ph: Number(args.ph),
-        ec: args.ec !== undefined ? Number(args.ec) : 0.45,
-        organic_carbon: args.organic_carbon !== undefined ? Number(args.organic_carbon) : 0.50,
-        soil_type: args.soil_type || context.soilType,
-        location: args.location || context.district,
-        farmerId: context.farmerId,
+      const required: Array<[string, string]> = [['N', 'soil nitrogen (N)'], ['P', 'soil phosphorus (P)'], ['K', 'soil potassium (K)'], ['ph', 'soil pH']];
+      const missing = required.filter(([k]) => num(args[k]) === undefined).map(([, label]) => label);
+      if (missing.length) return needInputs('Soil analysis', missing, 'These come from the farmer\'s Soil Health Card or lab report.');
+
+      const ec = num(args.ec);
+      const oc = num(args.organic_carbon);
+      const assumed: string[] = [];
+      if (ec === undefined) assumed.push('electrical conductivity (typical 0.45 dS/m)');
+      if (oc === undefined) assumed.push('organic carbon (typical 0.50%)');
+
+      return withMl('Soil analysis', async () => {
+        const result = await MLService.analyzeSoil({
+          N: Number(args.N),
+          P: Number(args.P),
+          K: Number(args.K),
+          ph: Number(args.ph),
+          ec,
+          organic_carbon: oc,
+          soil_type: args.soil_type || context.soilType,
+          location: args.location || context.district,
+          farmerId: context.farmerId,
+        } as any);
+
+        const reaction = result.soil_summary?.soil_reaction_class;
+        const tier = result.soil_summary?.predicted_fertility_tier;
+        const deficiencies = result.potential_deficiencies || [];
+        const warnings = result.warnings || [];
+        const farmerMessage = `Soil test result: ${reaction || 'soil reaction not reported'}, fertility ${tier || 'not reported'}. ` +
+          (deficiencies.length
+            ? `Possible shortfalls: ${deficiencies.map((d) => `${d.nutrient} (${d.correction})`).join('; ')}.`
+            : 'No nutrient shortfall found.') +
+          `${warnings.length ? ' ' + warnings.join(' ') : ''}${assumedForFarmer(assumed)}`;
+        const summary = `Soil Health Card Analysis (Model ${result.model_version}): soil reaction ${reaction || 'not reported'}, fertility tier ${tier || 'not reported'}. ${deficiencies.length} potential deficiencies identified.${warnings.length > 0 ? ' Warnings: ' + warnings.join(' ') : ''}${assumedNote(assumed)}`;
+
+        const uiCards: UICard[] = [{
+          type: 'DIAGNOSIS_CARD',
+          title: `🧪 Soil Health Card Diagnostic${tier ? ': ' + tier : ''}`,
+          data: {
+            soilSummary: result.soil_summary,
+            deficiencies,
+            expertReviewRequired: result.expert_review_required,
+            warnings,
+            assumedInputs: assumed,
+            modelVersion: result.model_version,
+          },
+        }];
+
+        return { summary, uiCards, rawResult: result, farmerMessage };
       });
-
-      const summary = `Soil Health Card Analysis (Model ${result.model_version}): Soil reaction is ${result.soil_summary?.soil_reaction_class || 'Neutral'}, Fertility Tier: ${result.soil_summary?.predicted_fertility_tier || 'Medium'}. ${result.potential_deficiencies.length} potential deficiencies identified.${result.warnings.length > 0 ? ' Warnings: ' + result.warnings.join(' ') : ''}`;
-
-      const uiCards: UICard[] = [{
-        type: 'DIAGNOSIS_CARD',
-        title: `🧪 Soil Health Card Diagnostic: ${result.soil_summary?.predicted_fertility_tier || 'Soil Analysis'}`,
-        data: {
-          soilSummary: result.soil_summary,
-          deficiencies: result.potential_deficiencies,
-          expertReviewRequired: result.expert_review_required,
-          warnings: result.warnings,
-          modelVersion: result.model_version,
-        },
-      }];
-
-      return { summary, uiCards, rawResult: result };
     },
   },
 
   // 8. ML Crop-Specific Fertilizer Recommendation (STCR)
   {
     name: 'ml_recommend_fertilizer',
-    description: 'Calculates exact STCR-adjusted nutrient requirements and generates commercial fertilizer schedules with certified Kissan Mithar catalogue products.',
+    description: 'Calculates STCR-adjusted nutrient requirements and a commercial fertilizer schedule. Requires the crop, the field area in acres and the growth stage; soil test values (N, P, K, pH) improve accuracy.',
     parameters: {
       type: 'object',
       properties: {
@@ -528,44 +527,71 @@ export const agentTools: AgentTool[] = [
         ph: { type: 'number', description: 'Soil pH' },
         soil_texture: { type: 'string', description: 'Soil type e.g. Black Cotton, Red Sandy Loam' },
       },
-      required: ['crop_name'],
+      required: ['crop_name', 'crop_growth_stage', 'land_acres'],
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const crop = args.crop_name || context.primaryCrop || 'Cotton';
-      const acres = args.land_acres || context.landAcres || 1.0;
+      const crop = present(args.crop_name) ? String(args.crop_name) : context.primaryCrop;
+      const acres = num(args.land_acres) ?? num(context.landAcres);
+      const stage = present(args.crop_growth_stage) ? String(args.crop_growth_stage) : undefined;
+      const missing: string[] = [];
+      if (!present(crop)) missing.push('crop');
+      if (acres === undefined || acres <= 0) missing.push('field area (acres)');
+      if (!stage) missing.push('crop growth stage (basal, vegetative, flowering, maturity)');
+      if (missing.length) return needInputs('Fertilizer recommendation', missing);
 
-      const result = await MLService.recommendFertilizer({
-        crop_name: crop,
-        crop_growth_stage: args.crop_growth_stage || 'Basal',
-        land_acres: acres,
-        measured_n: args.measured_n,
-        measured_p: args.measured_p,
-        measured_k: args.measured_k,
-        ph: args.ph,
-        soil_texture: args.soil_texture || context.soilType,
-        farmerId: context.farmerId,
+
+      return withMl('Fertilizer recommendation', async () => {
+        const result = await MLService.recommendFertilizer({
+          crop_name: crop as string,
+          crop_growth_stage: stage,
+          land_acres: acres,
+          measured_n: num(args.measured_n),
+          measured_p: num(args.measured_p),
+          measured_k: num(args.measured_k),
+          ph: num(args.ph),
+          soil_texture: args.soil_texture || context.soilType,
+          farmerId: context.farmerId,
+        } as any);
+
+        // The model has no doses for this crop: say so; never fall back to another crop's plan.
+        if (result.status === 'unsupported_crop') {
+          const covered = (result.supported_crops || []).join(', ');
+          return {
+            summary: `The fertilizer model has no recommended dose for ${crop}. It covers: ${covered}. Do not give any fertilizer quantities for ${crop}; send the farmer to the nearest Agricultural Extension Officer (AEO) or KVK.`,
+            rawResult: result,
+            status: 'no_data',
+            farmerMessage: `KM 360 does not have a fertilizer plan for ${crop}${profileCropNote(args.crop_name, context)} yet${covered ? ` (it covers ${covered})` : ''}. Please ask your nearest Agricultural Extension Officer (AEO) or KVK.`,
+          };
+        }
+
+        const options = result.fertilizer_options || [];
+        const prodNames = options.map((o: any) => `${o.product_name} (${o.total_quantity_needed})`).join(', ');
+        // The model decides: it adjusts to the field only with a complete soil test (N, P, K and pH).
+        const hasSoilTest = result.soil_test_supplied === true;
+        const generalNote = hasSoilTest ? '' : ' No soil test values were supplied, so this is a general crop-stage recommendation, not adjusted to the field; advise a soil test.';
+        const farmerMessage = `For ${acres} acres of ${crop}${profileCropNote(args.crop_name, context)} (${stage}): ${prodNames || 'the model returned no fertilizer'}.` +
+          (hasSoilTest ? '' : ' This is a general recommendation; a soil test will make it fit your field.');
+        const summary = `Fertilizer Formulation Engine for ${acres} acres of ${crop}${profileCropNote(args.crop_name, context)} (${stage}): recommended inputs: ${prodNames || 'none returned'}.${generalNote}`;
+
+        const uiCards: UICard[] = [{
+          type: 'DIAGNOSIS_CARD',
+          title: `🌱 Fertilizer Schedule for ${crop} (${acres} Acres)`,
+          data: {
+            crop,
+            acres,
+            growthStage: stage,
+            soilTestSupplied: hasSoilTest,
+            nutrientRecommendations: result.nutrient_recommendations,
+            schedule: result.schedule,
+            fertilizerOptions: result.fertilizer_options,
+            expertReviewRequired: result.expert_review_required,
+            warnings: result.warnings,
+            modelVersion: result.model_version,
+          },
+        }];
+
+        return { summary, uiCards, rawResult: result, farmerMessage };
       });
-
-      const options = result.fertilizer_options || [];
-      const prodNames = options.map((o: any) => `${o.product_name} (${o.total_quantity_needed})`).join(', ');
-      const summary = `Fertilizer Formulation Engine for ${acres} acres of ${crop}: Formulated balanced program. Recommended commercial inputs: ${prodNames}.`;
-
-      const uiCards: UICard[] = [{
-        type: 'DIAGNOSIS_CARD',
-        title: `🌱 Fertilizer Schedule for ${crop} (${acres} Acres)`,
-        data: {
-          crop,
-          acres,
-          nutrientRecommendations: result.nutrient_recommendations,
-          schedule: result.schedule,
-          fertilizerOptions: result.fertilizer_options,
-          expertReviewRequired: result.expert_review_required,
-          warnings: result.warnings,
-          modelVersion: result.model_version,
-        },
-      }];
-
-      return { summary, uiCards, rawResult: result };
     },
   },
 
@@ -582,10 +608,11 @@ export const agentTools: AgentTool[] = [
         location: { type: 'string', description: 'Farm location / district' },
         imageBase64: { type: 'string', description: 'Base64-encoded leaf photograph if provided' },
       },
-      required: ['crop_name'],
+      required: [],
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const crop = args.crop_name || context.primaryCrop || 'Paddy';
+      // Never assume a crop: the engine only filters by crop when one is actually known.
+      const crop = args.crop_name || context.primaryCrop || undefined;
       const result = await MLService.predictDisease({
         crop_name: crop,
         farmer_symptoms: args.farmer_symptoms,
@@ -595,7 +622,28 @@ export const agentTools: AgentTool[] = [
         farmerId: context.farmerId,
       });
 
-      const summary = `Crop Diagnostic Engine (Model ${result.model_version}) identifies ${result.disease_name} (${Math.round(result.confidence * 100)}% confidence, Severity: ${result.severity}). Immediate Action: ${result.chemical_treatment || result.organic_treatment}. ${result.limitations_and_disclaimers}`;
+      // The engine declines to guess (no photo, blurry photo, model or service unavailable).
+      // Do not produce a card or name any disease; tell the farmer what to do next.
+      if (result.diagnosis_available === false || result.status === 'no_diagnosis') {
+        const steps = (result.next_steps || []).join(' ');
+        return {
+          summary: `No diagnosis could be made (${result.no_diagnosis_reason || 'UNKNOWN'}). ${result.recommended_verification} ${steps} Do not name a disease or recommend any chemical; advise the farmer to retake the photo or consult an Agricultural Extension Officer.`,
+          rawResult: result,
+          status: 'declined',
+          farmerMessage: `${result.recommended_verification} ${(result.next_steps || []).join(' ')}`.trim(),
+        };
+      }
+
+      const unvalidatedNote = result.validation_status === 'UNVALIDATED_PROTOTYPE'
+        ? ' This is a preliminary, unverified prototype result: say so clearly and ask the farmer to confirm with an Agricultural Extension Officer before spraying anything.'
+        : '';
+      const summary = `Crop Diagnostic Engine (Model ${result.model_version}) suggests ${result.disease_name} (model score ${Math.round(result.confidence * 100)}%, not a guarantee; Severity: ${result.severity}). Suggested treatment: ${result.chemical_treatment || result.organic_treatment}. ${result.limitations_and_disclaimers}${unvalidatedNote}`;
+
+      const farmerMessage = `Possible problem: ${result.disease_name} (model score ${Math.round(result.confidence * 100)}%, severity ${result.severity}). ` +
+        (result.validation_status === 'UNVALIDATED_PROTOTYPE'
+          ? 'This is an early, unverified result. Please confirm with your Agricultural Extension Officer (AEO) or KVK before spraying anything. '
+          : '') +
+        `Suggested treatment: ${String(result.chemical_treatment || result.organic_treatment || 'none given').replace(/\.+$/, '')}.`;
 
       const uiCards: UICard[] = [{
         type: 'DIAGNOSIS_CARD',
@@ -615,17 +663,18 @@ export const agentTools: AgentTool[] = [
           alternatives: result.alternative_possibilities,
           disclaimer: result.limitations_and_disclaimers,
           modelVersion: result.model_version,
+          validationStatus: result.validation_status,
         },
       }];
 
-      return { summary, uiCards, rawResult: result };
+      return { summary, uiCards, rawResult: result, farmerMessage };
     },
   },
 
   // 10. ML Harvest Yield Prediction Regressor
   {
     name: 'ml_predict_yield',
-    description: 'Forecasts potential crop harvest yield in Quintals/Acre and total production using historical district agronomic statistics.',
+    description: 'Forecasts potential crop harvest yield in Quintals/Acre and total production. Requires crop, acreage, district, irrigation type, soil type, seasonal rainfall and fertilizer applied; ask the farmer for any that are missing.',
     parameters: {
       type: 'object',
       properties: {
@@ -636,52 +685,85 @@ export const agentTools: AgentTool[] = [
         soil_type: { type: 'string', description: 'Black Cotton, Red Sandy Loam, Alluvial' },
         seasonal_rainfall_mm: { type: 'number', description: 'Seasonal rainfall in mm' },
         fertilizer_applied_kg_per_acre: { type: 'number', description: 'Fertilizer applied (kg/acre)' },
+        ph: { type: 'number', description: 'Soil pH, if known' },
+        temperature_c: { type: 'number', description: 'Average temperature in Celsius, if known' },
+        season: { type: 'string', description: 'Kharif, Rabi or Zaid, if known' },
       },
-      required: ['crop', 'land_acres'],
+      required: ['crop', 'land_acres', 'district', 'irrigation_type', 'soil_type', 'seasonal_rainfall_mm', 'fertilizer_applied_kg_per_acre'],
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const crop = args.crop || context.primaryCrop || 'Paddy';
-      const acres = args.land_acres || context.landAcres || 1.0;
+      const crop = present(args.crop) ? String(args.crop) : context.primaryCrop;
+      const acres = num(args.land_acres) ?? num(context.landAcres);
+      const district = present(args.district) ? String(args.district) : context.district;
+      const soil = present(args.soil_type) ? String(args.soil_type) : context.soilType;
+      const irrigation = present(args.irrigation_type) ? String(args.irrigation_type) : undefined;
+      const rain = num(args.seasonal_rainfall_mm);
+      const fert = num(args.fertilizer_applied_kg_per_acre);
 
-      const result = await MLService.predictYield({
-        crop,
-        land_acres: acres,
-        district: args.district || context.district || 'Warangal',
-        irrigation_type: args.irrigation_type || 'Borewell',
-        soil_type: args.soil_type || context.soilType || 'Black Cotton (Vertisol)',
-        seasonal_rainfall_mm: args.seasonal_rainfall_mm,
-        fertilizer_applied_kg_per_acre: args.fertilizer_applied_kg_per_acre,
-        farmerId: context.farmerId,
+      const missing: string[] = [];
+      if (!present(crop)) missing.push('crop');
+      if (acres === undefined || acres <= 0) missing.push('field area (acres)');
+      if (!present(district)) missing.push('district');
+      if (!irrigation) missing.push('irrigation type (drip, borewell, canal, rainfed)');
+      if (!present(soil)) missing.push('soil type');
+      if (rain === undefined) missing.push('seasonal rainfall (mm)');
+      if (fert === undefined) missing.push('fertilizer applied (kg per acre)');
+      if (missing.length) return needInputs('Yield estimate', missing);
+
+      const ph = num(args.ph);
+      const temp = num(args.temperature_c);
+      const season = present(args.season) ? String(args.season) : undefined;
+      const assumed: string[] = [];
+      if (ph === undefined) assumed.push('soil pH (typical 7.1)');
+      if (temp === undefined) assumed.push('average temperature (typical 27.5°C)');
+      if (!season) assumed.push('season (Kharif)');
+
+      return withMl('Yield estimate', async () => {
+        const result = await MLService.predictYield({
+          crop: crop as string,
+          land_acres: acres as number,
+          district: district as string,
+          irrigation_type: irrigation,
+          soil_type: soil as string,
+          seasonal_rainfall_mm: rain,
+          fertilizer_applied_kg_per_acre: fert,
+          ph,
+          temperature_c: temp,
+          season,
+          farmerId: context.farmerId,
+        });
+
+        const farmerMessage = `Estimated ${crop}${profileCropNote(args.crop, context)} yield: ${result.estimated_yield_per_acre_quintals} quintals per acre, about ${result.total_estimated_production_quintals} quintals in total (likely range ${result.confidence_interval_90}). This is an estimate, not a guarantee.${assumedForFarmer(assumed)}`;
+        const summary = `Yield Regressor (Model ${result.model_version}) estimates ${result.estimated_yield_per_acre_quintals} Quintals/Acre for ${crop}${profileCropNote(args.crop, context)} in ${result.district} (Total: ${result.total_estimated_production_quintals} Q, 90% range: ${result.confidence_interval_90}). This is a statistical projection, not a guaranteed harvest.${assumedNote(assumed)}`;
+
+        const uiCards: UICard[] = [{
+          type: 'DIAGNOSIS_CARD',
+          title: `🌾 Harvest Yield Projection: ${crop} (${acres} Acres)`,
+          data: {
+            crop,
+            acres,
+            district: result.district,
+            estimatedYieldPerAcre: `${result.estimated_yield_per_acre_quintals} Q/Acre`,
+            totalEstimatedProduction: `${result.total_estimated_production_quintals} Quintals`,
+            confidenceInterval90: result.confidence_interval_90,
+            benchmarkDistrictAverage: `${result.benchmark_district_average_quintals} Q/Acre`,
+            contributingFactors: result.important_contributing_factors,
+            optimizationSuggestions: result.optimization_suggestions,
+            limitations: result.prediction_limitations,
+            assumedInputs: assumed,
+            modelVersion: result.model_version,
+          },
+        }];
+
+        return { summary, uiCards, rawResult: result, farmerMessage };
       });
-
-      const summary = `Yield Regressor (Model ${result.model_version}) estimates ${result.estimated_yield_per_acre_quintals} Quintals/Acre for ${crop} in ${result.district} (Total: ${result.total_estimated_production_quintals} Q, 90% range: ${result.confidence_interval_90}).`;
-
-      const uiCards: UICard[] = [{
-        type: 'DIAGNOSIS_CARD',
-        title: `🌾 Harvest Yield Projection: ${crop} (${acres} Acres)`,
-        data: {
-          crop,
-          acres,
-          district: result.district,
-          estimatedYieldPerAcre: `${result.estimated_yield_per_acre_quintals} Q/Acre`,
-          totalEstimatedProduction: `${result.total_estimated_production_quintals} Quintals`,
-          confidenceInterval90: result.confidence_interval_90,
-          benchmarkDistrictAverage: `${result.benchmark_district_average_quintals} Q/Acre`,
-          contributingFactors: result.important_contributing_factors,
-          optimizationSuggestions: result.optimization_suggestions,
-          limitations: result.prediction_limitations,
-          modelVersion: result.model_version,
-        },
-      }];
-
-      return { summary, uiCards, rawResult: result };
     },
   },
 
   // 11. ML Smart Irrigation Recommendation
   {
     name: 'ml_recommend_irrigation',
-    description: 'Evaluates crop water requirements, soil moisture depletion, and weather forecasts to advise if and how much irrigation is required.',
+    description: 'Evaluates crop water requirements and weather to advise if and how much irrigation is required. Requires crop, growth stage and soil type. Rain forecast and temperature are taken from live weather for the farmer\'s village or district when not given.',
     parameters: {
       type: 'object',
       properties: {
@@ -692,47 +774,90 @@ export const agentTools: AgentTool[] = [
         forecast_rain_48h_mm: { type: 'number', description: 'Upcoming 48-hour rain forecast in mm' },
         irrigation_method: { type: 'string', description: 'Drip, Sprinkler, Flood' },
         land_acres: { type: 'number', description: 'Land acreage' },
+        location: { type: 'string', description: 'Village or district, used to fetch live weather' },
       },
-      required: ['crop'],
+      required: ['crop', 'growth_stage', 'soil_type'],
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const crop = args.crop || context.primaryCrop || 'Cotton';
-      const acres = args.land_acres || context.landAcres || 1.0;
+      const crop = present(args.crop) ? String(args.crop) : context.primaryCrop;
+      const stage = present(args.growth_stage) ? String(args.growth_stage) : undefined;
+      const soil = present(args.soil_type) ? String(args.soil_type) : context.soilType;
 
-      const result = await MLService.recommendIrrigation({
-        crop,
-        growth_stage: args.growth_stage,
-        soil_type: args.soil_type || context.soilType,
-        soil_moisture_pct: args.soil_moisture_pct,
-        forecast_rain_48h_mm: args.forecast_rain_48h_mm,
-        irrigation_method: args.irrigation_method || 'Drip',
-        land_acres: acres,
-        farmerId: context.farmerId,
+      const missing: string[] = [];
+      if (!present(crop)) missing.push('crop');
+      if (!stage) missing.push('crop growth stage (initial, vegetative, flowering, maturity)');
+      if (!present(soil)) missing.push('soil type');
+      if (missing.length) return needInputs('Irrigation advice', missing);
+
+      // Weather inputs: farmer-provided value first, otherwise real live weather, otherwise missing.
+      const live = await liveWeatherFor([args.location, context.village, context.district]);
+      const forecastRain = num(args.forecast_rain_48h_mm) ?? live?.rainNext48hMm;
+      if (forecastRain === undefined) {
+        return needInputs('Irrigation advice', ['expected rain in the next 48 hours (mm), or the village/district so live weather can be fetched'],
+          'Rain forecast is a safety input (waterlogging and wasted water); it must not be assumed to be zero.');
+      }
+      const temp = num(live?.weather.current?.tempC);
+      const humidity = num(live?.weather.current?.humidity);
+      const pastRain = live?.rainPast48hMm;
+      const soilMoisture = num(args.soil_moisture_pct);
+      const method = present(args.irrigation_method) ? String(args.irrigation_method) : undefined;
+      const acres = num(args.land_acres) ?? num(context.landAcres);
+
+      const assumed: string[] = [];
+      if (soilMoisture === undefined) assumed.push('soil moisture (not measured)');
+      if (temp === undefined) assumed.push('temperature (typical 30.5°C)');
+      if (humidity === undefined) assumed.push('humidity (typical 60%)');
+      if (pastRain === undefined) assumed.push('rain in the last 48 hours (assumed none)');
+      if (!method) assumed.push('irrigation method (Drip)');
+      if (acres === undefined) assumed.push('field area (1 acre)');
+
+      return withMl('Irrigation advice', async () => {
+        const result = await MLService.recommendIrrigation({
+          crop: crop as string,
+          growth_stage: stage,
+          soil_type: soil as string,
+          soil_moisture_pct: soilMoisture,
+          temperature_c: temp,
+          humidity_pct: humidity,
+          rainfall_past_48h_mm: pastRain,
+          forecast_rain_48h_mm: forecastRain,
+          farm_location: live ? (live.place.region ? `${live.place.name}, ${live.place.region}` : live.place.name) : undefined,
+          irrigation_method: method,
+          land_acres: acres,
+          farmerId: context.farmerId,
+        });
+
+        const waterReq = result.water_requirement;
+        const farmerMessage = `${crop}${profileCropNote(args.crop, context)}: ` + (result.irrigation_needed
+          ? `Irrigate (${result.urgency} priority): about ${waterReq.litres_per_acre} litres per acre (${waterReq.recommended_runtime_hours} hours of drip). ${result.suggested_timing}`
+          : `No irrigation needed right now. ${result.assessment_summary}`) + assumedForFarmer(assumed);
+        const source = num(args.forecast_rain_48h_mm) !== undefined ? 'farmer-supplied' : 'live weather';
+        const summary = (result.irrigation_needed
+          ? `Irrigation Engine (Model ${result.model_version}): irrigation NEEDED (${result.urgency} priority). Apply ${waterReq.litres_per_acre} litres/acre (${waterReq.recommended_runtime_hours} hrs drip runtime). ${result.suggested_timing}`
+          : `Irrigation Engine (Model ${result.model_version}): no irrigation required at this time. ${result.assessment_summary}${result.rainfall_warnings.length > 0 ? ' Rain alert: ' + result.rainfall_warnings.join(' ') : ''}`)
+          + ` (Crop: ${crop}${profileCropNote(args.crop, context)}. Rain forecast used: ${forecastRain} mm over ~48 h, ${source}.)${assumedNote(assumed)}`;
+
+        const uiCards: UICard[] = [{
+          type: 'DIAGNOSIS_CARD',
+          title: `💧 Smart Irrigation Advisory: ${crop} (${result.urgency} Urgency)`,
+          data: {
+            crop,
+            irrigationNeeded: result.irrigation_needed,
+            urgency: result.urgency,
+            assessmentSummary: result.assessment_summary,
+            waterRequirement: result.water_requirement,
+            suggestedTiming: result.suggested_timing,
+            rainfallWarnings: result.rainfall_warnings,
+            soilWaterBalance: result.soil_water_balance,
+            limitations: result.uncertainty_and_limitations,
+            forecastRain48hMm: forecastRain,
+            assumedInputs: assumed,
+            modelVersion: result.model_version,
+          },
+        }];
+
+        return { summary, uiCards, rawResult: result, farmerMessage };
       });
-
-      const waterReq = result.water_requirement;
-      const summary = result.irrigation_needed
-        ? `Irrigation Engine (Model ${result.model_version}): Irrigation NEEDED (${result.urgency} Priority). Apply ${waterReq.litres_per_acre} Litres/acre (${waterReq.recommended_runtime_hours} hrs drip runtime). ${result.suggested_timing}`
-        : `Irrigation Engine (Model ${result.model_version}): No irrigation required at this time. ${result.assessment_summary}${result.rainfall_warnings.length > 0 ? ' Rain alert: ' + result.rainfall_warnings.join(' ') : ''}`;
-
-      const uiCards: UICard[] = [{
-        type: 'DIAGNOSIS_CARD',
-        title: `💧 Smart Irrigation Advisory: ${crop} (${result.urgency} Urgency)`,
-        data: {
-          crop,
-          irrigationNeeded: result.irrigation_needed,
-          urgency: result.urgency,
-          assessmentSummary: result.assessment_summary,
-          waterRequirement: result.water_requirement,
-          suggestedTiming: result.suggested_timing,
-          rainfallWarnings: result.rainfall_warnings,
-          soilWaterBalance: result.soil_water_balance,
-          limitations: result.uncertainty_and_limitations,
-          modelVersion: result.model_version,
-        },
-      }];
-
-      return { summary, uiCards, rawResult: result };
     },
   },
 

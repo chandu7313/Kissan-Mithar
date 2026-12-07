@@ -98,6 +98,8 @@ class FertilizerRecommendRequest(BaseModel):
 class FertilizerRecommendResponse(BaseModel):
     status: str = "success"
     model_version: str = "v1.0.0"
+    soil_test_supplied: bool = Field(True, description="False when N, P, K and pH were not all supplied: doses are then general (GRD), not field-adjusted")
+    supported_crops: Optional[List[str]] = Field(None, description="Set when status is 'unsupported_crop': the crops KM 360 has doses for")
     soil_summary: Dict[str, Any] = Field(..., description="Comprehensive soil nutrient assessment")
     potential_deficiencies: List[Dict[str, Any]] = Field(default_factory=list)
     nutrient_recommendations: List[Dict[str, Any]] = Field(default_factory=list, description="STCR adjusted elemental NPK requirements")
@@ -139,8 +141,13 @@ class AlternativeDisease(BaseModel):
     causal: Optional[str] = None
 
 class DiseasePredictResponse(BaseModel):
+    # "success" = a (preliminary) diagnosis is present; "no_diagnosis" = the engine declined to guess.
     status: str = "success"
+    diagnosis_available: bool = True
+    no_diagnosis_reason: Optional[str] = None
     model_version: str = "v1.0.0"
+    # UNVALIDATED_PROTOTYPE until the model is evaluated on real field photographs.
+    validation_status: str = "UNVALIDATED_PROTOTYPE"
     predicted_condition: str
     disease_name: str
     crop: str
@@ -150,6 +157,7 @@ class DiseasePredictResponse(BaseModel):
     alternative_possibilities: List[AlternativeDisease] = Field(default_factory=list)
     visible_observations: List[str] = Field(default_factory=list)
     recommended_verification: str
+    next_steps: List[str] = Field(default_factory=list)
     expert_escalation_status: bool = False
     chemical_treatment: str
     organic_treatment: str

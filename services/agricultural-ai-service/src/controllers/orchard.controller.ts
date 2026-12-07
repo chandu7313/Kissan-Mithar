@@ -2,23 +2,37 @@ import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../types/index.js';
 import { OrchardService } from '../services/orchard.service.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { callerFarmerId } from '../middleware/auth.js';
+
+const isStaff = (req: AuthenticatedRequest): boolean => req.user?.role === 'ADMIN' || req.user?.role === 'EXPERT';
+
+/** `page` (>= 1) and `limit` (1..200, default 100) from the query string. */
+const pageParams = (req: AuthenticatedRequest) => {
+  const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+  const limit = Math.min(200, Math.max(1, Math.floor(Number(req.query.limit)) || 100));
+  return { page, limit };
+};
 
 export class OrchardController {
   static async create(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
-      const farmerId = req.user?.farmerId || req.user?.userId;
+      // Surveys belong to farmers; a staff account has no farmer profile to file one under.
+      const farmerId = callerFarmerId(req);
       if (!farmerId) {
-        throw new AppError('Farmer ID required to submit survey', 400);
+        throw new AppError('Only signed-in farmers can submit a survey', 403);
       }
 
-      const request = await OrchardService.createRequest({
+      const { request, created } = await OrchardService.createRequest({
         ...req.body,
         farmerId,
       });
 
-      res.status(201).json({
+      // 201 for a new request, 200 when this exact submission was already received (retry / double tap).
+      if (!created) res.setHeader('Idempotent-Replay', 'true');
+      res.status(created ? 201 : 200).json({
         success: true,
-        message: 'Orchard survey submitted successfully',
+        message: created ? 'Orchard survey submitted successfully' : 'Orchard survey was already received',
+        ...(created ? {} : { idempotentReplay: true }),
         data: request,
       });
     } catch (error) {
@@ -26,28 +40,39 @@ export class OrchardController {
     }
   }
 
+  /** Staff worklist, or a farmer's own requests. A farmer can never see anyone else's. */
   static async list(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
-      const role = req.user?.role;
-      let farmerId = role === 'FARMER' ? req.user?.farmerId : undefined;
-      let expertId = role === 'EXPERT' ? req.user?.expertId : undefined;
       const status = req.query.status as any;
+      const { page, limit } = pageParams(req);
 
-      if (req.query.viewAsExpert === 'true') {
-        farmerId = undefined;
-        expertId = undefined;
+      let farmerId: string | undefined;
+      let expertId: string | undefined;
+      if (isStaff(req)) {
+        expertId = req.user?.role === 'EXPERT' && req.query.viewAsExpert !== 'true' ? req.user?.expertId : undefined;
+      } else {
+        farmerId = callerFarmerId(req) ?? undefined;
+        if (!farmerId) throw new AppError('Forbidden', 403);
       }
 
-      const requests = await OrchardService.getRequests({
-        farmerId,
-        expertId,
-        status,
-      });
+      const result = await OrchardService.getRequests({ farmerId, expertId, status, page, limit });
+      res.status(200).json({ success: true, data: result.items, pagination: result.pagination });
+    } catch (error) {
+      next(error);
+    }
+  }
 
-      res.status(200).json({
-        success: true,
-        data: requests,
-      });
+  /** The caller's own requests only (staff have none). */
+  static async listMine(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { page, limit } = pageParams(req);
+      const farmerId = callerFarmerId(req);
+      if (!farmerId) {
+        res.status(200).json({ success: true, data: [], pagination: { page, limit, total: 0, hasMore: false } });
+        return;
+      }
+      const result = await OrchardService.getRequests({ farmerId, status: req.query.status as any, page, limit });
+      res.status(200).json({ success: true, data: result.items, pagination: result.pagination });
     } catch (error) {
       next(error);
     }
@@ -57,6 +82,11 @@ export class OrchardController {
     try {
       const { id } = req.params;
       const request = await OrchardService.getRequestById(id);
+
+      // A farmer may only read their own request. 404, not 403, so ids cannot be probed.
+      if (!isStaff(req) && request.farmerId !== callerFarmerId(req)) {
+        throw new AppError('Orchard request not found', 404);
+      }
 
       res.status(200).json({
         success: true,

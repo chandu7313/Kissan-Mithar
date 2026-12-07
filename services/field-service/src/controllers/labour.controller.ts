@@ -15,28 +15,19 @@ export class LabourController {
       if (isStaff && !req.body.farmerId) throw new AppError('Choose the farmer this request is for (farmerId).', 400);
       let farmerId = isStaff ? req.body.farmerId : req.user?.farmerId || req.user?.userId || req.body.farmerId;
 
-      // If farmerId is not directly found, attempt lookup by phone or fallback to first farmer
-      if (!farmerId) {
-        if (req.body.phoneNumber) {
-          const farmer = await prisma.farmer.findUnique({
-            where: { phoneNumber: req.body.phoneNumber },
-          });
-          if (farmer) {
-            farmerId = farmer.id;
-          }
+      // If farmerId is not directly found, look the farmer up by registered phone number.
+      if (!farmerId && req.body.phoneNumber) {
+        const farmer = await prisma.farmer.findUnique({
+          where: { phoneNumber: req.body.phoneNumber },
+        });
+        if (farmer) {
+          farmerId = farmer.id;
         }
       }
 
-      // If still missing, check if any registered farmer exists or throw
+      // Never attribute a request to an arbitrary farmer: without an identified farmer it is rejected.
       if (!farmerId) {
-        const firstFarmer = await prisma.farmer.findFirst({
-          select: { id: true },
-        });
-        if (firstFarmer) {
-          farmerId = firstFarmer.id;
-        } else {
-          throw new AppError('Farmer ID or valid farmer authentication required to submit request', 400);
-        }
+        throw new AppError('Sign in as a farmer, or provide a registered phoneNumber or farmerId, to submit a labour request.', 400);
       }
 
       const request = await LabourService.createRequest({

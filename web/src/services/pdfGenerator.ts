@@ -43,9 +43,9 @@ export class PdfGenerator {
 
     const farmerInfo = [
       ['Farmer Name', request.farmer?.name || 'Ramesh Patel', 'Phone', request.farmer?.phoneNumber || '+91 98765 43210'],
-      ['Location', `${request.gps.village || 'Khed'}, ${request.gps.district || 'Pune'}, ${request.gps.state || 'MH'}`, 'GPS Coordinates', `${request.gps.latitude.toFixed(4)}° N, ${request.gps.longitude.toFixed(4)}° E`],
-      ['Total Area', request.landDetails.size || '2.5 Acres', 'Soil Classification', request.landDetails.soilType || 'Red Loamy Soil'],
-      ['Water Sources', request.landDetails.waterSources.join(', ') || 'Borewell', 'Drip / Power', `${request.landDetails.drip ? 'Drip Ready' : 'Needed'} / ${request.landDetails.electricity ? '3-Phase Power' : 'No Power'}`],
+      ['Location', [request.gps.village, request.gps.district, request.gps.state].filter(Boolean).join(', ') || 'Not stated', 'GPS Coordinates', `${request.gps.latitude.toFixed(4)}° N, ${request.gps.longitude.toFixed(4)}° E`],
+      ['Total Area', request.landDetails.size || '2.5 Acres', 'Soil Classification', request.landDetails.soilType || 'Not stated'],
+      ['Water Sources', request.landDetails.waterSources.join(', ') || 'Not stated', 'Drip / Power', `${request.landDetails.drip === undefined ? 'Not stated' : request.landDetails.drip ? 'Drip Ready' : 'Needed'} / ${request.landDetails.electricity === undefined ? 'Not stated' : request.landDetails.electricity ? '3-Phase Power' : 'No Power'}`],
     ];
 
     autoTable(doc, {

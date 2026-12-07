@@ -6,7 +6,7 @@ from app.schemas.ml_schemas import (
     SoilAnalyzeRequest, SoilAnalyzeResponse,
     FertilizerRecommendRequest, FertilizerRecommendResponse,
     FertilizerRecommendationRequest, FertilizerRecommendationResponse,
-    DiseasePredictResponse, PlantDiseaseResponse,
+    DiseasePredictResponse,
     YieldPredictRequest, YieldPredictResponse,
     YieldPredictionRequest, YieldPredictionResponse,
     IrrigationRecommendRequest, IrrigationRecommendResponse,
@@ -16,7 +16,6 @@ from app.inference.crop_model import CropRecommendationModel
 from app.inference.fertilizer_model import FertilizerRecommendationModel
 from app.inference.soil_fertilizer_engine import SoilFertilizerEngine
 from app.inference.crop_disease_engine import CropDiseaseEngine
-from app.inference.disease_model import PlantDiseaseDetectionModel
 from app.inference.crop_yield_engine import CropYieldEngine
 from app.inference.yield_model import YieldPredictionModel
 from app.inference.smart_irrigation_engine import SmartIrrigationEngine
@@ -109,15 +108,18 @@ async def recommend_fertilizer(payload: FertilizerRecommendationRequest):
     """
     Evaluates soil nutrient deficits and computes stage-wise commercial brand applications.
     """
-    result = FertilizerRecommendationModel.evaluate(
-        crop_type=payload.crop_type,
-        soil_type=payload.soil_type,
-        land_acres=payload.land_acres,
-        measured_n=payload.measured_n,
-        measured_p=payload.measured_p,
-        measured_k=payload.measured_k,
-        growth_stage=payload.growth_stage or "Vegetative"
-    )
+    try:
+        result = FertilizerRecommendationModel.evaluate(
+            crop_type=payload.crop_type,
+            soil_type=payload.soil_type,
+            land_acres=payload.land_acres,
+            measured_n=payload.measured_n,
+            measured_p=payload.measured_p,
+            measured_k=payload.measured_k,
+            growth_stage=payload.growth_stage or "Vegetative"
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     return FertilizerRecommendationResponse(**result)
 
 @router.post("/disease/predict", response_model=DiseasePredictResponse)
@@ -138,7 +140,7 @@ async def predict_crop_disease(
     if file:
         image_bytes = await file.read()
 
-    crop_target = crop_name or crop_hint or "paddy"
+    crop_target = crop_name or crop_hint  # never assume a crop
     result = CropDiseaseEngine.predict_disease(
         image_bytes=image_bytes,
         crop_hint=crop_target,
@@ -148,20 +150,16 @@ async def predict_crop_disease(
     )
     return DiseasePredictResponse(**result)
 
-@router.post("/disease-detection", response_model=PlantDiseaseResponse)
-async def detect_disease(
-    file: Optional[UploadFile] = File(None),
-    crop_hint: Optional[str] = Form("paddy")
-):
+@router.post("/disease-detection", response_model=None, deprecated=True)
+async def detect_disease_legacy():
     """
-    Classifies crop leaf lesions from uploaded images and provides CIBRC-registered treatment plans.
+    Retired. The previous implementation ignored the uploaded image and returned a fixed disease
+    with a hard-coded confidence chosen from the crop name only. Use POST /ml/disease/predict.
     """
-    image_bytes = b""
-    if file:
-        image_bytes = await file.read()
-    
-    result = PlantDiseaseDetectionModel.diagnose_image(image_bytes, crop_hint or "paddy")
-    return PlantDiseaseResponse(**result)
+    raise HTTPException(
+        status_code=410,
+        detail="This endpoint was retired because it did not analyse the image. Use POST /ml/disease/predict.",
+    )
 
 @router.post("/yield/predict", response_model=YieldPredictResponse)
 async def predict_crop_yield(payload: YieldPredictRequest):

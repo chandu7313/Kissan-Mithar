@@ -118,7 +118,7 @@ export const createApp = (): Express => {
               machineryType,
               status: 'UNAVAILABLE',
               availableUnits: 0,
-              message: `No ${machineryType} is currently listed as available${village ? ` near ${village}` : ''}. Our field team will follow up.`,
+              message: `No ${machineryType} is currently listed as available${village ? ` near ${village}` : ''}.`,
             },
       });
     } catch (err) {

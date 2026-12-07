@@ -1,0 +1,175 @@
+/**
+ * Orchestrator behaviour: conversation history, the tool-result second pass, and honest replies when
+ * a tool has nothing to give. Prisma and the LLM are stubbed; no network or database is used.
+ *
+ * Run: DATABASE_URL=postgresql://x:x@127.0.0.1:1/x npm run test:orchestrator
+ */
+process.env.GEMINI_API_KEY = '';
+process.env.MARKETPLACE_SERVICE_URL = '';
+process.env.FIELD_SERVICE_URL = '';
+process.env.ML_SERVICE_URL = 'http://127.0.0.1:1';
+
+async function main() {
+  const { prisma } = await import('../src/config/db.js');
+  const { OrchestratorService } = await import('../src/services/ai/orchestrator.service.js');
+  const { counterGet } = await import('../src/config/redis.js');
+  const { dayKey } = await import('../src/services/ai/limits.service.js');
+
+  const patch = (target: any, name: string, fn: any) =>
+    Object.defineProperty(target, name, { value: fn, configurable: true, writable: true });
+
+  // ---- in-memory conversation store ----
+  const sessions = new Map<string, any>();
+  const messages: any[] = [];
+  let findManyArgs: any = null;
+  patch(prisma.farmer, 'findUnique', async () => null);
+  patch(prisma.conversationSession, 'findUnique', async ({ where }: any) => sessions.get(where.id) ?? null);
+  patch(prisma.conversationSession, 'create', async ({ data }: any) => {
+    const row = { id: `s${sessions.size + 1}`, ...data };
+    sessions.set(row.id, row);
+    return row;
+  });
+  patch(prisma.chatMessage, 'create', async ({ data }: any) => {
+    const row = { id: `m${messages.length + 1}`, createdAt: new Date(messages.length), ...data };
+    messages.push(row);
+    return row;
+  });
+  patch(prisma.chatMessage, 'findMany', async (args: any) => {
+    findManyArgs = args;
+    const all = messages.filter((m) => m.sessionId === args.where.sessionId);
+    const ordered = [...all].sort((a, b) => (args.orderBy?.createdAt === 'desc' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt));
+    return ordered.slice(0, args.take ?? ordered.length).map((m) => ({ sender: m.sender, text: m.text }));
+  });
+
+  // ---- stub LLM that records every call ----
+  const calls: Array<{ messages: any[]; tools: any; system?: string }> = [];
+  let script: Array<{ content: string; toolCalls?: any[]; tokensUsed?: number } | Error> = [];
+  const stubLlm = {
+    isAvailable: () => true,
+    generateResponse: async (msgs: any[], tools: any, system?: string) => {
+      calls.push({ messages: JSON.parse(JSON.stringify(msgs)), tools, system });
+      const next = script.shift();
+      if (!next) throw new Error('script exhausted');
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  };
+  const original = (OrchestratorService as any).geminiProvider;
+  const useLlm = (on: boolean) => ((OrchestratorService as any).geminiProvider = on ? stubLlm : original);
+
+  let passed = 0, failed = 0;
+  const assert = (cond: boolean, name: string, detail?: any) => {
+    if (cond) { console.log(`✅ PASS: ${name}`); passed++; }
+    else { console.error(`❌ FAIL: ${name}`, detail ?? ''); failed++; }
+  };
+  const chat = (message: string, sessionId?: string, farmerId = 'farmer-1') =>
+    OrchestratorService.processMessage({ farmerId, sessionId, message, languageCode: 'en', channel: 'APP' } as any);
+  const day = dayKey();
+  const run = Date.now().toString(36);
+
+  // ---- 1. history ----
+  useLlm(true);
+  script = [{ content: 'Paddy needs water.', tokensUsed: 100 }];
+  const t1 = await chat('How much water for paddy?', undefined, `h-${run}`);
+  assert(calls.at(-1)!.messages.length === 1, 'first turn of a new conversation sends only the current message', calls.at(-1)!.messages);
+  assert(/You are "KM 360"/.test(calls.at(-1)!.system || ''), 'the model is told the assistant\'s name is KM 360', calls.at(-1)!.system?.slice(0, 80));
+
+  script = [{ content: 'About 5 cm standing water.', tokensUsed: 120 }];
+  const t2 = await chat('And at flowering?', t1.sessionId, `h-${run}`);
+  const m2 = calls.at(-1)!.messages;
+  assert(m2.length === 3 && m2[0].role === 'user' && m2[1].role === 'assistant' && m2[2].role === 'user', 'second turn sends earlier user/assistant turns plus the new message, alternating', m2);
+  assert(m2[0].content === 'How much water for paddy?' && m2[1].content === 'Paddy needs water.' && m2[2].content === 'And at flowering?', 'history is in order and the current message is not duplicated', m2);
+  assert(findManyArgs?.take === OrchestratorService.HISTORY_MESSAGES, 'history query is capped', findManyArgs);
+
+  // alternation repair: two user messages in a row (an earlier turn never got an answer)
+  const stuck = `stuck-${run}`;
+  sessions.set('sx', { id: 'sx', farmerId: stuck });
+  let t = 0;
+  for (const [sender, text] of [['ASSISTANT', 'stale greeting'], ['USER', 'first q'], ['USER', 'second q'], ['ASSISTANT', 'ans']] as const) {
+    messages.push({ id: `x${t}`, sessionId: 'sx', sender, text, createdAt: new Date(1000 + t++) });
+  }
+  script = [{ content: 'ok' }];
+  await chat('third q', 'sx', stuck);
+  const mx = calls.at(-1)!.messages;
+  assert(mx[0].role === 'user' && mx.every((m, i) => i === 0 || m.role !== mx[i - 1].role), 'leading assistant turn dropped and consecutive turns merged so roles strictly alternate', mx);
+
+  // long messages are truncated
+  sessions.set('sl', { id: 'sl', farmerId: stuck });
+  messages.push({ id: 'l1', sessionId: 'sl', sender: 'USER', text: 'x'.repeat(5000), createdAt: new Date(5000) });
+  messages.push({ id: 'l2', sessionId: 'sl', sender: 'ASSISTANT', text: 'y'.repeat(5000), createdAt: new Date(5001) });
+  script = [{ content: 'ok' }];
+  await chat('next', 'sl', stuck);
+  assert(calls.at(-1)!.messages.slice(0, 2).every((m) => m.content.length <= OrchestratorService.HISTORY_CHARS), 'each history message is truncated to bound token cost');
+
+  // guests have no history
+  script = [{ content: 'hi' }];
+  await chat('hello', undefined, 'guest');
+  assert(calls.at(-1)!.messages.length === 1, 'guest turn sends no history');
+
+  // ---- 2. tool-result second pass ----
+  const farmer = `tool-${run}`;
+  script = [
+    { content: '', toolCalls: [{ name: 'ml_predict_yield', arguments: { crop: 'Paddy', land_acres: 3 } }], tokensUsed: 200 },
+    { content: 'To estimate your yield I need your district, irrigation type, soil type, rainfall and fertilizer used.', tokensUsed: 300 },
+  ];
+  const before = await counterGet(`ai:tokens:${day}:f:${farmer}`);
+  const r = await chat('What yield can I expect?', undefined, farmer);
+  assert(calls.length >= 2 && calls.at(-1)!.tools === undefined, 'a second model call is made without tools after a tool ran');
+  const secondUser = calls.at(-1)!.messages.at(-1).content as string;
+  assert(/ml_predict_yield \[needs_input\]/.test(secondUser) && /district/.test(secondUser), 'the tool result (including what is missing) is given to the model', secondUser);
+  assert(/Do not call tools/.test(secondUser), 'second pass tells the model not to call tools');
+  assert(r.reply.startsWith('To estimate your yield'), 'the reply comes from the second pass, so the farmer is told what is missing', r.reply);
+  assert((await counterGet(`ai:tokens:${day}:f:${farmer}`)) - before === 500, 'tokens from BOTH model calls are billed (200 + 300)');
+  assert(r.uiCards.length === 0 && r.toolCallsExecuted[0] === 'ml_predict_yield', 'no card is shown when the tool needed more input');
+
+  // no tool => no second call
+  script = [{ content: 'Just advice.' }];
+  const n = calls.length;
+  await chat('Tell me about crop rotation', undefined, farmer);
+  assert(calls.length === n + 1, 'a turn with no tool call uses a single model call');
+
+  // second pass failure falls back to the tool's plain message
+  script = [
+    { content: '', toolCalls: [{ name: 'ml_predict_yield', arguments: { crop: 'Paddy' } }] },
+    new Error('LLM down'),
+  ];
+  const f = await chat('yield?', undefined, farmer);
+  assert(/I need a few details first/.test(f.reply), 'if the second pass fails the farmer still gets the tool\'s plain message', f.reply);
+
+  // a throwing tool does not break the turn
+  const realTool = (await import('../src/services/ai/tools/registry.js')).agentTools.find((x) => x.name === 'get_mandi_prices')!;
+  const realExec = realTool.execute;
+  realTool.execute = async () => { throw new Error('boom'); };
+  script = [
+    { content: '', toolCalls: [{ name: 'get_mandi_prices', arguments: { commodity: 'Cotton' } }] },
+    { content: 'Prices are unavailable right now.' },
+  ];
+  const boom = await chat('cotton price?', undefined, farmer);
+  realTool.execute = realExec;
+  assert(boom.reply === 'Prices are unavailable right now.' && /unavailable/.test(calls.at(-1)!.messages.at(-1).content), 'a tool that throws is reported to the model as unavailable instead of failing the request');
+
+  // ---- 3. intent auto-run and the mock (offline) path ----
+  useLlm(false);
+  const mock = await chat('what is the mandi price today', undefined, farmer);
+  assert(/which crop/.test(mock.reply) && mock.uiCards.length === 0, 'offline path: with no crop known it asks which crop instead of showing placeholder prices', mock.reply);
+
+  const mockNoData = await chat('cotton mandi price', undefined, farmer);
+  assert(/do not have current mandi prices for cotton/i.test(mockNoData.reply) && mockNoData.uiCards.length === 0, 'offline path: a crop with no price data gets an honest "no data" message, not a placeholder reply', mockNoData.reply);
+
+  const mockLabour = await chat('I need labour', undefined, farmer);
+  assert(/details first/.test(mockLabour.reply) && !/Connecting/.test(mockLabour.reply), 'offline path: labour asks for task and head-count instead of "Connecting with coordinators…"', mockLabour.reply);
+
+  const yellow = await chat('my leaves are yellow', undefined, farmer);
+  assert(!/urea|blitox|కిలోల|గ్రాములు/i.test(yellow.reply) && /AEO/.test(yellow.reply), 'offline path gives no diagnosis or dose for yellow leaves', yellow.reply);
+
+  // ---- 4. intent: crop names match whole words only ----
+  const { IntentService } = await import('../src/services/ai/intent.service.js');
+  assert(IntentService.classifyIntent('what is the price today').extractedEntities.crop === undefined, '"price" is not read as the crop "rice"');
+  assert(IntentService.classifyIntent('rice price today').extractedEntities.crop === 'rice', 'a real mention of rice is still detected');
+  assert(IntentService.classifyIntent('Cotton rate in Gadwal').extractedEntities.crop === 'cotton', 'a capitalised crop name is still detected');
+
+  console.log(`\n📊 Orchestrator tests: ${passed} passed, ${failed} failed`);
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });

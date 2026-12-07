@@ -55,7 +55,7 @@ export const RequestDetailPage: React.FC<Props> = ({
     phoneNumber: request.farmer?.phoneNumber || '',
     village: request.gps.village || '',
     district: request.gps.district || '',
-    state: request.gps.state || 'Maharashtra',
+    state: request.gps.state || '',
     landSize: request.landDetails.size || '',
     soilType: request.landDetails.soilType || '',
     waterSources: request.landDetails.waterSources?.join(', ') || '',
@@ -91,7 +91,7 @@ export const RequestDetailPage: React.FC<Props> = ({
       phoneNumber: request.farmer?.phoneNumber || '',
       village: request.gps.village || '',
       district: request.gps.district || '',
-      state: request.gps.state || 'Maharashtra',
+      state: request.gps.state || '',
       landSize: request.landDetails.size || '',
       soilType: request.landDetails.soilType || '',
       waterSources: request.landDetails.waterSources?.join(', ') || '',
@@ -344,14 +344,16 @@ export const RequestDetailPage: React.FC<Props> = ({
                   </div>
                 ) : (
                   <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.375rem', flexWrap: 'wrap' }}>
+                    {/* undefined = the farmer was not asked / did not answer; that is not the same as "no" */}
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                      {request.landDetails.drip ? <Droplets size={13} color="#0284c7" /> : <XCircle size={13} color="#dc2626" />}
-                      {request.landDetails.drip ? 'Drip installed' : 'No drip yet'}
+                      {request.landDetails.drip === true && <Droplets size={13} color="#0284c7" />}
+                      {request.landDetails.drip === false && <XCircle size={13} color="#dc2626" />}
+                      {request.landDetails.drip === undefined ? 'Drip: not stated' : request.landDetails.drip ? 'Drip installed' : 'No drip yet'}
                     </span>
                     <span>·</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                      {request.landDetails.electricity ? <Zap size={13} color="#eab308" /> : null}
-                      {request.landDetails.electricity ? '3-Phase Power' : 'No power'}
+                      {request.landDetails.electricity === true && <Zap size={13} color="#eab308" />}
+                      {request.landDetails.electricity === undefined ? 'Power: not stated' : request.landDetails.electricity ? '3-Phase Power' : 'No power'}
                     </span>
                   </div>
                 )}

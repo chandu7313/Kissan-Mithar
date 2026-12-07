@@ -9,7 +9,14 @@
     "postinstall": "prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
-    "test": "tsx test/agricultural-ai.test.ts"
+    "test": "tsx test/agricultural-ai.test.ts",
+    "test:tools": "tsx test/tools.test.ts",
+    "test:sessions": "tsx test/sessions.test.ts",
+    "test:limits": "tsx test/limits.test.ts",
+    "test:orchestrator": "tsx test/orchestrator.test.ts",
+    "test:weather-audit": "tsx test/weather-audit.test.ts",
+    "test:orchard": "tsx test/orchard.test.ts",
+    "test:km360-chat": "tsx test/km360-chat.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",

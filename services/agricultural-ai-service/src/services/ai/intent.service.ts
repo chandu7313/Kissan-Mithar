@@ -53,7 +53,8 @@ export class IntentService {
     // Check for crop mentions
     const crops = ['paddy', 'cotton', 'chilli', 'tomato', 'mango', 'groundnut', 'maize', 'rice', 'wheat', 'vari', 'pratti', 'mirapa'];
     for (const crop of crops) {
-      if (lower.includes(crop)) {
+      // Whole words only: a plain substring test matched "rice" inside "price" and "vari" inside "various".
+      if (new RegExp(`(^|[^a-z])${crop}($|[^a-z])`).test(lower)) {
         entities.crop = crop;
         break;
       }

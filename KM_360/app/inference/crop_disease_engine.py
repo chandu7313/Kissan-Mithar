@@ -15,7 +15,11 @@ import joblib
 
 class CropDiseaseEngine:
     """
-    Production-grade Crop Disease Diagnostic Vision Classifier.
+    Crop Disease Diagnostic Classifier (UNVALIDATED PROTOTYPE).
+
+    Uses 8 hand-computed colour statistics (not a CNN) fed to a Random Forest that was trained on
+    generated feature distributions, not on field photographs. It declines to diagnose rather than
+    guess, and every diagnosis it does return is escalated to an expert. See MODEL_EVALUATION.md.
     """
     _model_pipeline = None
 
@@ -310,6 +314,63 @@ class CropDiseaseEngine:
 
         return features, meta, warnings
 
+    # Photo-taking guidance returned whenever the engine declines to diagnose.
+    PHOTO_GUIDANCE = [
+        "Take the photo in bright daylight, with the affected leaf filling most of the frame.",
+        "Hold the phone steady and tap to focus; avoid shadows and wet or dusty leaves.",
+        "Photograph both the upper and the underside of one affected leaf, plus one wider shot of the plant.",
+        "If symptoms are spreading, show fresh leaves to the nearest Agricultural Extension Officer (AEO) or KVK.",
+    ]
+
+    MODEL_VERSION = "v1.0.0"
+    # The shipped classifier was trained on generated colour-feature data, not on field photographs.
+    # See MODEL_EVALUATION.md. Its confidence is NOT a calibrated probability of being correct.
+    VALIDATION_STATUS = "UNVALIDATED_PROTOTYPE"
+
+    DISCLAIMER = (
+        "DISCLAIMER: This is an AI-assisted preliminary assessment based on visual leaf lesions. "
+        "Under the Insecticides Act 1968, always cross-verify symptoms in the field and consult the nearest "
+        "Krishi Vigyan Kendra (KVK) or Agricultural Extension Officer (AEO) before applying chemical pesticides."
+    )
+
+    @classmethod
+    def _no_diagnosis(
+        cls,
+        reason: str,
+        message: str,
+        crop_hint: Optional[str],
+        warnings: List[str],
+        meta: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Honest "cannot diagnose" result. Never names a disease, never gives a confidence,
+        never prescribes a chemical. Always routes the farmer to retake the photo or to an expert.
+        """
+        return {
+            "status": "no_diagnosis",
+            "diagnosis_available": False,
+            "no_diagnosis_reason": reason,
+            "model_version": cls.MODEL_VERSION,
+            "validation_status": cls.VALIDATION_STATUS,
+            "predicted_condition": "Unable to diagnose",
+            "disease_name": "Unable to diagnose",
+            "crop": (crop_hint or "").strip().title() or "Unknown",
+            "causal_organism": "Unknown",
+            "confidence": 0.0,
+            "severity": "UNKNOWN",
+            "alternative_possibilities": [],
+            "visible_observations": [],
+            "recommended_verification": message,
+            "next_steps": list(cls.PHOTO_GUIDANCE),
+            "expert_escalation_status": True,
+            "chemical_treatment": "",
+            "organic_treatment": "",
+            "preventative_measures": "",
+            "image_quality_metadata": meta,
+            "limitations_and_disclaimers": cls.DISCLAIMER,
+            "warnings": warnings,
+        }
+
     @classmethod
     def predict_disease(
         cls,
@@ -320,100 +381,103 @@ class CropDiseaseEngine:
         location: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Diagnoses crop photograph, evaluates prediction uncertainty, and generates
-        actionable agronomic advisory with verified CIBRC chemical & organic prescriptions.
+        Diagnoses a crop photograph and returns advisory content from the clinical knowledge base.
+
+        The engine declines to diagnose (status "no_diagnosis") instead of guessing when:
+          * no usable photograph is supplied (symptom text alone is not enough),
+          * the photograph cannot be decoded or is too blurry,
+          * the classifier artefact is unavailable.
+        A successful result is always marked as an unvalidated prototype and escalated to an expert.
         """
-        crop_str = (crop_hint or "paddy").strip().lower()
-        warnings = []
-        expert_escalation = False
+        # Only filter predictions by crop when the crop is actually known.
+        crop_str = (crop_hint or "").strip().lower()
+        warnings: List[str] = []
 
-        # If image bytes are missing or empty
         if not image_bytes or len(image_bytes) < 100:
-            # Agronomic fallback based on symptoms and crop hint
-            warnings.append("No photograph provided; diagnosis generated via farmer symptom profile.")
-            expert_escalation = True
-            
-            # Map crop to most prevalent regional disease in Deccan plateau
-            if "cotton" in crop_str:
-                predicted_key = "cotton_leaf_curl_virus"
-            elif "chilli" in crop_str or "mirapa" in crop_str:
-                predicted_key = "chilli_leaf_curl"
-            elif "maize" in crop_str:
-                predicted_key = "maize_fall_armyworm"
-            elif "groundnut" in crop_str:
-                predicted_key = "groundnut_tikka_leaf_spot"
-            else:
-                predicted_key = "paddy_bacterial_leaf_blight"
+            return cls._no_diagnosis(
+                "NO_IMAGE",
+                "A clear photograph of the affected leaf is needed. Symptom description alone cannot be used to name a disease.",
+                crop_hint,
+                ["No photograph provided; no diagnosis was made."],
+                {"quality": "No image"},
+            )
 
-            confidence = 0.72
-            knowledge = cls.CLINICAL_KNOWLEDGE_BASE[predicted_key]
-            alternatives = [
-                {"condition": "Nutrient Deficiency Chlorosis", "confidence": 0.20, "causal": "Physiological"},
-                {"condition": "Healthy Tissue", "confidence": 0.08, "causal": "Healthy"}
-            ]
-            meta = {"quality": "No Image (Symptom-based inference)"}
+        features, meta, img_warnings = cls._validate_image_and_extract_features(image_bytes)
+        warnings.extend(img_warnings)
 
-        else:
-            features, meta, img_warnings = cls._validate_image_and_extract_features(image_bytes)
-            warnings.extend(img_warnings)
+        if features is None:
+            return cls._no_diagnosis(
+                "IMAGE_UNREADABLE",
+                "The photograph could not be read. Please upload a JPEG or PNG photo taken in daylight.",
+                crop_hint,
+                warnings,
+                meta,
+            )
 
-            if features is None:
-                # Decoding error fallback
-                expert_escalation = True
-                predicted_key = "paddy_bacterial_leaf_blight"
-                confidence = 0.50
-                knowledge = cls.CLINICAL_KNOWLEDGE_BASE[predicted_key]
-                alternatives = []
-            else:
-                model = cls._load_model()
-                if model is not None:
-                    probs = model.predict_proba([features])[0]
-                    classes = model.classes_
-                    top_indices = np.argsort(probs)[::-1]
+        if meta.get("is_blurry"):
+            return cls._no_diagnosis(
+                "IMAGE_TOO_BLURRY",
+                "The photograph is blurry or out of focus. Please retake it in bright daylight.",
+                crop_hint,
+                warnings,
+                meta,
+            )
 
-                    # Contextual crop alignment
-                    crop_matched_indices = [
-                        idx for idx in top_indices
-                        if crop_str in classes[idx] or (classes[idx] == "healthy_crop_tissue")
-                    ]
-                    
-                    if crop_matched_indices:
-                        best_idx = crop_matched_indices[0]
-                    else:
-                        best_idx = top_indices[0]
+        model = cls._load_model()
+        if model is None:
+            return cls._no_diagnosis(
+                "MODEL_UNAVAILABLE",
+                "The diagnostic model is not available right now. Please consult your nearest AEO or KVK.",
+                crop_hint,
+                warnings + ["Classifier artefact could not be loaded."],
+                meta,
+            )
 
-                    predicted_key = classes[best_idx]
-                    confidence = round(float(probs[best_idx]), 3)
+        probs = model.predict_proba([features])[0]
+        classes = model.classes_
+        top_indices = np.argsort(probs)[::-1]
 
-                    # Alternatives list
-                    alternatives = []
-                    for idx in top_indices[1:4]:
-                        alt_key = classes[idx]
-                        alt_info = cls.CLINICAL_KNOWLEDGE_BASE.get(alt_key, {})
-                        alternatives.append({
-                            "condition": alt_info.get("disease_name", alt_key),
-                            "confidence": round(float(probs[idx]), 3),
-                            "causal": alt_info.get("causal", "Unknown")
-                        })
-                else:
-                    predicted_key = "paddy_bacterial_leaf_blight"
-                    confidence = 0.85
-                    alternatives = []
+        # Contextual crop alignment
+        crop_matched_indices = [
+            idx for idx in top_indices
+            if crop_str and (crop_str in classes[idx] or classes[idx] == "healthy_crop_tissue")
+        ]
+        best_idx = crop_matched_indices[0] if crop_matched_indices else top_indices[0]
 
-                knowledge = cls.CLINICAL_KNOWLEDGE_BASE.get(predicted_key, cls.CLINICAL_KNOWLEDGE_BASE["healthy_crop_tissue"])
+        predicted_key = classes[best_idx]
+        confidence = round(float(probs[best_idx]), 3)
 
-                if meta.get("is_blurry") or confidence < 0.60 or knowledge["severity"] == "CRITICAL":
-                    expert_escalation = True
+        alternatives = []
+        for idx in top_indices[1:4]:
+            alt_key = classes[idx]
+            alt_info = cls.CLINICAL_KNOWLEDGE_BASE.get(alt_key, {})
+            alternatives.append({
+                "condition": alt_info.get("disease_name", alt_key),
+                "confidence": round(float(probs[idx]), 3),
+                "causal": alt_info.get("causal", "Unknown")
+            })
 
-        disclaimer = (
-            "DISCLAIMER: This diagnostic prediction is an AI-assisted preliminary assessment based on visual leaf lesions. "
-            "Under the Insecticides Act 1968, always cross-verify symptoms in the field and consult the nearest Krishi Vigyan Kendra (KVK) "
-            "or Agricultural Extension Officer (AEO) before applying chemical pesticides."
+        knowledge = cls.CLINICAL_KNOWLEDGE_BASE.get(predicted_key)
+        if knowledge is None:
+            return cls._no_diagnosis(
+                "UNKNOWN_CLASS",
+                "The model returned a class that has no verified advisory. Please consult your nearest AEO or KVK.",
+                crop_hint,
+                warnings + [f"Unmapped class '{predicted_key}'."],
+                meta,
+            )
+
+        warnings.append(
+            "Prototype model: not yet validated on field photographs. Treat this as a hint only and "
+            "confirm with an Agricultural Extension Officer before spraying."
         )
 
         return {
             "status": "success",
-            "model_version": "v1.0.0",
+            "diagnosis_available": True,
+            "no_diagnosis_reason": None,
+            "model_version": cls.MODEL_VERSION,
+            "validation_status": cls.VALIDATION_STATUS,
             "predicted_condition": knowledge["disease_name"],
             "disease_name": knowledge["disease_name"],
             "crop": knowledge["crop"],
@@ -423,11 +487,13 @@ class CropDiseaseEngine:
             "alternative_possibilities": alternatives,
             "visible_observations": knowledge["observations"],
             "recommended_verification": knowledge["verification"],
-            "expert_escalation_status": expert_escalation,
+            "next_steps": [],
+            # Always escalate while the model is an unvalidated prototype.
+            "expert_escalation_status": True,
             "chemical_treatment": knowledge["chemical"],
             "organic_treatment": knowledge["organic"],
             "preventative_measures": knowledge["prevention"],
             "image_quality_metadata": meta,
-            "limitations_and_disclaimers": disclaimer,
+            "limitations_and_disclaimers": cls.DISCLAIMER,
             "warnings": warnings
         }

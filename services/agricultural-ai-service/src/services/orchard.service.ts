@@ -1,10 +1,13 @@
+import crypto from 'crypto';
 import { prisma } from '../config/db.js';
-import { OrchardRequestStatus } from '@prisma/client';
+import { OrchardRequestStatus, Prisma } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler.js';
 import { NotificationClient, RealtimeClient } from '../config/clients.js';
 
 export interface CreateOrchardRequestDto {
   farmerId: string;
+  /** Client key for this submission attempt (see createRequest). */
+  clientRequestId?: string;
   photos: {
     front?: string;
     left?: string;
@@ -24,8 +27,8 @@ export interface CreateOrchardRequestDto {
     size: string;
     soilType: string;
     waterSources: string[];
-    electricity: boolean;
-    drip: boolean;
+    electricity?: boolean;
+    drip?: boolean;
     existingCrops: string[];
   };
   notes?: string;
@@ -67,88 +70,134 @@ export interface CreateOrchardReportDto {
 }
 
 export class OrchardService {
-  /**
-   * Creates a new Orchard Planning survey submission
-   */
-  static async createRequest(dto: CreateOrchardRequestDto) {
-    const request = await prisma.orchardRequest.create({
-      data: {
-        farmerId: dto.farmerId,
-        surveyMapUrl: dto.surveyMapUrl,
-        surveyMapType: dto.surveyMapType,
-        photos: dto.photos as any,
-        gps: dto.gps as any,
-        landDetails: dto.landDetails as any,
-        preferences: dto.preferences as any,
-        notes: dto.notes,
-        voiceNoteUrl: dto.voiceNoteUrl,
-        status: 'SUBMITTED',
-      },
-      include: {
-        farmer: { select: { id: true, name: true, phoneNumber: true, village: true } },
-      },
-    });
+  /** Ranks the stages so "has this request reached PLAN_READY yet?" is a comparison. */
+  private static readonly STAGE_ORDER: OrchardRequestStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'EXPERT_ASSIGNED', 'PLAN_READY', 'COMPLETED'];
 
-    // Send confirmation notification
+  private static readonly REQUEST_INCLUDE = {
+    farmer: { select: { id: true, name: true, phoneNumber: true, village: true } },
+  } as const;
+
+  /**
+   * Key used when an older app version sends none: identical content from the same farmer within the same
+   * ten minutes is one submission. (New app versions always send their own clientRequestId.)
+   */
+  private static fallbackKey(dto: CreateOrchardRequestDto): string {
+    const { farmerId: _farmerId, clientRequestId: _key, ...content } = dto;
+    const hash = crypto.createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 32);
+    return `auto-${hash}-${Math.floor(Date.now() / 600_000)}`;
+  }
+
+  /**
+   * Creates a new Orchard / Crop Planning survey submission, exactly once per submission attempt.
+   *
+   * The (farmerId, clientRequestId) pair is unique in the database, so a retry after a lost response, a
+   * double tap, or two simultaneous requests all resolve to the same stored request. Only the call that
+   * actually creates the row sends notifications and staff broadcasts.
+   */
+  static async createRequest(dto: CreateOrchardRequestDto): Promise<{ request: any; created: boolean }> {
+    const clientRequestId = dto.clientRequestId ?? this.fallbackKey(dto);
+    const existingWhere = { farmerId: dto.farmerId, clientRequestId };
+
+    const already = await prisma.orchardRequest.findFirst({ where: existingWhere, include: this.REQUEST_INCLUDE });
+    if (already) return { request: already, created: false };
+
+    let request;
     try {
-      await NotificationClient.sendNotification({
+      request = await prisma.orchardRequest.create({
+        data: {
+          farmerId: dto.farmerId,
+          clientRequestId,
+          surveyMapUrl: dto.surveyMapUrl,
+          surveyMapType: dto.surveyMapType,
+          photos: dto.photos as any,
+          gps: dto.gps as any,
+          landDetails: dto.landDetails as any,
+          preferences: dto.preferences as any,
+          notes: dto.notes,
+          voiceNoteUrl: dto.voiceNoteUrl,
+          status: 'SUBMITTED',
+        },
+        include: this.REQUEST_INCLUDE,
+      });
+    } catch (err) {
+      // Lost the race against a simultaneous submission with the same key: return the winner's row.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        const winner = await prisma.orchardRequest.findFirst({ where: existingWhere, include: this.REQUEST_INCLUDE });
+        if (winner) return { request: winner, created: false };
+      }
+      throw err;
+    }
+
+    // The row is committed. Tell the farmer and the staff dashboards together (not one after the other);
+    // a failure in either never fails the submission.
+    await Promise.allSettled([
+      NotificationClient.sendNotification({
         farmerId: dto.farmerId,
-        title: 'Orchard Survey Submitted Successfully',
+        title: 'Crop & Orchard Planning Survey Submitted',
         body: 'Your land survey has been received. Our horticultural experts are reviewing your soil & layout.',
         type: 'SUCCESS',
         deepLink: '/orchard/plan-tracker',
         data: { requestId: request.id },
-      });
-    } catch (err) {
-      console.warn('[OrchardService] Notification send failed:', err);
-    }
+      }),
+      RealtimeClient.emit('new_orchard_request', request, 'room:staff'),
+    ]);
 
-    // Broadcast to admin/expert dashboards in real-time via Gateway relay
-    await RealtimeClient.emit('new_orchard_request', request, 'room:staff');
-
-    return request;
+    return { request, created: true };
   }
 
   /**
-   * Retrieves list of orchard requests with full relations
+   * Retrieves one page of orchard requests (newest first) with their relations.
    */
   static async getRequests(filter: {
     farmerId?: string;
     expertId?: string;
     status?: OrchardRequestStatus;
+    page?: number;
+    limit?: number;
   }) {
-    return await prisma.orchardRequest.findMany({
-      where: {
-        ...(filter.farmerId ? { farmerId: filter.farmerId } : {}),
-        ...(filter.expertId ? { expertId: filter.expertId } : {}),
-        ...(filter.status ? { status: filter.status } : {}),
-      },
-      include: {
-        report: true,
-        farmer: {
-          select: {
-            id: true,
-            name: true,
-            phoneNumber: true,
-            village: true,
-            district: true,
-            state: true,
-            landAcres: true,
-            primaryCrop: true,
+    const page = filter.page ?? 1;
+    const limit = filter.limit ?? 100;
+    const where = {
+      ...(filter.farmerId ? { farmerId: filter.farmerId } : {}),
+      ...(filter.expertId ? { expertId: filter.expertId } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      prisma.orchardRequest.findMany({
+        where,
+        include: {
+          report: true,
+          farmer: {
+            select: {
+              id: true,
+              name: true,
+              phoneNumber: true,
+              village: true,
+              district: true,
+              state: true,
+              landAcres: true,
+              primaryCrop: true,
+            },
+          },
+          expert: {
+            select: {
+              id: true,
+              name: true,
+              specialization: true,
+              rating: true,
+              phoneNumber: true,
+            },
           },
         },
-        expert: {
-          select: {
-            id: true,
-            name: true,
-            specialization: true,
-            rating: true,
-            phoneNumber: true,
-          },
-        },
-      },
-      orderBy: { submittedAt: 'desc' },
-    });
+        orderBy: { submittedAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.orchardRequest.count({ where }),
+    ]);
+
+    return { items, pagination: { page, limit, total, hasMore: page * limit < total } };
   }
 
   /**
@@ -248,13 +297,19 @@ export class OrchardService {
   }
 
   /**
-   * Updates status of an orchard request
+   * Updates status of an orchard request.
+   * Setting the status it already has is a no-op: nothing is written, and no notification or broadcast is sent.
    */
   static async updateStatus(
     id: string,
     newStatus: OrchardRequestStatus,
     expertId?: string
   ) {
+    const current = await prisma.orchardRequest.findUnique({ where: { id }, select: { id: true, status: true, expertId: true } });
+    if (!current) {
+      throw new AppError('Orchard request not found', 404);
+    }
+
     let validExpertId: string | undefined = undefined;
     if (expertId) {
       try {
@@ -263,6 +318,11 @@ export class OrchardService {
       } catch {
         // Ignore lookup error if offline/mock
       }
+    }
+
+    const sameExpert = !validExpertId || validExpertId === current.expertId;
+    if (current.status === newStatus && sameExpert) {
+      return await prisma.orchardRequest.findUnique({ where: { id }, include: { farmer: true, expert: true } });
     }
 
     const updated = await prisma.orchardRequest.update({
@@ -277,11 +337,17 @@ export class OrchardService {
       },
     });
 
+    await this.publishStatusChange(updated, newStatus);
+    return updated;
+  }
+
+  /** Notifies the farmer and the staff dashboards about a status change, together. Never throws. */
+  private static async publishStatusChange(updated: any, newStatus: OrchardRequestStatus) {
     // Status change push notification
     const statusNotificationMap: Record<OrchardRequestStatus, { title: string; body: string }> = {
       SUBMITTED: {
-        title: 'Orchard Plan Submitted',
-        body: 'Your orchard request is in queue.',
+        title: 'Crop & Orchard Plan Submitted',
+        body: 'Your crop and orchard planning request is in queue.',
       },
       UNDER_REVIEW: {
         title: 'Survey Under Review',
@@ -292,78 +358,76 @@ export class OrchardService {
         body: `A horticulture specialist${updated.expert ? ` (${updated.expert.name})` : ''} has been assigned to craft your plantation plan.`,
       },
       PLAN_READY: {
-        title: 'Your Orchard Plan is Ready!',
+        title: 'Your Crop & Orchard Plan is Ready!',
         body: 'Tap to view your complete tree layout, water schedule, and estimated yield report.',
       },
       COMPLETED: {
-        title: 'Orchard Plan Finalized',
+        title: 'Crop & Orchard Plan Finalized',
         body: 'Your plantation design has been finalized. Download your PDF report anytime.',
       },
     };
 
     const notif = statusNotificationMap[newStatus];
-    if (notif && updated.farmerId) {
-      try {
-        await NotificationClient.sendNotification({
-          farmerId: updated.farmerId,
-          title: notif.title,
-          body: notif.body,
-          type: newStatus === 'PLAN_READY' ? 'SUCCESS' : 'INFO',
-          deepLink: newStatus === 'PLAN_READY' ? '/orchard/report' : '/orchard/plan-tracker',
-          data: { requestId: id, status: newStatus },
-        });
-      } catch (err) {
-        console.warn('[OrchardService] Notification send failed:', err);
-      }
-    }
-
-    // Broadcast status update to admin/expert dashboards in real-time
-    await RealtimeClient.emit('updated_orchard_request', updated, 'room:staff');
-
-    return updated;
+    await Promise.allSettled([
+      notif && updated.farmerId
+        ? NotificationClient.sendNotification({
+            farmerId: updated.farmerId,
+            title: notif.title,
+            body: notif.body,
+            type: newStatus === 'PLAN_READY' ? 'SUCCESS' : 'INFO',
+            deepLink: newStatus === 'PLAN_READY' ? '/orchard/report' : '/orchard/plan-tracker',
+            data: { requestId: updated.id, status: newStatus },
+          })
+        : Promise.resolve(),
+      // Broadcast status update to admin/expert dashboards in real-time
+      RealtimeClient.emit('updated_orchard_request', updated, 'room:staff'),
+    ]);
   }
 
   /**
-   * Creates or updates an expert-generated OrchardReport
+   * Creates or updates an expert-generated OrchardReport.
+   * The report and the move to PLAN_READY are saved together. Re-sending a report updates it without
+   * notifying the farmer again, and never moves a request backwards from PLAN_READY / COMPLETED.
    */
   static async createReport(orchardRequestId: string, dto: CreateOrchardReportDto) {
-    const report = await prisma.orchardReport.upsert({
-      where: { orchardRequestId },
-      update: {
-        summary: dto.summary,
-        recommendedVarieties: dto.recommendedVarieties as any,
-        plantationLayout: dto.plantationLayout as any,
-        waterRequirement: dto.waterRequirement,
-        soilTreatment: dto.soilTreatment,
-        fertilizerSchedule: dto.fertilizerSchedule,
-        pestControl: dto.pestControl,
-        estimatedBudget: dto.estimatedBudget,
-        projectedRoi: dto.projectedRoi,
-        implementationTimeline: dto.implementationTimeline,
-        governmentSchemes: dto.governmentSchemes,
-        maintenanceCalendar: dto.maintenanceCalendar,
-        pdfUrl: dto.pdfUrl,
-      },
-      create: {
-        orchardRequestId,
-        summary: dto.summary,
-        recommendedVarieties: dto.recommendedVarieties as any,
-        plantationLayout: dto.plantationLayout as any,
-        waterRequirement: dto.waterRequirement,
-        soilTreatment: dto.soilTreatment,
-        fertilizerSchedule: dto.fertilizerSchedule,
-        pestControl: dto.pestControl,
-        estimatedBudget: dto.estimatedBudget,
-        projectedRoi: dto.projectedRoi,
-        implementationTimeline: dto.implementationTimeline,
-        governmentSchemes: dto.governmentSchemes,
-        maintenanceCalendar: dto.maintenanceCalendar,
-        pdfUrl: dto.pdfUrl,
-      },
+    const current = await prisma.orchardRequest.findUnique({ where: { id: orchardRequestId }, select: { id: true, status: true } });
+    if (!current) {
+      throw new AppError('Orchard request not found', 404);
+    }
+
+    const fields = {
+      summary: dto.summary,
+      recommendedVarieties: dto.recommendedVarieties as any,
+      plantationLayout: dto.plantationLayout as any,
+      waterRequirement: dto.waterRequirement,
+      soilTreatment: dto.soilTreatment,
+      fertilizerSchedule: dto.fertilizerSchedule,
+      pestControl: dto.pestControl,
+      estimatedBudget: dto.estimatedBudget,
+      projectedRoi: dto.projectedRoi,
+      implementationTimeline: dto.implementationTimeline,
+      governmentSchemes: dto.governmentSchemes,
+      maintenanceCalendar: dto.maintenanceCalendar,
+      pdfUrl: dto.pdfUrl,
+    };
+    const advances = this.STAGE_ORDER.indexOf(current.status) < this.STAGE_ORDER.indexOf('PLAN_READY');
+
+    const report = await prisma.$transaction(async (tx) => {
+      const saved = await tx.orchardReport.upsert({
+        where: { orchardRequestId },
+        update: fields,
+        create: { orchardRequestId, ...fields },
+      });
+      if (advances) {
+        await tx.orchardRequest.update({ where: { id: orchardRequestId }, data: { status: 'PLAN_READY' } });
+      }
+      return saved;
     });
 
-    // Advance status to PLAN_READY
-    await this.updateStatus(orchardRequestId, 'PLAN_READY');
+    if (advances) {
+      const updated = await prisma.orchardRequest.findUnique({ where: { id: orchardRequestId }, include: { farmer: true, expert: true } });
+      await this.publishStatusChange(updated, 'PLAN_READY');
+    }
 
     return report;
   }

@@ -144,3 +144,93 @@ def test_api_fertilizer_recommend_endpoint():
     assert len(data["fertilizer_options"]) >= 3
     assert len(data["schedule"]) == 3
     assert data["expert_review_required"] is False
+
+
+def test_fertilizer_without_soil_test_uses_general_dose_and_invents_no_soil_values():
+    """No soil test: doses stay at 100% GRD, no deficiencies or soil ratings are reported, and it says so."""
+    result = SoilFertilizerEngine.recommend_fertilizer(crop_name="cotton", growth_stage="Vegetative", land_acres=2.0)
+
+    assert result["soil_test_supplied"] is False
+    assert result["potential_deficiencies"] == []
+    assert "ratings" not in result["soil_summary"]
+    doses = {n["nutrient"]: n for n in result["nutrient_recommendations"]}
+    # Cotton GRD is 60 N, 24 P, 24 K per acre, unadjusted.
+    assert doses["Nitrogen (N)"]["stcr_adjusted_dose_per_acre_kg"] == 60.0
+    assert doses["Phosphorus (P2O5)"]["stcr_adjusted_dose_per_acre_kg"] == 24.0
+    assert doses["Potassium (K2O)"]["stcr_adjusted_dose_per_acre_kg"] == 24.0
+    for n in doses.values():
+        assert "No soil test value" in n["adjustment_rationale"]
+        assert "kg/ha" not in n["adjustment_rationale"]
+    assert any("No complete soil test" in w for w in result["warnings"])
+
+
+def test_fertilizer_partial_soil_test_adjusts_only_measured_nutrients():
+    """Only nitrogen measured (low): N is raised, P and K stay at GRD, and no soil-wide check is claimed."""
+    result = SoilFertilizerEngine.recommend_fertilizer(crop_name="cotton", growth_stage="Vegetative", land_acres=1.0, measured_n=190.0)
+
+    assert result["soil_test_supplied"] is False
+    doses = {n["nutrient"]: n for n in result["nutrient_recommendations"]}
+    assert doses["Nitrogen (N)"]["stcr_adjusted_dose_per_acre_kg"] == 75.0
+    assert "190.0 kg/ha" in doses["Nitrogen (N)"]["adjustment_rationale"]
+    assert doses["Phosphorus (P2O5)"]["stcr_adjusted_dose_per_acre_kg"] == 24.0
+    assert doses["Potassium (K2O)"]["stcr_adjusted_dose_per_acre_kg"] == 24.0
+
+
+def test_fertilizer_with_full_soil_test_is_marked_and_flags_typical_ec_oc():
+    result = SoilFertilizerEngine.recommend_fertilizer(
+        crop_name="cotton", growth_stage="Vegetative", land_acres=1.0,
+        measured_n=190.0, measured_p=16.0, measured_k=120.0, ph=7.5,
+    )
+    assert result["soil_test_supplied"] is True
+    assert "ratings" in result["soil_summary"]
+    assert any("typical values" in w for w in result["warnings"])
+
+
+def test_api_fertilizer_without_soil_test():
+    response = client.post("/ml/fertilizer/recommend", json={"crop_name": "Cotton", "crop_growth_stage": "Vegetative", "land_acres": 2})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["soil_test_supplied"] is False
+    assert data["potential_deficiencies"] == []
+
+
+def test_fertilizer_unknown_crop_is_refused_not_given_cotton_doses():
+    """A crop without a benchmark gets no doses at all (it used to silently get cotton's)."""
+    result = SoilFertilizerEngine.recommend_fertilizer(crop_name="Tomato", growth_stage="Vegetative", land_acres=1.0)
+    assert result["status"] == "unsupported_crop"
+    assert result["nutrient_recommendations"] == []
+    assert result["fertilizer_options"] == []
+    assert result["schedule"] == []
+    assert "cotton" in result["supported_crops"] and "tomato" not in result["supported_crops"]
+    assert "Tomato" in result["warnings"][0]
+
+
+def test_fertilizer_crop_names_farmers_use_are_recognised():
+    resolve = SoilFertilizerEngine.resolve_crop
+    assert resolve("Rice (Paddy)") == "rice"
+    assert resolve("  Cotton ") == "cotton"
+    assert resolve("red gram") == "pigeonpea"
+    assert resolve("Mirchi") == "chilli"
+    assert resolve("brinjal") is None
+    assert resolve(None) is None
+    result = SoilFertilizerEngine.recommend_fertilizer(crop_name="Red Gram", growth_stage="Basal", land_acres=1.0)
+    n = next(x for x in result["nutrient_recommendations"] if "Nitrogen" in x["nutrient"])
+    assert n["stcr_adjusted_dose_per_acre_kg"] == 12.0  # pigeonpea GRD, not cotton's 60
+
+
+def test_api_fertilizer_unknown_crop():
+    response = client.post("/ml/fertilizer/recommend", json={"crop_name": "Brinjal", "crop_growth_stage": "Vegetative", "land_acres": 1})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "unsupported_crop"
+    assert data["fertilizer_options"] == []
+    assert data["supported_crops"]
+
+
+def test_legacy_fertilizer_endpoint_rejects_unknown_crop():
+    response = client.post("/ml/fertilizer-recommendation", json={
+        "crop_type": "Brinjal", "soil_type": "Red", "land_acres": 1,
+        "measured_n": 30, "measured_p": 10, "measured_k": 20,
+    })
+    assert response.status_code == 422
+    assert "Brinjal" in response.json()["detail"]

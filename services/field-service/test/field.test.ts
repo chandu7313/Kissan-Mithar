@@ -46,6 +46,14 @@ async function runFieldServiceTests() {
     });
     assert(badLabour.status === 400, 'POST /api/labour-requests rejects invalid taskType enum (400)');
 
+    // 3b. A request with no identifiable farmer must be rejected, never filed under an arbitrary farmer
+    const anonLabour = await fetch(`${baseUrl}/api/labour-requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ taskType: 'WEEDING', labourersRequired: 3 }),
+    });
+    assert(anonLabour.status === 400, 'POST /api/labour-requests without a farmer identity is rejected (400), not assigned to the first farmer');
+
     // 4. Auth guards for consultations & experts & admin collaborations
     const unauthConsult = await fetch(`${baseUrl}/api/consultations`);
     assert(unauthConsult.status === 401, 'GET /api/consultations without auth returns 401');
