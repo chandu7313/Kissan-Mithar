@@ -78,6 +78,54 @@ async function main() {
   assert(threw, 'API errors are thrown so the offline path can answer');
   assert(logged.length === 1 && !logged[0].includes('AQ.test-key'), 'the error log does not contain the key', logged);
 
+  // Fallback: a busy main model (503/429) or a timeout is retried once on the lighter model.
+  (env as any).GEMINI_MODEL = undefined;
+  const { PRIMARY_TIMEOUT_MS, FALLBACK_TIMEOUT_MS } = await import('../src/services/ai/providers/gemini.provider.js');
+  const calls: Array<{ url: string; timeout: number }> = [];
+  const busy = (status?: number, code?: string) => { const e: any = new Error('busy'); if (status) e.response = { status, data: { error: { message: 'high demand' } } }; if (code) e.code = code; return e; };
+  const scripted = (first: any) => async (url: string, body: any, config: any) => {
+    calls.push({ url, timeout: config.timeout });
+    sent = { url, body, config };
+    if (calls.length === 1 && first) throw first;
+    return { data: { candidates: [{ content: { parts: [{ text: 'fallback answer' }] } }] } };
+  };
+  const quiet = () => { (logger as any).error = () => {}; (logger as any).warn = () => {}; };
+  const realWarn = logger.warn.bind(logger);
+  quiet();
+  for (const [label, first] of [['503 busy', busy(503)], ['429 rate limit', busy(429)], ['timeout', busy(undefined, 'ECONNABORTED')]] as const) {
+    calls.length = 0;
+    for (const a of axiosCopies) a.post = scripted(first);
+    const r = await provider.generateResponse([{ role: 'user', content: 'hi' }]);
+    assert(calls.length === 2 && calls[0].url.includes('/gemini-3.8-flash:') && calls[1].url.includes('/gemini-3.5-flash-lite:') && r.content === 'fallback answer',
+      `${label} on the main model is retried on gemini-3.5-flash-lite`, calls);
+    assert(calls[0].timeout === PRIMARY_TIMEOUT_MS && calls[1].timeout === FALLBACK_TIMEOUT_MS && PRIMARY_TIMEOUT_MS + FALLBACK_TIMEOUT_MS <= 15000,
+      `${label}: both calls fit inside half the gateway's 25 s`, calls);
+    assert(calls.every((c) => !c.url.includes('AQ.')), `${label}: key not in either URL`);
+  }
+
+  for (const [label, first] of [['400 bad request', busy(400)], ['401 bad key', busy(401)]] as const) {
+    calls.length = 0;
+    for (const a of axiosCopies) a.post = scripted(first);
+    let t = false;
+    try { await provider.generateResponse([{ role: 'user', content: 'hi' }]); } catch { t = true; }
+    assert(t && calls.length === 1, `${label} is not retried on the fallback model`, calls);
+  }
+
+  calls.length = 0;
+  (env as any).GEMINI_FALLBACK_MODEL = '';
+  for (const a of axiosCopies) a.post = scripted(busy(503));
+  let disabledThrew = false;
+  try { await provider.generateResponse([{ role: 'user', content: 'hi' }]); } catch { disabledThrew = true; }
+  assert(disabledThrew && calls.length === 1, 'an empty GEMINI_FALLBACK_MODEL turns the fallback off', calls);
+
+  calls.length = 0;
+  (env as any).GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+  for (const a of axiosCopies) a.post = async (url: string, b: any, c: any) => { calls.push({ url, timeout: c.timeout }); throw busy(503); };
+  let bothThrew = false;
+  try { await provider.generateResponse([{ role: 'user', content: 'hi' }]); } catch { bothThrew = true; }
+  assert(bothThrew && calls.length === 2, 'if the fallback is busy too, the error is thrown (offline path answers)', calls);
+  (logger as any).error = realError; (logger as any).warn = realWarn;
+
   console.log(`\n📊 Gemini provider tests: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }
