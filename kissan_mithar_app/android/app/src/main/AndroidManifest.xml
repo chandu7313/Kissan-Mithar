@@ -63,6 +63,10 @@
     </application>
 
     <queries>
+        <!-- Speech recognition (speech_to_text) on Android 11+ -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
