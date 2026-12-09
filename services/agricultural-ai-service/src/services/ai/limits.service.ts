@@ -110,6 +110,31 @@ export const LlmBudget = {
     return { ok: true };
   },
 
+  /**
+   * Voice requests (speech to text, text to speech). Separate, more generous counters than chat
+   * (one chat turn can bring one of each), still under the global daily token ceiling.
+   */
+  async checkSpeech(caller: { farmerId: string | null; guestId: string }): Promise<LimitDecision> {
+    const limits = readLimits();
+    const isFarmer = Boolean(caller.farmerId);
+    const who = isFarmer ? `f:${caller.farmerId}` : `g:${caller.guestId}`;
+    const minute = Math.floor(Date.now() / 60000);
+    const burst = await counterAdd(`ai:speech:${who}:${minute}`, 1, 90);
+    if (burst > 3 * (isFarmer ? limits.ratePerMinFarmer : limits.ratePerMinGuest)) {
+      return { ok: false, reason: 'RATE', retryAfterSeconds: 60 - (Math.floor(Date.now() / 1000) % 60) };
+    }
+    const tomorrow = secondsUntilNextDay();
+    const day = dayKey();
+    const daily = await counterAdd(`ai:speech:${day}:${who}`, 1, DAY_TTL);
+    if (daily > 3 * (isFarmer ? limits.dailyMessagesFarmer : limits.dailyMessagesGuest)) {
+      return { ok: false, reason: 'DAILY_MESSAGES', retryAfterSeconds: tomorrow };
+    }
+    if ((await counterGet(`ai:tokens:${day}:global`)) >= limits.globalDailyTokens) {
+      return { ok: false, reason: 'GLOBAL_BUDGET', retryAfterSeconds: tomorrow };
+    }
+    return { ok: true };
+  },
+
   /** Adds the tokens a finished LLM call actually used. Never throws. */
   async recordTokens(farmerId: string | null, tokens: number): Promise<void> {
     if (!Number.isFinite(tokens) || tokens <= 0) return;
@@ -123,7 +148,11 @@ export const LlmBudget = {
   },
 };
 
-const MESSAGES: Record<'en' | 'te' | 'hi', Record<'RATE' | 'DAILY', string>> = {
+const MESSAGES: Record<'en' | 'te' | 'kn' | 'hi', Record<'RATE' | 'DAILY', string>> = {
+  kn: {
+    RATE: 'ನೀವು ತುಂಬಾ ಬೇಗ ಸಂದೇಶಗಳನ್ನು ಕಳುಹಿಸುತ್ತಿದ್ದೀರಿ. ದಯವಿಟ್ಟು ಒಂದು ನಿಮಿಷ ಕಾಯ್ದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    DAILY: 'ಇಂದಿನ AI ಸಹಾಯಕರ ಮಿತಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ನಾಳೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ತುರ್ತು ಬೆಳೆ ಸಮಸ್ಯೆಗಳಿಗೆ ನಿಮ್ಮ ಹತ್ತಿರದ ಕೃಷಿ ವಿಸ್ತರಣಾ ಅಧಿಕಾರಿ (AEO) ಅಥವಾ KVK ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+  },
   en: {
     RATE: 'You are sending messages too quickly. Please wait a minute and try again.',
     DAILY: 'You have reached today\'s limit for the AI assistant. Please try again tomorrow, or contact your nearest Agricultural Extension Officer (AEO) or KVK for urgent crop problems.',
@@ -139,6 +168,6 @@ const MESSAGES: Record<'en' | 'te' | 'hi', Record<'RATE' | 'DAILY', string>> = {
 };
 
 export const limitMessage = (reason: LimitReason, lang: string): string => {
-  const l = (lang === 'te' || lang === 'hi' ? lang : 'en') as 'en' | 'te' | 'hi';
+  const l = (lang === 'te' || lang === 'kn' || lang === 'hi' ? lang : 'en') as 'en' | 'te' | 'kn' | 'hi';
   return MESSAGES[l][reason === 'RATE' ? 'RATE' : 'DAILY'];
 };

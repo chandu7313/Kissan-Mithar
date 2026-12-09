@@ -481,6 +481,7 @@ jobs:
           SEC_JWT_SECRET: ${{ secrets.JWT_SECRET }}
           SEC_INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
           SEC_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SEC_GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           SEC_CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           SEC_CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           SEC_CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
@@ -528,6 +529,7 @@ jobs:
               ("JwtSecret", os.environ.get("SEC_JWT_SECRET", "")),
               ("InternalServiceSecret", os.environ.get("SEC_INTERNAL_SERVICE_SECRET", "")),
               ("GeminiApiKey", os.environ.get("SEC_GEMINI_API_KEY", "")),
+              ("GroqApiKey", os.environ.get("SEC_GROQ_API_KEY", "")),
               ("CloudinaryCloudName", os.environ.get("SEC_CLOUDINARY_CLOUD_NAME", "")),
               ("CloudinaryApiKey", os.environ.get("SEC_CLOUDINARY_API_KEY", "")),
               ("CloudinaryApiSecret", os.environ.get("SEC_CLOUDINARY_API_SECRET", "")),

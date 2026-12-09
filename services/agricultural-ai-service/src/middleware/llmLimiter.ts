@@ -23,7 +23,7 @@ export const llmLimiter = async (req: Request, res: Response, next: NextFunction
     if (decision.ok) return next();
 
     const text = typeof req.body?.message === 'string' ? req.body.message : '';
-    const lang = req.body?.languageCode || IntentService.detectLanguage(text);
+    const lang = IntentService.resolveReplyLanguage(text, req.body?.languageCode).code;
     logger.info({ reason: decision.reason, signedIn: Boolean(farmerId) }, '[LLM budget] request limited');
 
     res.setHeader('Retry-After', String(decision.retryAfterSeconds));
@@ -45,6 +45,28 @@ export const llmLimiter = async (req: Request, res: Response, next: NextFunction
   } catch (err) {
     // A failure in the limiter itself must not take the assistant down.
     logger.warn({ err }, '[LLM budget] limiter error, allowing request');
+    next();
+  }
+};
+
+/**
+ * Guards the voice endpoints (/transcribe, /speak). A limited request gets HTTP 429; the app then
+ * falls back to typing or to the phone's own voice.
+ */
+export const speechLimiter = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const decision = await LlmBudget.checkSpeech({ farmerId: callerFarmerId(req), guestId: guestId(req) });
+    if (decision.ok) return next();
+    const lang = IntentService.resolveReplyLanguage(typeof req.body?.text === 'string' ? req.body.text : '', req.body?.languageCode).code;
+    res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+    res.status(429).json({
+      success: false,
+      message: limitMessage(decision.reason, lang),
+      limitReason: decision.reason,
+      retryAfterSeconds: decision.retryAfterSeconds,
+    });
+  } catch (err) {
+    logger.warn({ err }, '[LLM budget] speech limiter error, allowing request');
     next();
   }
 };

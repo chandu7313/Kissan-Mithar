@@ -1,9 +1,11 @@
 import { prisma } from '../../config/db.js';
 import { ChatRequestDto, ChatResponseDto, LLMMessage, UICard } from './types.js';
 import { ContextService } from './context.service.js';
-import { IntentService } from './intent.service.js';
-import { GeminiProvider } from './providers/gemini.provider.js';
+import { IntentService, LANGUAGE_NAMES, LANGUAGE_SCRIPTS } from './intent.service.js';
+import { GeminiProvider, MIN_CALL_MS } from './providers/gemini.provider.js';
 import { MockAgronomicProvider } from './providers/mock.provider.js';
+import { GroqProvider } from './providers/groq.provider.js';
+import { toSpokenText } from './spoken-text.js';
 import { LLMProvider } from './providers/provider.interface.js';
 import { agentTools, ToolExecutionResponse } from './tools/registry.js';
 import { RAGService } from './rag.service.js';
@@ -13,6 +15,7 @@ import { LlmBudget } from './limits.service.js';
 
 export class OrchestratorService {
   private static geminiProvider = new GeminiProvider();
+  private static groqProvider = new GroqProvider();
   private static fallbackProvider = new MockAgronomicProvider();
 
   /**
@@ -22,9 +25,14 @@ export class OrchestratorService {
     const startTime = Date.now();
     const { farmerId, message, audioUrl, imageUrl, imageBase64 } = dto;
 
-    // 1. Language & Intent Detection
+    // 1. Language & Intent Detection. The farmer's own words choose the reply language; the app's
+    //    language setting only decides when the message gives no clue (a photo, "ok", a number).
     const detected = IntentService.classifyIntent(message);
-    const languageCode = dto.languageCode || detected.languageCode;
+    const language = IntentService.resolveReplyLanguage(message, dto.languageCode);
+    const languageCode = language.code;
+    const languageName = LANGUAGE_NAMES[languageCode];
+    const deadline = startTime + OrchestratorService.TURN_BUDGET_MS;
+    const timeLeft = () => deadline - Date.now();
 
     // 2. Hydrate Farmer Context
     const context = await ContextService.getFarmerContext(farmerId);
@@ -102,27 +110,38 @@ export class OrchestratorService {
     }
 
     // Build System Prompt & History
-    const systemPrompt = `You are "KM 360", an empathetic, highly knowledgeable agricultural expert and conversational commerce assistant for Indian farmers.
-Farmer Profile:
-- Name: ${context.name}
-- Location: ${context.village || 'Telangana'}, ${context.district || 'India'}
-- Land Size: ${context.landAcres || 0} acres
-- Primary Crop: ${context.primaryCrop || 'General Agriculture'}
-- Soil Type: ${context.soilType || 'Not specified'}
+    const realName = context.name && !/^(farmer|guest)$/i.test(context.name.trim()) ? context.name.trim() : '';
+    const languageRule = language.sure
+      ? `The farmer is talking in ${languageName}. Reply only in ${languageName}, written in ${LANGUAGE_SCRIPTS[languageCode]}, even if earlier messages were in another language.`
+      : `Reply in the language the farmer is using (Telugu, Kannada, Hindi or English). If you cannot tell, use ${languageName}. Write Telugu, Kannada and Hindi in their own script, even if the farmer typed them in English letters.`;
+    const systemPrompt = `You are KM 360, the farming helper of Kissan Mithar. You talk like a kind, experienced agriculture officer from the farmer's own area, speaking with them on the phone: warm, patient and respectful.
 
-Guidelines:
-1. Speak warmly, respectfully, and simply in the farmer's language (${languageCode === 'te' ? 'Telugu' : languageCode === 'hi' ? 'Hindi' : 'English'}).
-2. Never name a crop disease as certain from text alone, and never invent chemical dosages. If the diagnosis tool declined, ask for a clear daylight photo of the leaf or send the farmer to the nearest Agricultural Extension Officer (AEO) or KVK.
-3. Use only facts from tool results and the verified knowledge base. Never invent prices, weather, availability, wages, doses or yields.
-4. If a tool says details are missing, ask the farmer for exactly those details. If a tool says it is unavailable or has no data, say so plainly; do not substitute your own numbers.
-5. You cannot book machinery or submit labour requests in this chat. Send the farmer to the Farm Machinery or Farm Labour section of the Kissan Mithar app, or to the field team. Never say a booking, request or callback has been made.
-6. Keep answers concise first (2-4 bullet points), then offer follow-up help.${ragContextText}`;
+Farmer profile (use it naturally, do not recite it):
+- Name: ${realName || 'not known'}
+- Location: ${[context.village, context.district, context.state].filter(Boolean).join(', ') || 'not known'}
+- Land: ${context.landAcres ? `${context.landAcres} acres` : 'not known'}
+- Main crop: ${context.primaryCrop || 'not known'}
+- Soil: ${context.soilType || 'not known'}
+
+Language: ${languageRule} Use the simple everyday words village farmers use, not textbook or English-mixed terms (common words like urea, DAP or tractor are fine).
+
+How to talk:
+1. Your reply is read aloud. Write plain spoken sentences only: no markdown, no stars or bold, no bullet points, no numbered lists, no headings, no tables, no emojis.
+2. Keep it short: usually two to four sentences. Give the most useful thing first. If more detail would help, offer it instead of listing everything.
+3. Ask at most one question at a time, and only when you need the answer to help.
+4. Greet only at the start of a conversation. ${realName ? `You may call the farmer ${realName} now and then, not in every reply.` : 'Do not make up a name for the farmer.'} Be encouraging; never talk down.
+5. Say numbers the way people say them, with units (for example "50 kilos per acre").
+
+Safety (always):
+6. Never name a crop disease as certain from text alone, and never invent chemical doses. If the diagnosis tool declined, ask for a clear daylight photo of the leaf, or send the farmer to the nearest agriculture officer (AEO) or Krishi Vigyan Kendra.
+7. Use only facts from tool results and the verified knowledge base for prices, weather, availability, wages, doses and yields. Never invent them.
+8. If a tool says details are missing, ask for exactly those details, one or two at a time. If a tool is unavailable or has no data, say so plainly.
+9. You cannot book machinery or labour in this chat. Send the farmer to the Farm Machinery or Farm Labour section of the app, or to the field team. Never say a booking, request or callback has been made.${ragContextText}`;
 
     const messages: LLMMessage[] = this.withCurrentMessage(history, message);
 
-    // 6. Select LLM Provider (Gemini if available, fallback otherwise)
-    const usingLlm = this.geminiProvider.isAvailable();
-    const provider: LLMProvider = usingLlm ? this.geminiProvider : this.fallbackProvider;
+    // 6. AI providers in order: Gemini, then Groq when Gemini is busy, then the offline rule engine.
+    const llms: LLMProvider[] = [this.geminiProvider, this.groqProvider].filter((p) => p.isAvailable());
 
     let reply = '';
     let tokensThisTurn = 0;
@@ -152,24 +171,40 @@ Guidelines:
       }
     };
 
-    let activeProvider: LLMProvider = provider;
+    /** First AI in the chain that answers within the time left; undefined when none does. */
+    const askLlms = async (msgs: LLMMessage[], tools: typeof agentTools | undefined, order: LLMProvider[]) => {
+      for (const p of order) {
+        if (timeLeft() < MIN_CALL_MS) break;
+        try {
+          const result = await p.generateResponse(msgs, tools, systemPrompt, { timeoutMs: timeLeft() - 500, languageCode });
+          return { provider: p, result };
+        } catch (err: any) {
+          logger.warn({ provider: p.name, status: err?.response?.status, code: err?.code }, '[Orchestrator] AI provider failed, trying the next');
+        }
+      }
+      return undefined;
+    };
+
+    let answeredBy: LLMProvider | undefined;
     if (imageBase64) {
       // A photo always goes to the KM 360 disease model; no LLM can pass the image to it.
       await runToolCalls([{
         name: 'ml_predict_disease',
         arguments: { imageBase64, farmer_symptoms: message, crop_name: detected.extractedEntities.crop },
       }]);
-    } else try {
-      const llmResult = await provider.generateResponse(messages, agentTools, systemPrompt);
-      reply = llmResult.content;
-      tokensThisTurn += llmResult.tokensUsed || 0;
-      await runToolCalls(llmResult.toolCalls);
-    } catch (error) {
-      logger.warn({ error }, '[Orchestrator] Primary provider failed, invoking fallback');
-      activeProvider = this.fallbackProvider;
-      const fallbackResult = await this.fallbackProvider.generateResponse(messages, agentTools, systemPrompt);
-      reply = fallbackResult.content;
-      await runToolCalls(fallbackResult.toolCalls);
+    } else {
+      const first = await askLlms(messages, agentTools, llms);
+      if (first) {
+        answeredBy = first.provider;
+        reply = first.result.content;
+        tokensThisTurn += first.result.tokensUsed || 0;
+        await runToolCalls(first.result.toolCalls);
+      } else {
+        if (llms.length) logger.warn('[Orchestrator] No AI provider answered, using the offline rule engine');
+        const offline = await this.fallbackProvider.generateResponse(messages, agentTools, systemPrompt, { languageCode });
+        reply = offline.content;
+        await runToolCalls(offline.toolCalls);
+      }
     }
 
     // 7. Auto-run a tool when the intent is clear but the model called none
@@ -191,34 +226,33 @@ Guidelines:
       if (run.output.uiCards) collectedCards.push(...run.output.uiCards);
     }
 
-    // 8. Compose the final reply from the tool results (the model never saw them in the first pass)
+    // 8. Compose the final reply from the tool results (the model never saw them in the first pass).
+    //    The AI that answered first goes first (a busy one is not retried), then the others.
     if (toolRuns.length > 0) {
-      // The gateway allows 25 s per request: skip the phrasing pass on a slow turn and use the tools' own words.
-      const timeLeftForSecondPass = Date.now() - startTime < OrchestratorService.SECOND_PASS_CUTOFF_MS;
-      if (activeProvider === this.geminiProvider && usingLlm && timeLeftForSecondPass) {
-        try {
-          const resultsBlock = toolRuns
-            .map((r) => `- ${r.name} [${r.output.status || 'ok'}]: ${r.output.summary}`)
-            .join('\n');
-          const second = await this.geminiProvider.generateResponse(
-            this.withCurrentMessage(
-              history,
-              `${message}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Reply to the farmer now, in their language. Do not call tools.]\n${resultsBlock}`
-            ),
-            undefined,
-            systemPrompt
-          );
-          tokensThisTurn += second.tokensUsed || 0;
-          if (second.content) reply = second.content;
-        } catch (err) {
-          logger.warn({ err }, '[Orchestrator] Second pass failed, using tool messages');
-          reply = toolRuns.map((r) => r.output.farmerMessage).filter(Boolean).join('\n') || reply;
-        }
+      const resultsBlock = toolRuns
+        .map((r) => `- ${r.name} [${r.output.status || 'ok'}]: ${r.output.summary}`)
+        .join('\n');
+      // If every AI just failed (busy), do not spend the farmer's time asking them again.
+      const order = answeredBy ? [answeredBy, ...llms.filter((p) => p !== answeredBy)] : [];
+      const second = timeLeft() >= OrchestratorService.SECOND_PASS_MIN_MS
+        ? await askLlms(
+          this.withCurrentMessage(
+            history,
+            `${message || '(The farmer sent a leaf photo.)'}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Reply to the farmer now in ${languageName}, as plain spoken sentences. Do not call tools.]\n${resultsBlock}`
+          ),
+          undefined,
+          order
+        )
+        : undefined;
+      if (second?.result.content) {
+        reply = second.result.content;
+        tokensThisTurn += second.result.tokensUsed || 0;
       } else {
-        // No LLM to phrase the answer (offline fallback): say plainly what the tools reported.
+        // No AI to phrase the answer: say plainly what the tools reported.
         reply = toolRuns.map((r) => r.output.farmerMessage).filter(Boolean).join('\n') || reply;
       }
     }
+    reply = toSpokenText(reply);
 
     // Bill the real token usage (all LLM calls this turn) against the caller's and the global daily budgets.
     void LlmBudget.recordTokens(farmerId ?? null, tokensThisTurn);
@@ -264,8 +298,10 @@ Guidelines:
     };
   }
 
-  /** After this long a turn skips the second Gemini pass (up to 15 s with fallback) so it finishes inside the gateway's 25 s. */
-  static readonly SECOND_PASS_CUTOFF_MS = 8000;
+  /** A turn must finish inside the gateway's 25 s; every AI call gets only the time left of this. */
+  static readonly TURN_BUDGET_MS = 21000;
+  /** Least time worth starting the second (phrasing) pass with. */
+  static readonly SECOND_PASS_MIN_MS = 4000;
 
   /** How many earlier messages of a resumed conversation are sent to the model, and how long each may be. */
   static readonly HISTORY_MESSAGES = 6;

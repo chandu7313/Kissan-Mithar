@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:speech_to_text/speech_to_text.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import '../../domain/services/voice_service_interface.dart';
 
+/// The phone's own voice. Used only when KM 360's natural voice cannot be fetched.
 class LocalTTSProvider implements TTSProvider {
   final FlutterTts _flutterTts = FlutterTts();
   Function()? _onCompletion;
 
   @override
   Future<void> init() async {
-    await _flutterTts.setLanguage("en-US");
-    await _flutterTts.setSpeechRate(0.5);
+    await _flutterTts.setLanguage("en-IN");
+    await _flutterTts.setSpeechRate(0.45);
     await _flutterTts.setVolume(1.0);
     await _flutterTts.setPitch(1.0);
 
@@ -40,65 +45,156 @@ class LocalTTSProvider implements TTSProvider {
   }
 
   @override
-  void setOnProgressCallback(Function(String text, int startOffset, int endOffset, String word)? callback) {
-    _flutterTts.setProgressHandler(callback ?? (text, startOffset, endOffset, word) {});
+  void setOnProgressCallback(
+    Function(String text, int startOffset, int endOffset, String word)?
+    callback,
+  ) {
+    _flutterTts.setProgressHandler(
+      callback ?? (text, startOffset, endOffset, word) {},
+    );
   }
 }
 
-/// Real speech recognition on the device (the farmer's own words, never a canned sentence).
-class DeviceSTTProvider implements STTProvider {
-  final SpeechToText _speech = SpeechToText();
-  Function(String text)? _onResult;
-  String _heard = '';
-  bool _delivered = true;
+/// Records the farmer's voice as a small AAC file (quick to upload on a village connection) and stops
+/// by itself once they pause after speaking, or if they never start.
+class DeviceVoiceRecorder implements VoiceRecorder {
+  final AudioRecorder _recorder = AudioRecorder();
+  StreamSubscription<Amplitude>? _levels;
+  Timer? _maxTimer;
+  String? _path;
+  bool _recording = false;
+  bool _heardSpeech = false;
+  DateTime _startedAt = DateTime.now();
+  DateTime _lastSound = DateTime.now();
+
+  /// Louder than this (dBFS) counts as speech.
+  static const double speechLevel = -38;
+  static const Duration pauseAfterSpeech = Duration(milliseconds: 1800);
+  static const Duration waitForSpeech = Duration(seconds: 7);
+  static const Duration maxLength = Duration(seconds: 60);
 
   @override
-  bool get isListening => _speech.isListening;
+  bool get isRecording => _recording;
 
   @override
-  Future<bool> init() async {
+  Future<bool> start({required void Function() onAutoStop}) async {
     try {
-      return await _speech.initialize(
-        onStatus: (s) {
-          if (s == 'done' || s == 'notListening') _deliver();
-        },
-        onError: (_) => _deliver(),
+      if (!await _recorder.hasPermission()) return false;
+      final dir = await getTemporaryDirectory();
+      _path =
+          '${dir.path}/km360_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          sampleRate: 16000,
+          numChannels: 1,
+          bitRate: 48000,
+        ),
+        path: _path!,
       );
+      _recording = true;
+      _heardSpeech = false;
+      _startedAt = DateTime.now();
+      _lastSound = _startedAt;
+
+      var stopped = false;
+      void autoStop() {
+        if (stopped || !_recording) return;
+        stopped = true;
+        onAutoStop();
+      }
+
+      _levels = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 150))
+          .listen((a) {
+            final now = DateTime.now();
+            if (a.current > speechLevel) {
+              _heardSpeech = true;
+              _lastSound = now;
+            } else if (_heardSpeech &&
+                now.difference(_lastSound) > pauseAfterSpeech) {
+              autoStop();
+            } else if (!_heardSpeech &&
+                now.difference(_startedAt) > waitForSpeech) {
+              autoStop();
+            }
+          });
+      _maxTimer = Timer(maxLength, autoStop);
+      return true;
     } catch (_) {
+      _recording = false;
       return false;
     }
   }
 
-  /// Hands the transcript over exactly once per listening session.
-  void _deliver() {
-    if (_delivered) return;
-    _delivered = true;
-    _onResult?.call(_heard.trim());
+  Future<void> _halt() async {
+    await _levels?.cancel();
+    _levels = null;
+    _maxTimer?.cancel();
+    _maxTimer = null;
+    _recording = false;
   }
 
   @override
-  Future<void> startListening({required Function(String text) onResult, String? languageCode}) async {
-    _onResult = onResult;
-    _heard = '';
-    _delivered = false;
+  Future<RecordedAudio?> stop() async {
+    if (!_recording) return null;
+    await _halt();
     try {
-      await _speech.listen(
-        localeId: languageCode?.replaceAll('-', '_'),
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 4),
-        onResult: (r) {
-          _heard = r.recognizedWords;
-          if (r.finalResult) _deliver();
-        },
-      );
+      final path = await _recorder.stop() ?? _path;
+      if (path == null || !_heardSpeech) return null;
+      final file = File(path);
+      final bytes = await file.readAsBytes();
+      unawaited(file.delete().catchError((_) => file));
+      // Under ~0.3 s of AAC is a tap, not a question.
+      if (bytes.length < 2000) return null;
+      return RecordedAudio(bytes, 'audio/m4a');
     } catch (_) {
-      _deliver();
+      return null;
     }
   }
 
   @override
-  Future<void> stopListening() async {
-    await _speech.stop();
-    _deliver();
+  Future<void> cancel() async {
+    if (!_recording) return;
+    await _halt();
+    try {
+      await _recorder.cancel();
+    } catch (_) {}
+  }
+}
+
+/// Plays KM 360's spoken replies.
+class DeviceSpeechPlayer implements SpeechPlayer {
+  final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<void>? _done;
+  void Function()? _onDone;
+
+  void _finish() {
+    final cb = _onDone;
+    _onDone = null;
+    _done?.cancel();
+    _done = null;
+    cb?.call();
+  }
+
+  @override
+  Future<void> play(Uint8List wav, {required void Function() onDone}) async {
+    await stop();
+    // A file plays the same on Android and iOS; in-memory bytes are not supported everywhere.
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/km360_reply.wav');
+    await file.writeAsBytes(wav, flush: true);
+    _onDone = onDone;
+    _done = _player.onPlayerComplete.listen((_) => _finish());
+    await _player.play(DeviceFileSource(file.path, mimeType: 'audio/wav'));
+  }
+
+  @override
+  Future<void> stop() async {
+    if (_onDone == null) return;
+    try {
+      await _player.stop();
+    } catch (_) {}
+    _finish();
   }
 }

@@ -33,6 +33,14 @@ export const env = {
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   // Tried once when the main model is busy (429/5xx) or slow. Set to an empty string to disable.
   GEMINI_FALLBACK_MODEL: process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash-lite',
+  // KM 360's voice (text-to-speech). The language is detected from the text by the model.
+  GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts',
+  GEMINI_TTS_FALLBACK_MODEL: process.env.GEMINI_TTS_FALLBACK_MODEL ?? 'gemini-3.8-flash-lite-tts',
+  GEMINI_TTS_VOICE: process.env.GEMINI_TTS_VOICE || 'Sulafat',
+  // Backup AI when Gemini is busy (OpenAI-compatible API), and its speech-to-text model.
+  GROQ_API_KEY: process.env.GROQ_API_KEY || '',
+  GROQ_MODEL: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+  GROQ_STT_MODEL: process.env.GROQ_STT_MODEL || 'whisper-large-v3',
   ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, ''),
   MEDIA_SERVICE_URL: process.env.MEDIA_SERVICE_URL || '',
   NOTIFICATION_SERVICE_URL: process.env.NOTIFICATION_SERVICE_URL || '',

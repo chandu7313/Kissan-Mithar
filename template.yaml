@@ -96,6 +96,10 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  GroqApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
   RedisUrl:
     Type: String
     NoEcho: true
@@ -354,6 +358,7 @@ Resources:
           JWT_SECRET: !Ref JwtSecret
           INTERNAL_SERVICE_SECRET: !Ref InternalServiceSecret
           GEMINI_API_KEY: !Ref GeminiApiKey
+          GROQ_API_KEY: !Ref GroqApiKey
           WEATHER_API_KEY: !Ref WeatherApiKey
           WEATHER_API_URL: !Ref WeatherApiUrl
           ML_SERVICE_URL: !GetAtt Km360MlServiceFunctionUrl.FunctionUrl
