@@ -23,6 +23,28 @@ export const OFFLINE_TEXT: Record<LangCode, { yellowLeaves: string; greeting: st
   },
 };
 
+const LABOUR_TASK_WORDS: Array<[RegExp, string]> = [
+  [/weed|kalupu|nidai|nirai/, 'WEEDING'],
+  [/harvest|kota|katai|koyl/, 'HARVESTING'],
+  [/spray|pichikari|chidkav/, 'SPRAYING'],
+  [/transplant|naatu|natlu|ropai/, 'TRANSPLANTING'],
+  [/sow|vittu|buvai|bitt/, 'SOWING'],
+  [/plough|plow|dukki|jutai/, 'PLOUGHING'],
+];
+
+/** Worker count, kind of work and start day from a typed labour request (English or English letters). */
+export function labourArgsFrom(text: string): Record<string, unknown> {
+  const t = text.toLowerCase();
+  const args: Record<string, unknown> = {};
+  const count = /(\d{1,3})\s*(?:workers?|coolies?|cooli|kooli|labou?rers?|people|persons?|members|mazdoor|majdoor|log|mandi)\b/.exec(t);
+  if (count) args.labourersRequired = Number(count[1]);
+  const task = LABOUR_TASK_WORDS.find(([re]) => re.test(t));
+  if (task) args.taskType = task[1];
+  if (/\b(tomorrow|repu|kal|naale)\b/.test(t)) args.startDate = 'tomorrow';
+  else if (/\b(today|eeroju|ivala|aaj)\b/.test(t)) args.startDate = 'today';
+  return args;
+}
+
 export class MockAgronomicProvider implements LLMProvider {
   name = 'Agronomic Rule Engine (Offline Fallback)';
 
@@ -93,7 +115,8 @@ export class MockAgronomicProvider implements LLMProvider {
         if (labourTool) {
           return {
             content: 'Here are the labour details I noted.',
-            toolCalls: [{ name: 'book_labour', arguments: {} }], // task and head-count must come from the farmer
+            // Only what the farmer actually said; the tool asks for the rest.
+            toolCalls: [{ name: 'book_labour', arguments: labourArgsFrom(lastUserMsg) }],
           };
         }
       }

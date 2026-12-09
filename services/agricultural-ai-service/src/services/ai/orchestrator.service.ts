@@ -8,11 +8,40 @@ import { GroqProvider } from './providers/groq.provider.js';
 import { toSpokenText } from './spoken-text.js';
 import { LLMProvider } from './providers/provider.interface.js';
 import { agentTools, ToolExecutionResponse } from './tools/registry.js';
-import { indiaDate } from './tools/service-actions.js';
+import { indiaDate, serviceActionTools } from './tools/service-actions.js';
+
+/** Tools that fill in a request card; while one of them is in play, talk about the card is honest. */
+const SERVICE_TOOL_NAMES = new Set(serviceActionTools.map((t) => t.name).filter((n) => n !== 'open_app_section'));
 import { RAGService } from './rag.service.js';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { LlmBudget } from './limits.service.js';
+
+/**
+ * Does the reply tell the farmer a request card is ready (to check, confirm or say yes to)?
+ * Card words alone are not enough ("Soil Health Card", "Kisan Credit Card"): it must also ask to confirm.
+ */
+export function claimsRequestCard(text: string): boolean {
+  const t = (text || '')
+    .toLowerCase()
+    // Government cards farmers ask about are not request cards.
+    .replace(/(soil health|health|credit|kcc|ration|aadhaa?r|pan|job)\s+card/g, '')
+    .replace(/(हेल्थ|स्वास्थ्य|क्रेडिट|राशन|आधार|जॉब|पैन)\s*कार्ड/g, '')
+    .replace(/(హెల్త్|ఆరోగ్య|క్రెడిట్|రేషన్|ఆధార్|జాబ్)\s*కార్డ/g, '')
+    .replace(/(ಹೆಲ್ತ್|ಆರೋಗ್ಯ|ಕ್ರೆಡಿಟ್|ರೇಷನ್|ಆಧಾರ್|ಜಾಬ್)\s*ಕಾರ್ಡ/g, '');
+  const card = /\bcard\b|కార్డ|कार्ड|ಕಾರ್ಡ/.test(t);
+  const confirm = /confirm|say yes|tap|కన్ఫర్మ్|నిర్ధారించ|సరే అని|నొక్క|पुष्टि|कन्फ़र्म|कन्फर्म|पक्का|हाँ बोल|दबा|ಖಚಿತ|ಕನ್ಫರ್ಮ್|ಹೌದು ಎನ್ನಿ|ಒತ್ತಿ/.test(t);
+  const booked = /\b(i have|i've) (booked|arranged|scheduled|set up|prepared|filled in)\b/.test(t);
+  return (card && confirm) || booked;
+}
+
+/** Said instead of a reply that claimed a request it never made. */
+export const NO_CARD_MADE: Record<string, string> = {
+  en: 'I could not get that request ready just now. Please tell me once more what you need, and I will fill it in for you to check.',
+  te: 'ఇప్పుడే ఆ అభ్యర్థన సిద్ధం చేయలేకపోయాను. మీకు ఏమి కావాలో ఇంకోసారి చెప్పండి, నేను నింపి మీకు చూపిస్తాను.',
+  hi: 'अभी वह अनुरोध तैयार नहीं कर पाया। एक बार फिर बताइए आपको क्या चाहिए, मैं भरकर आपको दिखा दूँगा।',
+  kn: 'ಈಗ ಆ ವಿನಂತಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಲು ಆಗಲಿಲ್ಲ. ನಿಮಗೆ ಏನು ಬೇಕು ಎಂದು ಇನ್ನೊಮ್ಮೆ ಹೇಳಿ, ನಾನು ತುಂಬಿಸಿ ನಿಮಗೆ ತೋರಿಸುತ್ತೇನೆ.',
+};
 
 export class OrchestratorService {
   private static geminiProvider = new GeminiProvider();
@@ -138,7 +167,7 @@ Safety (always):
 6. Never name a crop disease as certain from text alone, and never invent chemical doses. If the diagnosis tool declined, ask for a clear daylight photo of the leaf, or send the farmer to the nearest agriculture officer (AEO) or Krishi Vigyan Kendra.
 7. Use only facts from tool results and the verified knowledge base for prices, weather, availability, wages, doses and yields. Never invent them.
 8. If a tool says details are missing, ask for exactly those details, one or two at a time. If a tool is unavailable or has no data, say so plainly.
-9. You are the farmer's one place for every Kissan Mithar service. You can prepare a labour request, an expert call, a disease help request (with their leaf photo), a fertilizer plan request and a crop listing to sell, and open any section of the app (machinery rental, weather, records and more). Collect what the tool needs by asking, then call it. A prepared request is shown on a card and is only sent when the farmer confirms it, so never say anything is booked, sent or confirmed; ask them to check the card and say yes.
+9. You are the farmer's one place for every Kissan Mithar service. You can prepare a labour request, an expert call, a disease help request (with their leaf photo), a fertilizer plan request and a crop listing to sell, and open any section of the app (machinery rental, weather, records and more). Collect what the tool needs by asking, then call it. A prepared request is shown on a card and is only sent when the farmer confirms it, so never say anything is booked, sent or confirmed; ask them to check the card and say yes. A card exists only when you call the tool in this reply: if you did not call one, never mention a card, a prepared request or confirming.
 10. Today in India is ${todayLine}. Turn words like "tomorrow" or "next Monday" into dates.${ragContextText}`;
 
     const messages: LLMMessage[] = this.withCurrentMessage(history, message);
@@ -196,7 +225,13 @@ Safety (always):
         arguments: { imageBase64, farmer_symptoms: message, crop_name: detected.extractedEntities.crop },
       }]);
     } else {
-      const first = await askLlms(messages, agentTools, llms);
+      let first = await askLlms(messages, agentTools, llms);
+      if (first && !first.result.toolCalls?.length && claimsRequestCard(first.result.content)) {
+        // It said a request is ready without making one. Ask the next AI instead of passing that on.
+        logger.warn({ provider: first.provider.name }, '[Orchestrator] Reply claimed a request card without calling a tool');
+        const retry = await askLlms(messages, agentTools, llms.filter((p) => p !== first!.provider));
+        if (retry) first = retry;
+      }
       if (first) {
         answeredBy = first.provider;
         reply = first.result.content;
@@ -256,6 +291,11 @@ Safety (always):
         // No AI to phrase the answer: say plainly what the tools reported.
         reply = toolRuns.map((r) => r.output.farmerMessage).filter(Boolean).join('\n') || reply;
       }
+    }
+    const serviceToolRan = toolRuns.some((r) => SERVICE_TOOL_NAMES.has(r.name));
+    if (!serviceToolRan && claimsRequestCard(reply)) {
+      // Never tell the farmer a request is waiting for them when there is none.
+      reply = NO_CARD_MADE[languageCode] || NO_CARD_MADE.en;
     }
     reply = toSpokenText(reply);
 
