@@ -103,9 +103,18 @@ async function main() {
   assert(posts[0].url.endsWith('/models/gemini-3.8-flash:generateContent') && !posts[0].url.includes('AQ.'), 'transcribe: main Gemini model, key not in the URL');
 
   posts.length = 0;
-  respond = (c) => (c.url.includes('gemini-3.8-flash:') ? httpError(503) : { candidates: [{ content: { parts: [{ text: '{"text":"ನಮಸ್ಕಾರ","language":"kn"}' }] } }] });
+  fetches.length = 0;
+  respond = (c) => (c.url.includes('gemini-3.8-flash:') ? httpError(429) : { candidates: [{ content: { parts: [{ text: '{"text":"నిమ్మ టొమాటో","language":"te"}' }] } }] });
+  fetchRespond = () => ({ ok: true, json: async () => ({ text: 'ನಿಮ್ಮ ಟೊಮೇಟೊ ಗಿಡಗಳಿಗೆ ನೀರು ಹಾಕಿ', language: 'kannada' }) });
   const t2 = await SpeechService.transcribe('AAAA'.repeat(40), 'audio/m4a');
-  assert(posts.length === 2 && posts[1].url.includes('gemini-3.5-flash-lite') && t2.languageCode === 'kn', 'transcribe: busy main model -> fallback Gemini model', posts.map((p) => p.url));
+  assert(t2.provider === 'groq' && t2.languageCode === 'kn' && posts.length === 1 && !posts.some((p) => p.url.includes('lite')),
+    'transcribe: busy main model -> Groq Whisper before the lighter Gemini model (which wrote Kannada in Telugu script)', { t2, urls: posts.map((p) => p.url) });
+
+  posts.length = 0;
+  respond = (c) => (c.url.includes('gemini-3.8-flash:') ? httpError(503) : { candidates: [{ content: { parts: [{ text: '{"text":"ನಮಸ್ಕಾರ","language":"kn"}' }] } }] });
+  fetchRespond = () => ({ ok: false, status: 503, json: async () => ({}) });
+  const t2b = await SpeechService.transcribe('AAAA'.repeat(40), 'audio/m4a');
+  assert(posts.length === 2 && posts[1].url.includes('gemini-3.5-flash-lite') && t2b.languageCode === 'kn', 'transcribe: main model and Groq both busy -> the lighter Gemini model is the last resort', posts.map((p) => p.url));
 
   posts.length = 0;
   respond = () => httpError(503);
