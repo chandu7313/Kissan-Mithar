@@ -18,7 +18,8 @@
     "test:orchard": "tsx test/orchard.test.ts",
     "test:km360-chat": "tsx test/km360-chat.test.ts",
     "test:gemini": "tsx test/gemini.test.ts",
-    "test:voice": "tsx test/voice.test.ts"
+    "test:voice": "tsx test/voice.test.ts",
+    "test:service-actions": "tsx test/service-actions.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",

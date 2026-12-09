@@ -277,7 +277,156 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
     );
   }
 
+  /// A request KM 360 filled in (confirm / change), or an app section to open.
+  Widget _actionCard(AIMessage m) {
+    final a = m.action!;
+    final lang = ref.read(aiAssistantProvider.notifier).talkLanguage;
+    final notifier = ref.read(aiAssistantProvider.notifier);
+    String label(String prefix, String key) {
+      final t = aiText('$prefix$key', lang);
+      return t == '$prefix$key' ? key : t;
+    }
+
+    final status = m.actionStatus;
+    final open = !a.isSubmit;
+    final canAnswer =
+        a.isSubmit &&
+        (status == ActionStatus.waiting || status == ActionStatus.failed);
+
+    Widget statusLine() {
+      switch (status) {
+        case ActionStatus.sending:
+          return Row(
+            children: [
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 8),
+              Text(aiText('stSending', lang)),
+            ],
+          );
+        case ActionStatus.sent:
+          return Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  aiText('stSent', lang) +
+                      ((m.reference ?? '').isNotEmpty && m.reference!.length <= 20
+                          ? ' • ${aiText('reference', lang)}: ${m.reference}'
+                          : ''),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          );
+        case ActionStatus.failed:
+          return Text(
+            aiText('stFailed', lang),
+            style: const TextStyle(color: Colors.redAccent),
+          );
+        case ActionStatus.cancelled:
+        case ActionStatus.replaced:
+          return Text(
+            aiText('stCancelled', lang),
+            style: const TextStyle(color: AppColors.textSecondary),
+          );
+        case ActionStatus.waiting:
+          return const SizedBox.shrink();
+      }
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        key: Key('km360_action_${a.service}'),
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.all(14),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.85,
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F8E9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label('svc_', a.service),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (!open) ...[
+              const SizedBox(height: 8),
+              for (final d in a.details)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 110,
+                        child: Text(
+                          label('d_', d.key),
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          label('v_', d.value),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            const SizedBox(height: 10),
+            if (open)
+              FilledButton.icon(
+                key: const Key('km360_action_open'),
+                onPressed: a.route == null ? null : () => context.push(a.route!),
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: Text(aiText('btnOpen', lang)),
+              )
+            else if (canAnswer)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('km360_action_confirm'),
+                    onPressed: () => notifier.confirmAction(a.id),
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(aiText('btnConfirm', lang)),
+                  ),
+                  OutlinedButton(
+                    key: const Key('km360_action_change'),
+                    onPressed: () => notifier.cancelAction(a.id),
+                    child: Text(aiText('btnChange', lang)),
+                  ),
+                ],
+              ),
+            if (!open) ...[const SizedBox(height: 6), statusLine()],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _bubble(AIMessage m) {
+    if (m.action != null) return _actionCard(m);
     final user = m.isUser;
     final bg = user
         ? AppColors.primary

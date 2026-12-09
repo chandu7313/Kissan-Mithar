@@ -42,7 +42,62 @@ class LiveAIOrchestrator implements AIOrchestrator {
           ? id
           : null,
       languageCode: data['languageCode']?.toString(),
+      actions: [
+        for (final a in (data['actions'] is List ? data['actions'] as List : const []))
+          ?KmAction.fromJson(a),
+      ].where(_allowed).toList(),
     );
+  }
+
+  /// The only services KM 360 may file requests with, and the app screens it may open.
+  static const submitPaths = {
+    '/labour-requests',
+    '/consultations',
+    '/disease-requests',
+    '/fertilizer-requests',
+    '/agri-bazaar/listings',
+  };
+  static const openRoutes = {
+    '/farm-machinery/list',
+    '/farm-labour',
+    '/consultation',
+    '/consultation/history',
+    '/disease-help',
+    '/fertilizer-guide',
+    '/orchard/survey',
+    '/crop-buying-selling/list-crop',
+    '/crop-buying-selling/find-crops',
+    '/crop-buying-selling',
+    '/weather',
+    '/farm-records',
+    '/videos',
+    '/activity',
+    '/notifications',
+    '/profile',
+  };
+
+  static bool _allowed(KmAction a) => a.isSubmit
+      ? submitPaths.contains(a.path) && a.body != null
+      : openRoutes.contains(a.route);
+
+  @override
+  Future<String> submitAction(
+    KmAction action, {
+    List<String> photoUrls = const [],
+  }) async {
+    if (!action.isSubmit || !_allowed(action)) {
+      throw StateError('Not a request KM 360 can file');
+    }
+    final body = Map<String, dynamic>.from(action.body!);
+    if (photoUrls.isNotEmpty) body['photos'] = photoUrls;
+    final response = await _client.post(action.path!, data: body);
+    final data = response.data is Map ? response.data['data'] : null;
+    if (data is! Map) return '';
+    for (final key in ['requestNumber', 'referenceNumber', 'bookingNumber', 'code', 'id']) {
+      final v = data[key]?.toString();
+      if (v != null && v.isNotEmpty) return v;
+    }
+    return '';
   }
 
   @override

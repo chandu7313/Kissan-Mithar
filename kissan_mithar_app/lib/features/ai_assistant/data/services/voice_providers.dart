@@ -6,6 +6,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../domain/services/voice_service_interface.dart';
+import '../../../../core/services/cloudinary_service.dart';
 
 /// The phone's own voice. Used only when KM 360's natural voice cannot be fetched.
 class LocalTTSProvider implements TTSProvider {
@@ -196,5 +197,25 @@ class DeviceSpeechPlayer implements SpeechPlayer {
       await _player.stop();
     } catch (_) {}
     _finish();
+  }
+}
+
+/// Uploads the chat's leaf photo (to the same image store the Disease Help screen uses).
+class CloudinaryPhotoUploader implements PhotoUploader {
+  @override
+  Future<String?> upload(Uint8List jpeg) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        '${dir.path}/km360_photo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
+      await file.writeAsBytes(jpeg, flush: true);
+      final url = await CloudinaryService.uploadImage(file.path);
+      unawaited(file.delete().catchError((_) => file));
+      // A local path is no use to an expert: only an uploaded photo counts.
+      return url.startsWith('https://') ? url : null;
+    } catch (_) {
+      return null;
+    }
   }
 }

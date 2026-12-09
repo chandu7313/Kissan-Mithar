@@ -229,10 +229,337 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.hindi: 'आज मंडी भाव क्या है?',
     AppLanguage.kannada: 'ಇಂದಿನ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಎಷ್ಟು?',
   },
+  // Request cards: titles, labels, buttons, and what KM 360 says about them.
+  'svc_LABOUR': {
+    AppLanguage.english: 'Farm workers request',
+    AppLanguage.telugu: 'కూలీల కోసం అభ్యర్థన',
+    AppLanguage.hindi: 'मज़दूरों का अनुरोध',
+    AppLanguage.kannada: 'ಕೂಲಿಕಾರರ ವಿನಂತಿ',
+  },
+  'svc_EXPERT_CALL': {
+    AppLanguage.english: 'Call with an expert',
+    AppLanguage.telugu: 'నిపుణుడితో ఫోన్ మాట',
+    AppLanguage.hindi: 'विशेषज्ञ से बात',
+    AppLanguage.kannada: 'ತಜ್ಞರೊಂದಿಗೆ ಕರೆ',
+  },
+  'svc_DISEASE_HELP': {
+    AppLanguage.english: 'Disease help from experts',
+    AppLanguage.telugu: 'తెగులుకు నిపుణుల సహాయం',
+    AppLanguage.hindi: 'रोग के लिए विशेषज्ञ सहायता',
+    AppLanguage.kannada: 'ರೋಗಕ್ಕೆ ತಜ್ಞರ ಸಹಾಯ',
+  },
+  'svc_FERTILIZER_PLAN': {
+    AppLanguage.english: 'Fertilizer plan from experts',
+    AppLanguage.telugu: 'నిపుణుల ఎరువుల ప్రణాళిక',
+    AppLanguage.hindi: 'विशेषज्ञ की खाद योजना',
+    AppLanguage.kannada: 'ತಜ್ಞರ ಗೊಬ್ಬರ ಯೋಜನೆ',
+  },
+  'svc_SELL_CROP': {
+    AppLanguage.english: 'Sell my crop',
+    AppLanguage.telugu: 'నా పంట అమ్మకం',
+    AppLanguage.hindi: 'मेरी फसल बेचें',
+    AppLanguage.kannada: 'ನನ್ನ ಬೆಳೆ ಮಾರಾಟ',
+  },
+  'svc_MACHINERY': {
+    AppLanguage.english: 'Farm machinery',
+    AppLanguage.telugu: 'వ్యవసాయ యంత్రాలు',
+    AppLanguage.hindi: 'कृषि मशीनें',
+    AppLanguage.kannada: 'ಕೃಷಿ ಯಂತ್ರಗಳು',
+  },
+  'svc_APP_SECTION': {
+    AppLanguage.english: 'Open in the app',
+    AppLanguage.telugu: 'యాప్‌లో తెరవండి',
+    AppLanguage.hindi: 'ऐप में खोलें',
+    AppLanguage.kannada: 'ಆ್ಯಪ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ',
+  },
+  'd_task': {
+    AppLanguage.english: 'Work',
+    AppLanguage.telugu: 'పని',
+    AppLanguage.hindi: 'काम',
+    AppLanguage.kannada: 'ಕೆಲಸ',
+  },
+  'd_workers': {
+    AppLanguage.english: 'Workers',
+    AppLanguage.telugu: 'కూలీలు',
+    AppLanguage.hindi: 'मज़दूर',
+    AppLanguage.kannada: 'ಕೂಲಿಕಾರರು',
+  },
+  'd_startDate': {
+    AppLanguage.english: 'From',
+    AppLanguage.telugu: 'ఎప్పటి నుండి',
+    AppLanguage.hindi: 'कब से',
+    AppLanguage.kannada: 'ಯಾವಾಗಿನಿಂದ',
+  },
+  'd_days': {
+    AppLanguage.english: 'Days',
+    AppLanguage.telugu: 'రోజులు',
+    AppLanguage.hindi: 'दिन',
+    AppLanguage.kannada: 'ದಿನಗಳು',
+  },
+  'd_crop': {
+    AppLanguage.english: 'Crop',
+    AppLanguage.telugu: 'పంట',
+    AppLanguage.hindi: 'फसल',
+    AppLanguage.kannada: 'ಬೆಳೆ',
+  },
+  'd_acres': {
+    AppLanguage.english: 'Acres',
+    AppLanguage.telugu: 'ఎకరాలు',
+    AppLanguage.hindi: 'एकड़',
+    AppLanguage.kannada: 'ಎಕರೆ',
+  },
+  'd_place': {
+    AppLanguage.english: 'Place',
+    AppLanguage.telugu: 'ఊరు',
+    AppLanguage.hindi: 'जगह',
+    AppLanguage.kannada: 'ಊರು',
+  },
+  'd_topic': {
+    AppLanguage.english: 'About',
+    AppLanguage.telugu: 'విషయం',
+    AppLanguage.hindi: 'विषय',
+    AppLanguage.kannada: 'ವಿಷಯ',
+  },
+  'd_when': {
+    AppLanguage.english: 'When',
+    AppLanguage.telugu: 'ఎప్పుడు',
+    AppLanguage.hindi: 'कब',
+    AppLanguage.kannada: 'ಯಾವಾಗ',
+  },
+  'd_mode': {
+    AppLanguage.english: 'How',
+    AppLanguage.telugu: 'ఎలా',
+    AppLanguage.hindi: 'कैसे',
+    AppLanguage.kannada: 'ಹೇಗೆ',
+  },
+  'd_problem': {
+    AppLanguage.english: 'Problem',
+    AppLanguage.telugu: 'సమస్య',
+    AppLanguage.hindi: 'समस्या',
+    AppLanguage.kannada: 'ಸಮಸ್ಯೆ',
+  },
+  'd_part': {
+    AppLanguage.english: 'Part of plant',
+    AppLanguage.telugu: 'మొక్క భాగం',
+    AppLanguage.hindi: 'पौधे का हिस्सा',
+    AppLanguage.kannada: 'ಗಿಡದ ಭಾಗ',
+  },
+  'd_cropAge': {
+    AppLanguage.english: 'Crop age',
+    AppLanguage.telugu: 'పంట వయస్సు',
+    AppLanguage.hindi: 'फसल की उम्र',
+    AppLanguage.kannada: 'ಬೆಳೆಯ ವಯಸ್ಸು',
+  },
+  'd_quantity': {
+    AppLanguage.english: 'Quantity',
+    AppLanguage.telugu: 'పరిమాణం',
+    AppLanguage.hindi: 'मात्रा',
+    AppLanguage.kannada: 'ಪ್ರಮಾಣ',
+  },
+  'd_price': {
+    AppLanguage.english: 'Price',
+    AppLanguage.telugu: 'ధర',
+    AppLanguage.hindi: 'दाम',
+    AppLanguage.kannada: 'ಬೆಲೆ',
+  },
+  'v_PLOUGHING': {
+    AppLanguage.english: 'Ploughing',
+    AppLanguage.telugu: 'దుక్కి దున్నడం',
+    AppLanguage.hindi: 'जुताई',
+    AppLanguage.kannada: 'ಉಳುಮೆ',
+  },
+  'v_SOWING': {
+    AppLanguage.english: 'Sowing',
+    AppLanguage.telugu: 'విత్తడం',
+    AppLanguage.hindi: 'बुवाई',
+    AppLanguage.kannada: 'ಬಿತ್ತನೆ',
+  },
+  'v_TRANSPLANTING': {
+    AppLanguage.english: 'Transplanting',
+    AppLanguage.telugu: 'నాట్లు',
+    AppLanguage.hindi: 'रोपाई',
+    AppLanguage.kannada: 'ನಾಟಿ',
+  },
+  'v_WEEDING': {
+    AppLanguage.english: 'Weeding',
+    AppLanguage.telugu: 'కలుపు తీయడం',
+    AppLanguage.hindi: 'निराई',
+    AppLanguage.kannada: 'ಕಳೆ ತೆಗೆಯುವುದು',
+  },
+  'v_SPRAYING': {
+    AppLanguage.english: 'Spraying',
+    AppLanguage.telugu: 'పిచికారీ',
+    AppLanguage.hindi: 'छिड़काव',
+    AppLanguage.kannada: 'ಸಿಂಪಡಣೆ',
+  },
+  'v_HARVESTING': {
+    AppLanguage.english: 'Harvesting',
+    AppLanguage.telugu: 'కోత',
+    AppLanguage.hindi: 'कटाई',
+    AppLanguage.kannada: 'ಕೊಯ್ಲು',
+  },
+  'v_IRRIGATION': {
+    AppLanguage.english: 'Watering',
+    AppLanguage.telugu: 'నీటి తడులు',
+    AppLanguage.hindi: 'सिंचाई',
+    AppLanguage.kannada: 'ನೀರಾವರಿ',
+  },
+  'v_PRUNING': {
+    AppLanguage.english: 'Pruning',
+    AppLanguage.telugu: 'కొమ్మలు కత్తిరించడం',
+    AppLanguage.hindi: 'छंटाई',
+    AppLanguage.kannada: 'ಸವರುವಿಕೆ',
+  },
+  'v_LOADING_UNLOADING': {
+    AppLanguage.english: 'Loading / unloading',
+    AppLanguage.telugu: 'ఎక్కించడం / దించడం',
+    AppLanguage.hindi: 'लादना / उतारना',
+    AppLanguage.kannada: 'ಹೇರುವುದು / ಇಳಿಸುವುದು',
+  },
+  'v_FENCING': {
+    AppLanguage.english: 'Fencing',
+    AppLanguage.telugu: 'కంచె వేయడం',
+    AppLanguage.hindi: 'बाड़ लगाना',
+    AppLanguage.kannada: 'ಬೇಲಿ ಹಾಕುವುದು',
+  },
+  'v_OTHER': {
+    AppLanguage.english: 'Other work',
+    AppLanguage.telugu: 'ఇతర పని',
+    AppLanguage.hindi: 'अन्य काम',
+    AppLanguage.kannada: 'ಇತರ ಕೆಲಸ',
+  },
+  'v_VOICE': {
+    AppLanguage.english: 'Phone call',
+    AppLanguage.telugu: 'ఫోన్ కాల్',
+    AppLanguage.hindi: 'फ़ोन कॉल',
+    AppLanguage.kannada: 'ಫೋನ್ ಕರೆ',
+  },
+  'v_VIDEO': {
+    AppLanguage.english: 'Video call',
+    AppLanguage.telugu: 'వీడియో కాల్',
+    AppLanguage.hindi: 'वीडियो कॉल',
+    AppLanguage.kannada: 'ವೀಡಿಯೊ ಕರೆ',
+  },
+  'v_CHAT': {
+    AppLanguage.english: 'Chat',
+    AppLanguage.telugu: 'చాట్',
+    AppLanguage.hindi: 'चैट',
+    AppLanguage.kannada: 'ಚಾಟ್',
+  },
+  'btnConfirm': {
+    AppLanguage.english: 'Confirm and send',
+    AppLanguage.telugu: 'నిర్ధారించి పంపండి',
+    AppLanguage.hindi: 'पक्का करें और भेजें',
+    AppLanguage.kannada: 'ಖಚಿತಪಡಿಸಿ ಕಳುಹಿಸಿ',
+  },
+  'btnChange': {
+    AppLanguage.english: 'Change',
+    AppLanguage.telugu: 'మార్చండి',
+    AppLanguage.hindi: 'बदलें',
+    AppLanguage.kannada: 'ಬದಲಿಸಿ',
+  },
+  'btnOpen': {
+    AppLanguage.english: 'Open',
+    AppLanguage.telugu: 'తెరవండి',
+    AppLanguage.hindi: 'खोलें',
+    AppLanguage.kannada: 'ತೆರೆಯಿರಿ',
+  },
+  'stSending': {
+    AppLanguage.english: 'Sending…',
+    AppLanguage.telugu: 'పంపుతున్నాను…',
+    AppLanguage.hindi: 'भेज रहा हूँ…',
+    AppLanguage.kannada: 'ಕಳುಹಿಸುತ್ತಿದ್ದೇನೆ…',
+  },
+  'stSent': {
+    AppLanguage.english: 'Sent',
+    AppLanguage.telugu: 'పంపబడింది',
+    AppLanguage.hindi: 'भेज दिया',
+    AppLanguage.kannada: 'ಕಳುಹಿಸಲಾಗಿದೆ',
+  },
+  'stFailed': {
+    AppLanguage.english: 'Not sent. Tap to try again.',
+    AppLanguage.telugu: 'పంపలేదు. మళ్ళీ ప్రయత్నించడానికి నొక్కండి.',
+    AppLanguage.hindi: 'नहीं भेजा गया। फिर से कोशिश के लिए दबाइए।',
+    AppLanguage.kannada: 'ಕಳುಹಿಸಲಾಗಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು ಒತ್ತಿ.',
+  },
+  'stCancelled': {
+    AppLanguage.english: 'Not sent',
+    AppLanguage.telugu: 'పంపలేదు',
+    AppLanguage.hindi: 'नहीं भेजा',
+    AppLanguage.kannada: 'ಕಳುಹಿಸಿಲ್ಲ',
+  },
+  'reference': {
+    AppLanguage.english: 'Reference',
+    AppLanguage.telugu: 'రిఫరెన్స్ నంబర్',
+    AppLanguage.hindi: 'संदर्भ नंबर',
+    AppLanguage.kannada: 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ',
+  },
+  'actionSent': {
+    AppLanguage.english: 'Done. Your request has been sent, and the Kissan Mithar team will contact you. You can see it under My Requests.',
+    AppLanguage.telugu: 'అయిపోయింది. మీ అభ్యర్థన పంపాను, కిసాన్ మిత్ర బృందం మిమ్మల్ని సంప్రదిస్తుంది. నా అభ్యర్థనలు లో చూడవచ్చు.',
+    AppLanguage.hindi: 'हो गया। आपका अनुरोध भेज दिया है, किसान मित्र की टीम आपसे संपर्क करेगी। आप इसे मेरे अनुरोध में देख सकते हैं।',
+    AppLanguage.kannada: 'ಆಯಿತು. ನಿಮ್ಮ ವಿನಂತಿ ಕಳುಹಿಸಿದ್ದೇನೆ, ಕಿಸಾನ್ ಮಿತ್ರ ತಂಡ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತದೆ. ನನ್ನ ವಿನಂತಿಗಳು ನಲ್ಲಿ ನೋಡಬಹುದು.',
+  },
+  'actionCancelled': {
+    AppLanguage.english: 'Okay, I have not sent it. Tell me what to change.',
+    AppLanguage.telugu: 'సరే, పంపలేదు. ఏమి మార్చాలో చెప్పండి.',
+    AppLanguage.hindi: 'ठीक है, नहीं भेजा। बताइए क्या बदलना है।',
+    AppLanguage.kannada: 'ಸರಿ, ಕಳುಹಿಸಿಲ್ಲ. ಏನು ಬದಲಿಸಬೇಕು ಹೇಳಿ.',
+  },
+  'actionFailed': {
+    AppLanguage.english: 'I could not send it right now. Please check your internet and tap Confirm again.',
+    AppLanguage.telugu: 'ఇప్పుడు పంపలేకపోయాను. ఇంటర్నెట్ చూసి మళ్ళీ నిర్ధారించండి నొక్కండి.',
+    AppLanguage.hindi: 'अभी भेज नहीं पाया। इंटरनेट जाँचकर फिर से पक्का करें दबाइए।',
+    AppLanguage.kannada: 'ಈಗ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಮತ್ತೆ ಖಚಿತಪಡಿಸಿ ಒತ್ತಿ.',
+  },
+  'signInToSend': {
+    AppLanguage.english: 'Please sign in to the app first, then I can send this for you.',
+    AppLanguage.telugu: 'ముందు యాప్‌లో లాగిన్ అవ్వండి, తర్వాత నేను ఇది పంపుతాను.',
+    AppLanguage.hindi: 'पहले ऐप में लॉग इन कीजिए, फिर मैं इसे भेज दूँगा।',
+    AppLanguage.kannada: 'ಮೊದಲು ಆ್ಯಪ್‌ಗೆ ಲಾಗಿನ್ ಆಗಿ, ನಂತರ ನಾನು ಇದನ್ನು ಕಳುಹಿಸುತ್ತೇನೆ.',
+  },
 };
 
 String aiText(String key, AppLanguage lang) =>
     _aiText[key]?[lang] ?? _aiText[key]?[AppLanguage.english] ?? key;
+
+const _yesWords = {
+  'yes', 'yeah', 'yep', 'ok', 'okay', 'confirm', 'send', 'send it', 'go ahead', 'sure', 'correct', 'right',
+  'haan', 'han', 'haa', 'ha', 'ji', 'haan ji', 'ji haan', 'theek hai', 'thik hai', 'bhej do', 'bhejo',
+  'हाँ', 'हां', 'जी', 'हाँ जी', 'जी हाँ', 'ठीक है', 'भेज दो', 'भेजो', 'सही है',
+  'avunu', 'avnu', 'sare', 'saree', 'pampandi', 'pampu', 'అవును', 'సరే', 'పంపండి', 'పంపు', 'అవునండి', 'సరేనండి',
+  'houdu', 'haudu', 'sari', 'kalisi', 'ಹೌದು', 'ಸರಿ', 'ಕಳುಹಿಸಿ', 'ಹೌದು ಕಳುಹಿಸಿ',
+};
+const _noWords = {
+  'no', 'nope', 'cancel', 'dont', "don't", 'do not', 'stop', 'wait', 'change',
+  'nahi', 'nahin', 'mat', 'mat bhejo', 'नहीं', 'मत', 'मत भेजो', 'रुको', 'बदलो',
+  'vaddu', 'kaadu', 'aagu', 'వద్దు', 'కాదు', 'ఆగు', 'ఆగండి', 'మార్చు',
+  'beda', 'illa', 'ಬೇಡ', 'ಇಲ್ಲ', 'ನಿಲ್ಲಿಸಿ', 'ಬದಲಿಸಿ',
+};
+
+/// Small words that do not change a yes ("yes please", "send it now", "సరే అండి").
+const _fillers = {'it', 'please', 'now', 'do', 'andi', 'అండి', 'జీ', 'जी', 'ji', 'kar', 'करो', 'ಮಾಡಿ'};
+
+/// True for a short "yes, send it", false for "no / change it", null for anything else
+/// (then the message goes to KM 360 as usual, e.g. "make it 6 workers").
+bool? answerToCard(String text) {
+  final t = text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[.,!?।\u0964"]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (t.isEmpty || t.split(' ').length > 4) return null;
+  if (_noWords.contains(t) || _noWords.any((w) => t.split(' ').contains(w))) {
+    return false;
+  }
+  if (_yesWords.contains(t)) return true;
+  final words = t.split(' ');
+  if (words.any(_yesWords.contains) &&
+      words.every((w) => _yesWords.contains(w) || _fillers.contains(w))) {
+    return true;
+  }
+  return null;
+}
 
 String _speechCode(AppLanguage lang) {
   switch (lang) {
@@ -252,6 +579,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   final VoiceRecorder _recorder;
   final SpeechPlayer _player;
   final AIOrchestrator _orchestrator;
+  final PhotoUploader _photos;
 
   /// The app's language setting (used until the farmer says something).
   AppLanguage currentLanguage;
@@ -274,7 +602,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     this._ttsProvider,
     this._recorder,
     this._player,
-    this._orchestrator, {
+    this._orchestrator,
+    this._photos, {
     this.currentLanguage = AppLanguage.english,
     bool greet = true,
   }) : _talkLanguage = currentLanguage,
@@ -449,6 +778,23 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   }
 
   Future<void> _send(String text, {Uint8List? photo}) async {
+    if (photo != null) _lastPhoto = photo;
+    // "Yes" / "no" to a request card waiting for the farmer is answered here, not by the server.
+    final waiting = _waitingRequest;
+    if (waiting != null && photo == null) {
+      final answer = answerToCard(text);
+      if (answer != null) {
+        _addMessage(
+          AIMessage(text: text, isUser: true, timestamp: DateTime.now()),
+        );
+        if (answer) {
+          await confirmAction(waiting.action!.id);
+        } else {
+          await cancelAction(waiting.action!.id);
+        }
+        return;
+      }
+    }
     _addMessage(
       AIMessage(
         text: text,
@@ -476,6 +822,18 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       _addMessage(
         AIMessage(text: reply.reply, isUser: false, timestamp: DateTime.now()),
       );
+      for (final action in reply.actions) {
+        // A new request replaces one the farmer had not answered (they asked for a change).
+        if (action.isSubmit) _markWaiting(ActionStatus.replaced);
+        _addMessage(
+          AIMessage(
+            text: '',
+            isUser: false,
+            timestamp: DateTime.now(),
+            action: action,
+          ),
+        );
+      }
       await _say(reply.reply, _talkLanguage, listenAfter: true);
     } catch (_) {
       if (!mounted) return;
@@ -483,6 +841,103 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       _notice('offline');
       state = state.copyWith(state: AIAssistantState.error);
     }
+  }
+
+  // ---------------------------------------------------------------- request cards
+
+  /// Last leaf photo sent in this chat; goes with a disease or fertilizer request to the experts.
+  Uint8List? _lastPhoto;
+
+  /// The request card still waiting for the farmer's yes or no.
+  AIMessage? get _waitingRequest {
+    for (final m in state.messages.reversed) {
+      if (m.action?.isSubmit == true &&
+          (m.actionStatus == ActionStatus.waiting ||
+              m.actionStatus == ActionStatus.failed)) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  void _markWaiting(ActionStatus status) {
+    final w = _waitingRequest;
+    if (w != null) _setStatus(w.action!.id, status);
+  }
+
+  void _setStatus(String id, ActionStatus status, {String? reference}) {
+    state = state.copyWith(
+      messages: [
+        for (final m in state.messages)
+          m.action?.id == id ? m.withStatus(status, reference: reference) : m,
+      ],
+    );
+  }
+
+  AIMessage? _card(String id) {
+    for (final m in state.messages) {
+      if (m.action?.id == id) return m;
+    }
+    return null;
+  }
+
+  /// The farmer confirmed a request card: file it with their own login.
+  Future<void> confirmAction(String id) async {
+    final card = _card(id);
+    if (card == null ||
+        !card.action!.isSubmit ||
+        !(card.actionStatus == ActionStatus.waiting ||
+            card.actionStatus == ActionStatus.failed)) {
+      return;
+    }
+    await _stopVoice();
+    _setStatus(id, ActionStatus.sending);
+    state = state.copyWith(state: AIAssistantState.executingAction);
+    try {
+      final photos = <String>[];
+      if (card.action!.attachPhoto && _lastPhoto != null) {
+        final url = await _photos.upload(_lastPhoto!);
+        if (url != null) photos.add(url);
+      }
+      final ref = await _orchestrator.submitAction(
+        card.action!,
+        photoUrls: photos,
+      );
+      if (!mounted) return;
+      _setStatus(id, ActionStatus.sent, reference: ref);
+      final said = aiText('actionSent', _talkLanguage);
+      _addMessage(AIMessage(text: said, isUser: false, timestamp: DateTime.now()));
+      await _say(said, _talkLanguage, listenAfter: false);
+    } catch (e) {
+      if (!mounted) return;
+      _setStatus(id, ActionStatus.failed);
+      final key = _isSignInError(e) ? 'signInToSend' : 'actionFailed';
+      final said = aiText(key, _talkLanguage);
+      _addMessage(
+        AIMessage(
+          text: said,
+          isUser: false,
+          isNotice: true,
+          timestamp: DateTime.now(),
+        ),
+      );
+      await _say(said, _talkLanguage, listenAfter: false);
+    }
+  }
+
+  /// The farmer said no, or wants to change something: nothing is sent.
+  Future<void> cancelAction(String id) async {
+    final card = _card(id);
+    if (card == null || card.actionStatus == ActionStatus.sent) return;
+    _setStatus(id, ActionStatus.cancelled);
+    final said = aiText('actionCancelled', _talkLanguage);
+    _addMessage(AIMessage(text: said, isUser: false, timestamp: DateTime.now()));
+    await _say(said, _talkLanguage, listenAfter: true);
+  }
+
+  static bool _isSignInError(Object e) {
+    final s = e.toString();
+    return s.contains('401') || s.contains('403');
   }
 
   void _notice(String key) {
@@ -520,6 +975,9 @@ final speechPlayerProvider = Provider<SpeechPlayer>(
 final aiOrchestratorProvider = Provider<AIOrchestrator>(
   (ref) => LiveAIOrchestrator(),
 );
+final photoUploaderProvider = Provider<PhotoUploader>(
+  (ref) => CloudinaryPhotoUploader(),
+);
 
 final aiAssistantProvider =
     StateNotifierProvider<AIAssistantNotifier, AIAssistantStateData>((ref) {
@@ -528,6 +986,7 @@ final aiAssistantProvider =
         ref.watch(voiceRecorderProvider),
         ref.watch(speechPlayerProvider),
         ref.watch(aiOrchestratorProvider),
+        ref.watch(photoUploaderProvider),
         currentLanguage: ref.read(languageProvider),
       );
       // Follow the app language without throwing the conversation away.
