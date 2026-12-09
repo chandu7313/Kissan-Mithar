@@ -72,7 +72,7 @@ async function main() {
   script = [{ content: 'Paddy needs water.', tokensUsed: 100 }];
   const t1 = await chat('How much water for paddy?', undefined, `h-${run}`);
   assert(calls.at(-1)!.messages.length === 1, 'first turn of a new conversation sends only the current message', calls.at(-1)!.messages);
-  assert(/You are "KM 360"/.test(calls.at(-1)!.system || ''), 'the model is told the assistant\'s name is KM 360', calls.at(-1)!.system?.slice(0, 80));
+  assert(/You are KM 360/.test(calls.at(-1)!.system || ''), 'the model is told the assistant\'s name is KM 360', calls.at(-1)!.system?.slice(0, 80));
 
   script = [{ content: 'About 5 cm standing water.', tokensUsed: 120 }];
   const t2 = await chat('And at flowering?', t1.sessionId, `h-${run}`);
@@ -160,13 +160,59 @@ async function main() {
   assert(/details first/.test(mockLabour.reply) && !/Connecting/.test(mockLabour.reply), 'offline path: labour asks for task and head-count instead of "Connecting with coordinators…"', mockLabour.reply);
 
   const yellow = await chat('my leaves are yellow', undefined, farmer);
-  assert(!/urea|blitox|కిలోల|గ్రాములు/i.test(yellow.reply) && /AEO/.test(yellow.reply), 'offline path gives no diagnosis or dose for yellow leaves', yellow.reply);
+  assert(!/urea|blitox|కిలోల|గ్రాములు/i.test(yellow.reply) && /agriculture officer|AEO/i.test(yellow.reply), 'offline path gives no diagnosis or dose for yellow leaves', yellow.reply);
 
   // ---- 4. intent: crop names match whole words only ----
   const { IntentService } = await import('../src/services/ai/intent.service.js');
   assert(IntentService.classifyIntent('what is the price today').extractedEntities.crop === undefined, '"price" is not read as the crop "rice"');
   assert(IntentService.classifyIntent('rice price today').extractedEntities.crop === 'rice', 'a real mention of rice is still detected');
   assert(IntentService.classifyIntent('Cotton rate in Gadwal').extractedEntities.crop === 'cotton', 'a capitalised crop name is still detected');
+
+  // ---- language, Groq backup, spoken text ----
+  const groqCalls: any[] = [];
+  let groqScript: any[] = [];
+  const groqStub = {
+    name: 'Groq', isAvailable: () => true,
+    generateResponse: async (msgs: any[], tools: any, system?: string) => {
+      groqCalls.push({ msgs, tools, system });
+      const next = groqScript.shift();
+      if (!next) throw new Error('groq script exhausted');
+      return next;
+    },
+  };
+  const originalGroq = (OrchestratorService as any).groqProvider;
+  (OrchestratorService as any).groqProvider = groqStub;
+  useLlm(true);
+  const chatIn = (message: string, languageCode: string) =>
+    OrchestratorService.processMessage({ farmerId: 'guest', message, languageCode, channel: 'APP' } as any);
+
+  script = [new Error('503 busy')];
+  groqScript = [{ content: 'పత్తి ఆకులు పసుపు రంగులోకి మారితే నత్రజని లోపం కావచ్చు.' }];
+  const te = await chatIn('నా పత్తి ఆకులు పసుపు రంగులోకి మారుతున్నాయి', 'en');
+  assert(te.languageCode === 'te', 'a Telugu question is answered in Telugu even when the app is set to English', te.languageCode);
+  assert(groqCalls.length === 1 && /Reply only in Telugu/.test(groqCalls[0].system), 'when Gemini is busy, Groq answers with the same Telugu instruction', groqCalls[0]?.system?.slice(0, 60));
+  assert(te.reply.startsWith('పత్తి'), 'the Groq answer is the reply', te.reply);
+
+  script = [{ content: '**ನಮಸ್ಕಾರ!** ನಿಮ್ಮ ಟೊಮೇಟೊ:\n- ನೀರು ಕೊಡಿ\n- ಫೋಟೋ ಕಳುಹಿಸಿ' }];
+  const kn = await chatIn('ನನ್ನ ಟೊಮೇಟೊ ಗಿಡದ ಎಲೆಗಳು ಒಣಗುತ್ತಿವೆ', 'te');
+  assert(kn.languageCode === 'kn' && /Reply only in Kannada/.test(calls.at(-1)!.system || ''), 'a Kannada question gets a Kannada reply (never Telugu)', kn.languageCode);
+  assert(!/[*#]|^- /m.test(kn.reply) && kn.reply.includes('ನೀರು ಕೊಡಿ.'), 'markdown and bullets are turned into plain spoken sentences', kn.reply);
+
+  script = [{ content: 'Haan ji.' }];
+  const hiRoman = await chatIn('mere gehu me kitna khad dalna hai', 'en');
+  assert(hiRoman.languageCode === 'hi' && /Devanagari/.test(calls.at(-1)!.system || ''), 'Hindi typed in English letters gets a Hindi (Devanagari) reply', hiRoman.languageCode);
+
+  script = [{ content: 'Sure.' }];
+  const ok = await chatIn('ok', 'kn');
+  assert(ok.languageCode === 'kn', 'a message with no language clue follows the app setting', ok.languageCode);
+
+  script = [new Error('busy')];
+  groqScript = [new Error('busy') as any];
+  (groqStub as any).generateResponse = async () => { throw new Error('busy'); };
+  const offlineKn = await chatIn('ನಮಸ್ಕಾರ', 'en');
+  assert(/[\u0C80-\u0CFF]/.test(offlineKn.reply) && !/[\u0C00-\u0C7F]/.test(offlineKn.reply), 'when every AI is busy, the offline reply is in Kannada, not Telugu', offlineKn.reply);
+  (OrchestratorService as any).groqProvider = originalGroq;
+  useLlm(false);
 
   console.log(`\n📊 Orchestrator tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

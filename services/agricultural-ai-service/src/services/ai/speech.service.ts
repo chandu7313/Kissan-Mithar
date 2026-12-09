@@ -1,0 +1,214 @@
+import axios from 'axios';
+import { env } from '../../config/env.js';
+import { logger } from '../../config/logger.js';
+import { IntentService, LangCode, normalizeLanguage } from './intent.service.js';
+import { DEFAULT_GEMINI_MODEL, isRetryableGeminiError, MIN_CALL_MS } from './providers/gemini.provider.js';
+import { toSpokenText } from './spoken-text.js';
+import { AppError } from '../../middleware/errorHandler.js';
+
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+export const GROQ_STT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
+
+/** Whole request (all fallbacks) must finish inside the gateway's 25 s. */
+export const SPEECH_BUDGET_MS = 20000;
+/** Longest text spoken in one go (about a minute of speech, well under Lambda's 6 MB response). */
+export const MAX_SPEAK_CHARS = 900;
+
+export const AUDIO_MIME_TYPES = [
+  'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/mpeg', 'audio/mp3',
+  'audio/ogg', 'audio/webm', 'audio/flac', 'audio/opus',
+] as const;
+
+const WHISPER_LANGUAGES: Record<string, LangCode> = { telugu: 'te', kannada: 'kn', hindi: 'hi', english: 'en', te: 'te', kn: 'kn', hi: 'hi', en: 'en' };
+
+/** How KM 360 should sound to the farmer. */
+export const VOICE_STYLE =
+  'warm, calm and friendly, like a kind, experienced village agriculture officer talking to a farmer; natural pace, clear and unhurried';
+
+export interface Transcript { text: string; languageCode: LangCode; provider: 'gemini' | 'groq' | 'none' }
+export interface SpokenAudio { audioBase64: string; mimeType: 'audio/wav'; model: string }
+
+const geminiHeaders = () => ({ 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY });
+
+/** Error details safe to log: status and Google/Groq's error body, never the request (it carries the key). */
+const errInfo = (error: any) => ({ status: error?.response?.status, code: error?.code, err: error?.response?.data?.error?.message || error?.message });
+
+/** Wraps raw 16-bit mono PCM in a WAV header. */
+export function pcmToWav(pcm: Buffer, sampleRate = 24000): Buffer {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+/** First base64 audio payload anywhere in a Gemini response (Interactions or generateContent shape). */
+export function findAudio(node: any, depth = 0): { data: string; mimeType?: string } | undefined {
+  if (!node || typeof node !== 'object' || depth > 8) return undefined;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const hit = findAudio(item, depth + 1);
+      if (hit) return hit;
+    }
+    return undefined;
+  }
+  const inline = node.inlineData || node.inline_data;
+  if (inline?.data && /audio/i.test(inline.mimeType || inline.mime_type || 'audio')) {
+    return { data: inline.data, mimeType: inline.mimeType || inline.mime_type };
+  }
+  if (node.type === 'audio' && typeof node.data === 'string') return { data: node.data, mimeType: node.mime_type || node.mimeType };
+  for (const value of Object.values(node)) {
+    const hit = findAudio(value, depth + 1);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** Cuts long replies at a sentence end so speech never stops mid-word. */
+export function speakableText(text: string): string {
+  const plain = toSpokenText(text).replace(/\s*\n+\s*/g, ' ').trim();
+  if (plain.length <= MAX_SPEAK_CHARS) return plain;
+  const cut = plain.slice(0, MAX_SPEAK_CHARS);
+  const end = Math.max(...['. ', '? ', '! ', '। ', '।'].map((p) => cut.lastIndexOf(p)));
+  return (end > MAX_SPEAK_CHARS / 2 ? cut.slice(0, end + 1) : cut).trim();
+}
+
+export class SpeechService {
+  static isAvailable(): { transcribe: boolean; speak: boolean } {
+    const gemini = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.length > 5);
+    const groq = Boolean(env.GROQ_API_KEY && env.GROQ_API_KEY.length > 5);
+    return { transcribe: gemini || groq, speak: gemini };
+  }
+
+  /**
+   * Farmer's voice note to text, in the language they spoke (Telugu, Kannada, Hindi or English),
+   * written in that language's own script. Gemini first, then Groq Whisper when Gemini is busy.
+   */
+  static async transcribe(audioBase64: string, mimeType: string, appLanguage?: string): Promise<Transcript> {
+    const started = Date.now();
+    const left = () => SPEECH_BUDGET_MS - (Date.now() - started);
+    const hint = normalizeLanguage(appLanguage);
+
+    if (env.GEMINI_API_KEY) {
+      const models = [env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
+      for (const model of models) {
+        if (left() < MIN_CALL_MS) break;
+        try {
+          const res = await axios.post(`${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+            contents: [{
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType: mimeType === 'audio/x-wav' ? 'audio/wav' : mimeType, data: audioBase64 } },
+                {
+                  text: 'This is a voice message from an Indian farmer. It may be in Telugu, Kannada, Hindi or English, or a mix. '
+                    + 'Write down exactly what they said, in the language they spoke, using that language\'s own script '
+                    + '(Telugu script for Telugu, Kannada script for Kannada, Devanagari for Hindi). Do not translate, answer or add anything. '
+                    + 'If there is no clear speech, return an empty text. '
+                    + `${hint ? `Their app is set to ${hint}, but trust the audio. ` : ''}`
+                    + 'Reply as JSON: {"text": "...", "language": "te" | "kn" | "hi" | "en"}',
+                },
+              ],
+            }],
+            generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+          }, { headers: geminiHeaders(), timeout: Math.min(8000, left()) });
+
+          const raw = (res.data?.candidates?.[0]?.content?.parts || [])
+            .filter((p: any) => p.text && !p.thought).map((p: any) => p.text).join('').trim();
+          let text = raw;
+          let lang: LangCode | undefined;
+          try {
+            const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+            text = String(parsed.text ?? '').trim();
+            lang = normalizeLanguage(parsed.language);
+          } catch { /* plain text answer */ }
+          const detected = IntentService.resolveReplyLanguage(text, lang || hint);
+          // The script of the words beats the model's label; the label beats the app setting.
+          return { text, languageCode: detected.sure ? detected.code : lang || detected.code, provider: 'gemini' };
+        } catch (error: any) {
+          logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini transcription failed');
+          if (!isRetryableGeminiError(error)) break;
+        }
+      }
+    }
+
+    if (env.GROQ_API_KEY && left() >= MIN_CALL_MS) {
+      try {
+        const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('ogg') || mimeType.includes('opus') ? 'ogg'
+          : mimeType.includes('webm') ? 'webm' : mimeType.includes('flac') ? 'flac' : mimeType.includes('mpeg') || mimeType.includes('mp3') ? 'mp3' : 'm4a';
+        const form = new FormData();
+        form.append('file', new Blob([Buffer.from(audioBase64, 'base64')], { type: mimeType }), `voice.${ext}`);
+        form.append('model', env.GROQ_STT_MODEL);
+        form.append('response_format', 'verbose_json');
+        form.append('temperature', '0');
+        const res = await fetch(GROQ_STT_URL, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+          body: form,
+          signal: AbortSignal.timeout(left()),
+        });
+        if (!res.ok) throw Object.assign(new Error(`Groq transcription failed (${res.status})`), { response: { status: res.status } });
+        const data: any = await res.json();
+        const text = String(data?.text || '').trim();
+        const whisperLang = WHISPER_LANGUAGES[String(data?.language || '').toLowerCase()];
+        const detected = IntentService.resolveReplyLanguage(text, whisperLang || hint);
+        return { text, languageCode: detected.sure ? detected.code : whisperLang || detected.code, provider: 'groq' };
+      } catch (error: any) {
+        logger.warn({ model: env.GROQ_STT_MODEL, ...errInfo(error) }, '[Speech] Groq transcription failed');
+      }
+    }
+
+    throw new AppError('Speech recognition is not available right now', 503);
+  }
+
+  /**
+   * KM 360's reply as natural speech (24 kHz mono WAV). The TTS model detects the language from the text.
+   * Throws when no voice model answers; the app then uses the phone's own voice.
+   */
+  static async speak(text: string): Promise<SpokenAudio> {
+    const spoken = speakableText(text);
+    if (!spoken) throw new AppError('Nothing to say', 400);
+    if (!env.GEMINI_API_KEY) throw new AppError('Voice is not configured', 503);
+
+    const started = Date.now();
+    const left = () => SPEECH_BUDGET_MS - (Date.now() - started);
+    const models = [env.GEMINI_TTS_MODEL, env.GEMINI_TTS_FALLBACK_MODEL].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
+
+    for (const [i, model] of models.entries()) {
+      if (left() < MIN_CALL_MS) break;
+      try {
+        const res = await axios.post(`${GEMINI_BASE}/interactions`, {
+          model,
+          input: [{
+            type: 'user_input',
+            content: [{ type: 'text', text: spoken, annotations: [{ type: 'speech_metadata', style: VOICE_STYLE }] }],
+          }],
+          response_format: { type: 'audio', mime_type: 'audio/wav' },
+          generation_config: { speech_config: [{ voice: env.GEMINI_TTS_VOICE }] },
+        }, { headers: geminiHeaders(), timeout: Math.min(i === 0 ? 12000 : 8000, left()) });
+
+        const audio = findAudio(res.data);
+        if (!audio?.data) throw new Error('No audio in the voice response');
+        let wav: Buffer = Buffer.from(audio.data, "base64");
+        if (wav.subarray(0, 4).toString('ascii') !== 'RIFF') {
+          const rate = Number(/rate=(\d+)/.exec(audio.mimeType || '')?.[1]) || 24000;
+          wav = pcmToWav(wav, rate);
+        }
+        return { audioBase64: wav.toString('base64'), mimeType: 'audio/wav', model };
+      } catch (error: any) {
+        logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini voice failed');
+        if (error?.response && !isRetryableGeminiError(error)) break;
+      }
+    }
+    throw new AppError('Voice is not available right now', 503);
+  }
+}

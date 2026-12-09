@@ -4,6 +4,8 @@ import { OrchestratorService } from '../services/ai/orchestrator.service.js';
 import { prisma } from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { callerFarmerId } from '../middleware/auth.js';
+import { AUDIO_MIME_TYPES, SpeechService } from '../services/ai/speech.service.js';
+import { LlmBudget } from '../services/ai/limits.service.js';
 
 const chatSchema = z.object({
   // Capped: every character is billed as LLM input tokens.
@@ -14,6 +16,18 @@ const chatSchema = z.object({
   imageUrl: z.string().optional(),
   // A compressed phone photo is a few hundred KB; 8 MB of base64 is a generous ceiling under the 10 MB body limit.
   imageBase64: z.string().max(8_000_000, 'Photo is too large').optional(),
+});
+
+const transcribeSchema = z.object({
+  // Lambda accepts at most 6 MB per request: about 3.5 MB of audio, minutes of speech.
+  audioBase64: z.string().min(100, 'No audio received').max(5_000_000, 'Voice message is too long'),
+  mimeType: z.enum(AUDIO_MIME_TYPES).default('audio/wav'),
+  languageCode: z.string().max(8).optional(),
+});
+
+const speakSchema = z.object({
+  text: z.string().trim().min(1, 'Nothing to say').max(4000, 'Text is too long'),
+  languageCode: z.string().max(8).optional(),
 });
 
 /** 404 (not 403) for both "missing" and "someone else's", so session ids cannot be probed. */
@@ -50,6 +64,31 @@ export class AIController {
         success: true,
         data: response,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /** Farmer's voice note to text, in the language they spoke (auto-detected). */
+  static async transcribe(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = transcribeSchema.parse(req.body);
+      const result = await SpeechService.transcribe(parsed.audioBase64, parsed.mimeType, parsed.languageCode);
+      // Rough token cost (Gemini bills about 32 tokens per second of audio) against the daily ceiling.
+      void LlmBudget.recordTokens(callerFarmerId(req), Math.ceil(parsed.audioBase64.length / 1000));
+      res.status(200).json({ success: true, data: { text: result.text, languageCode: result.languageCode } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /** KM 360's reply as natural speech (base64 WAV). */
+  static async speak(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = speakSchema.parse(req.body);
+      const audio = await SpeechService.speak(parsed.text);
+      void LlmBudget.recordTokens(callerFarmerId(req), Math.ceil(parsed.text.length / 2));
+      res.status(200).json({ success: true, data: { audioBase64: audio.audioBase64, mimeType: audio.mimeType } });
     } catch (error) {
       next(error);
     }

@@ -1,45 +1,84 @@
+export type LangCode = 'te' | 'kn' | 'hi' | 'en';
+export const SUPPORTED_LANGUAGES: LangCode[] = ['te', 'kn', 'hi', 'en'];
+export const LANGUAGE_NAMES: Record<LangCode, string> = { te: 'Telugu', kn: 'Kannada', hi: 'Hindi', en: 'English' };
+export const LANGUAGE_SCRIPTS: Record<LangCode, string> = {
+  te: 'Telugu script', kn: 'Kannada script', hi: 'Devanagari script', en: 'English',
+};
+
+/** A supported language code, or undefined ('te-IN' -> 'te'). */
+export const normalizeLanguage = (code?: string | null): LangCode | undefined => {
+  const c = (code || '').toLowerCase().slice(0, 2) as LangCode;
+  return SUPPORTED_LANGUAGES.includes(c) ? c : undefined;
+};
+
 export interface DetectedIntentResult {
   intent: string;
-  languageCode: 'te' | 'hi' | 'en';
+  languageCode: LangCode;
   confidence: number;
   extractedEntities: Record<string, any>;
 }
 
+/** Common words of each language written in English letters. Matched as whole words only. */
+const ROMAN_WORDS: Record<Exclude<LangCode, 'en'>, string[]> = {
+  te: [
+    'kavali', 'undi', 'unnayi', 'cheyali', 'emi', 'enti', 'ela', 'elaa', 'naaku', 'naa', 'maa', 'panta', 'pantaki',
+    'thota', 'akulu', 'pasupu', 'tegulu', 'dhara', 'entha', 'coolilu', 'kooli', 'repu', 'eeroju', 'ivala',
+    'bhoomi', 'eruvulu', 'eruvu', 'chettu', 'varsham', 'mandu', 'neellu', 'neeru', 'pettali', 'vari', 'pratti',
+    'mirapa', 'cheppandi', 'ledu', 'avunu', 'andi', 'garu', 'enduku', 'eppudu', 'ekkada',
+  ],
+  kn: [
+    'beku', 'illa', 'ide', 'yenu', 'enu', 'hege', 'heege', 'nanna', 'namma', 'bele', 'gobbara', 'hola', 'gida',
+    'ele', 'yaavaga', 'yelli', 'maadabeku', 'maadali', 'neeru', 'roga', 'kelasa', 'raitha',
+    'heli', 'swalpa', 'tumba', 'chennagide', 'gottilla', 'houdu',
+  ],
+  hi: [
+    'chahiye', 'hai', 'hain', 'kaise', 'kya', 'mujhe', 'mera', 'meri', 'mere', 'fasal', 'khet', 'kisaan', 'kisan',
+    'patte', 'peela', 'peeli', 'rog', 'bhav', 'kitna', 'kitni', 'majdoor', 'kal', 'aaj', 'zameen', 'khad',
+    'barish', 'dawai', 'karna', 'karen', 'kab', 'kaun', 'nahi', 'nahin', 'batao', 'bataiye', 'paani', 'beej',
+  ],
+};
+const ROMAN_SETS = Object.fromEntries(
+  Object.entries(ROMAN_WORDS).map(([k, words]) => [k, new Set(words.map((w) => w.toLowerCase()))])
+) as Record<Exclude<LangCode, 'en'>, Set<string>>;
+
 export class IntentService {
   /**
-   * Detects language from native Unicode ranges and phonetic Roman markers
+   * The language a message is written in: native script first (Telugu, Kannada, Devanagari),
+   * then common Telugu / Kannada / Hindi words typed in English letters, else English.
    */
-  static detectLanguage(text: string): 'te' | 'hi' | 'en' {
-    if (!text) return 'en';
+  static detectLanguage(text: string): LangCode {
+    return this.resolveReplyLanguage(text).code;
+  }
 
-    // 1. Native Unicode detection
-    // Telugu Unicode block: \u0C00-\u0C7F
-    if (/[\u0C00-\u0C7F]/.test(text)) return 'te';
-    // Devanagari Unicode block: \u0900-\u097F
-    if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  /**
+   * Which language to answer in. The farmer's own words decide (a Telugu question gets a Telugu
+   * answer even if the app is set to English). Only when the message gives no clue (empty, a photo,
+   * "ok", a number) does the app's language setting decide. `sure` is false in that case.
+   */
+  static resolveReplyLanguage(text: string, appLanguage?: string | null): { code: LangCode; sure: boolean } {
+    const fallback = normalizeLanguage(appLanguage) || 'en';
+    if (!text || !text.trim()) return { code: fallback, sure: false };
 
-    // 2. Phonetic Roman transliteration detection
-    const lower = text.toLowerCase();
-    
-    // Common Telugu phonetic words
-    const teluguKeywords = [
-      'kavali', 'undi', 'cheyali', 'em', 'ela', 'naaku', 'maa', 'panta', 'thota',
-      'akulu', 'pasupu', 'tegulu', 'dhara', 'entha', 'coolilu', 'repu', 'eeroju',
-      'bhoomi', 'eruvulu', 'chettu', 'varsham', 'mandu'
-    ];
-    const teluguMatchCount = teluguKeywords.filter((k) => lower.includes(k)).length;
-    if (teluguMatchCount >= 1) return 'te';
+    // 1. Native script: count letters per script, the most used wins.
+    const counts: Record<Exclude<LangCode, 'en'>, number> = {
+      te: (text.match(/[\u0C00-\u0C7F]/g) || []).length,
+      kn: (text.match(/[\u0C80-\u0CFF]/g) || []).length,
+      hi: (text.match(/[\u0900-\u097F]/g) || []).length,
+    };
+    const bestScript = (Object.entries(counts) as Array<[LangCode, number]>).sort((a, b) => b[1] - a[1])[0];
+    if (bestScript[1] > 0) return { code: bestScript[0], sure: true };
 
-    // Common Hindi phonetic words
-    const hindiKeywords = [
-      'chahiye', 'hai', 'kaise', 'kya', 'mujhe', 'fasal', 'khet', 'kisaan',
-      'patte', 'peela', 'rog', 'bhav', 'kitna', 'majdoor', 'kal', 'aaj',
-      'zameen', 'khad', 'barish', 'dawai'
-    ];
-    const hindiMatchCount = hindiKeywords.filter((k) => lower.includes(k)).length;
-    if (hindiMatchCount >= 1) return 'hi';
+    // 2. Telugu / Kannada / Hindi in English letters (whole words, so "problem" is not Telugu "em").
+    const words = text.toLowerCase().match(/[a-z]+/g) || [];
+    const hits = (Object.keys(ROMAN_SETS) as Array<Exclude<LangCode, 'en'>>)
+      .map((lang) => [lang, words.filter((w) => ROMAN_SETS[lang].has(w)).length] as const)
+      .sort((a, b) => b[1] - a[1]);
+    if (hits[0][1] > 0 && hits[0][1] > hits[1][1]) return { code: hits[0][0], sure: true };
+    if (hits[0][1] > 0) return { code: hits.some(([l, n]) => l === fallback && n === hits[0][1]) ? fallback : hits[0][0], sure: false };
 
-    return 'en';
+    // 3. A real English sentence.
+    if (words.length >= 3) return { code: 'en', sure: true };
+    return { code: words.length > 0 && fallback === 'en' ? 'en' : fallback, sure: false };
   }
 
   /**

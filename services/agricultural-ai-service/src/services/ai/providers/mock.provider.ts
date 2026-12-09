@@ -1,6 +1,27 @@
-import { LLMProvider, LLMResponse } from './provider.interface.js';
+import { GenerateOptions, LLMProvider, LLMResponse } from './provider.interface.js';
 import { LLMMessage, AgentTool } from '../types.js';
+import { IntentService, LangCode, normalizeLanguage } from '../intent.service.js';
 import { detectMlIntent, extractFarmInputs, mergeFarmInputs, mlToolArgs } from '../farm-inputs.js';
+
+/** Fixed replies of the offline fallback, in each supported language. Plain spoken sentences (they may be read aloud). */
+export const OFFLINE_TEXT: Record<LangCode, { yellowLeaves: string; greeting: string }> = {
+  te: {
+    yellowLeaves: 'ఆకులు పసుపు రంగులోకి మారడానికి చాలా కారణాలు ఉండొచ్చు, పోషకాల లోపం, తెగులు లేదా నీటి సమస్య. ఇప్పుడు నేను కచ్చితమైన కారణం చెప్పలేను. పగటి వెలుగులో ఆకు స్పష్టమైన ఫోటో తీసి పంపండి, లేదా మీ దగ్గరలోని వ్యవసాయ అధికారిని లేదా కృషి విజ్ఞాన కేంద్రాన్ని అడగండి. కారణం తెలియకుండా మందు పిచికారీ చేయకండి.',
+    greeting: 'నమస్కారం అండి. మీ పంట గురించి చెప్పండి, ఏ సమస్య ఉంది? విత్తనాలు, ఎరువులు, తెగుళ్లు, నీటి తడులు, మార్కెట్ ధరల గురించి నేను సహాయం చేస్తాను.',
+  },
+  kn: {
+    yellowLeaves: 'ಎಲೆಗಳು ಹಳದಿಯಾಗಲು ಹಲವು ಕಾರಣಗಳಿರಬಹುದು, ಪೋಷಕಾಂಶ ಕೊರತೆ, ರೋಗ ಅಥವಾ ನೀರಿನ ಸಮಸ್ಯೆ. ಈಗ ನಾನು ನಿಖರ ಕಾರಣ ಹೇಳಲಾರೆ. ಹಗಲು ಬೆಳಕಿನಲ್ಲಿ ಎಲೆಯ ಸ್ಪಷ್ಟ ಫೋಟೋ ತೆಗೆದು ಕಳುಹಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಹತ್ತಿರದ ಕೃಷಿ ಅಧಿಕಾರಿ ಅಥವಾ ಕೃಷಿ ವಿಜ್ಞಾನ ಕೇಂದ್ರವನ್ನು ಕೇಳಿ. ಕಾರಣ ತಿಳಿಯದೆ ಔಷಧಿ ಸಿಂಪಡಿಸಬೇಡಿ.',
+    greeting: 'ನಮಸ್ಕಾರ. ನಿಮ್ಮ ಬೆಳೆಯ ಬಗ್ಗೆ ಹೇಳಿ, ಏನು ಸಮಸ್ಯೆ ಇದೆ? ಬೀಜ, ಗೊಬ್ಬರ, ರೋಗ, ನೀರಾವರಿ, ಮಾರುಕಟ್ಟೆ ಬೆಲೆಗಳ ಬಗ್ಗೆ ನಾನು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
+  },
+  hi: {
+    yellowLeaves: 'पत्ते पीले होने के कई कारण हो सकते हैं, जैसे पोषक तत्वों की कमी, रोग या पानी की समस्या। अभी मैं पक्का कारण नहीं बता सकता। दिन की रोशनी में पत्ते की साफ़ फ़ोटो भेजिए, या अपने नज़दीकी कृषि अधिकारी या कृषि विज्ञान केंद्र से पूछिए। कारण जाने बिना दवा का छिड़काव मत कीजिए।',
+    greeting: 'नमस्ते जी। अपनी फसल के बारे में बताइए, क्या समस्या है? बीज, खाद, रोग, सिंचाई और मंडी भाव के बारे में मैं मदद करूँगा।',
+  },
+  en: {
+    yellowLeaves: 'Leaves can turn yellow for many reasons, like a nutrient shortage, a disease or a water problem, so I cannot tell the cause from text alone. Please send a clear daylight photo of the leaf, or ask your nearest agriculture officer or Krishi Vigyan Kendra. Please do not spray anything before the cause is known.',
+    greeting: 'Namaste. Tell me about your crop, what problem are you facing? I can help with seeds, fertilizer, pests and diseases, watering and market prices.',
+  },
+};
 
 export class MockAgronomicProvider implements LLMProvider {
   name = 'Agronomic Rule Engine (Offline Fallback)';
@@ -12,9 +33,12 @@ export class MockAgronomicProvider implements LLMProvider {
   async generateResponse(
     messages: LLMMessage[],
     tools?: AgentTool[],
-    _systemPrompt?: string
+    _systemPrompt?: string,
+    opts?: GenerateOptions
   ): Promise<LLMResponse> {
-    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user')?.content.toLowerCase() || '';
+    const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+    const lastUserMsg = lastUserText.toLowerCase();
+    const lang = normalizeLanguage(opts?.languageCode) || IntentService.detectLanguage(lastUserText);
 
     // A crop the farmer actually named (never a guessed default)
     const mentionedCrop = ['paddy', 'rice', 'cotton', 'chilli', 'maize', 'groundnut', 'tomato', 'mango', 'wheat'].find((c) => new RegExp(`(^|[^a-z])${c}($|[^a-z])`).test(lastUserMsg));
@@ -93,18 +117,10 @@ export class MockAgronomicProvider implements LLMProvider {
     }
 
     // Offline fallback never diagnoses or gives chemical doses; it can only route the farmer to help.
-    if (lastUserMsg.includes('yellow') || lastUserMsg.includes('leaves') || lastUserMsg.includes('akulu') || lastUserMsg.includes('peela')) {
-      return {
-        content: `ఆకులు పసుపు రంగులోకి మారడానికి అనేక కారణాలు ఉండవచ్చు (పోషకాల లోపం, తెగుళ్లు, నీటి సమస్య). ప్రస్తుతం నేను కచ్చితమైన కారణం చెప్పలేను.
-
-దయచేసి పగటి వెలుగులో ఆకు స్పష్టమైన ఫోటో తీసి పంపండి, లేదా మీ సమీప వ్యవసాయ విస్తరణ అధికారి (AEO) / కృషి విజ్ఞాన కేంద్రాన్ని (KVK) సంప్రదించండి. నిర్ధారణ లేకుండా మందులు పిచికారీ చేయవద్దు.
-
-I can't tell the cause of yellow leaves from text alone. Please send a clear daylight photo of the leaf, or ask your nearest AEO/KVK, before spraying anything.`,
-      };
+    if (/yellow|leaves|akulu|peela|పసుపు|ఆకు|ಹಳದಿ|ಎಲೆ|पीले|पत्त/.test(lastUserMsg)) {
+      return { content: OFFLINE_TEXT[lang].yellowLeaves };
     }
 
-    return {
-      content: 'నమస్కారం! మీ పంట లేదా పొలం సంబంధిత వివరాలు చెప్పండి. విత్తనాలు, ఎరువులు, తెగుళ్ల నివారణ, ట్రాక్టర్ లేదా కూలీల బుకింగ్ గురించి నేను సహాయం చేయగలను.\n\nNamaste! Tell me what you need help with on your farm.',
-    };
+    return { content: OFFLINE_TEXT[lang].greeting };
   }
 }

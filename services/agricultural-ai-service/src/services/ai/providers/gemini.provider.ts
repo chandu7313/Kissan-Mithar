@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { LLMProvider, LLMResponse } from './provider.interface.js';
+import { GenerateOptions, LLMProvider, LLMResponse } from './provider.interface.js';
 import { LLMMessage, AgentTool } from '../types.js';
 import { env } from '../../../config/env.js';
 import { logger } from '../../../config/logger.js';
@@ -8,10 +8,13 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
 /**
  * Time limits per call. The API gateway allows the AI service 25 s per request and a chat turn can
- * make two Gemini passes, so the main model gets 9 s and the fallback 6 s (15 s per pass at worst).
+ * make two passes, so the main model gets 7 s and the fallback 5 s (12 s per pass at worst). A caller
+ * with less time left passes `timeoutMs` and both shrink to fit.
  */
-export const PRIMARY_TIMEOUT_MS = 9000;
-export const FALLBACK_TIMEOUT_MS = 6000;
+export const PRIMARY_TIMEOUT_MS = 7000;
+export const FALLBACK_TIMEOUT_MS = 5000;
+/** Not worth starting a call with less time than this. */
+export const MIN_CALL_MS = 2000;
 
 /** Busy, rate-limited, failing or slow: worth one try on the fallback model. A bad key or request is not. */
 export function isRetryableGeminiError(error: any): boolean {
@@ -44,7 +47,8 @@ export class GeminiProvider implements LLMProvider {
   async generateResponse(
     messages: LLMMessage[],
     tools?: AgentTool[],
-    systemPrompt?: string
+    systemPrompt?: string,
+    opts?: GenerateOptions
   ): Promise<LLMResponse> {
     if (!this.isAvailable()) {
       throw new Error('Gemini API key is not configured');
@@ -79,7 +83,7 @@ export class GeminiProvider implements LLMProvider {
     const body: any = {
       contents,
       generationConfig: {
-        temperature: 0.2, // Low temperature for high agronomic precision
+        temperature: 0.4, // Low enough for accurate advice, high enough to sound like a person
         // Newer Flash models can spend part of this on internal reasoning before the visible reply.
         maxOutputTokens: 2048,
       },
@@ -97,12 +101,15 @@ export class GeminiProvider implements LLMProvider {
 
     const primary = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
     const fallback = env.GEMINI_FALLBACK_MODEL;
+    const started = Date.now();
+    const budget = opts?.timeoutMs ?? PRIMARY_TIMEOUT_MS + FALLBACK_TIMEOUT_MS;
     try {
-      return await this.callModel(primary, body, PRIMARY_TIMEOUT_MS);
+      return await this.callModel(primary, body, Math.min(PRIMARY_TIMEOUT_MS, budget));
     } catch (error: any) {
-      if (!fallback || fallback === primary || !isRetryableGeminiError(error)) throw error;
+      const left = budget - (Date.now() - started);
+      if (!fallback || fallback === primary || !isRetryableGeminiError(error) || left < MIN_CALL_MS) throw error;
       logger.warn({ model: primary, fallback, status: error?.response?.status, code: error?.code }, '[GeminiProvider] Main model unavailable, trying fallback model');
-      return await this.callModel(fallback, body, FALLBACK_TIMEOUT_MS);
+      return await this.callModel(fallback, body, Math.min(FALLBACK_TIMEOUT_MS, left));
     }
   }
 
