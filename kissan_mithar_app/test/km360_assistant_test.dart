@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kissan_mithar/core/localization/app_language.dart';
+import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_message.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_state.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/services/voice_service_interface.dart';
 import 'package:kissan_mithar/features/ai_assistant/presentation/providers/ai_assistant_provider.dart';
@@ -102,7 +103,35 @@ class FakeOrchestrator implements AIOrchestrator {
     if (!voiceWorks) throw Exception('voice busy');
     return Uint8List.fromList([82, 73, 70, 70]);
   }
+
+  final submitted = <Map<String, Object?>>[];
+  final List<Object> submitScript = []; // reference string or an error
+  @override
+  Future<String> submitAction(KmAction action, {List<String> photoUrls = const []}) async {
+    submitted.add({'path': action.path, 'body': action.body, 'photos': photoUrls});
+    final next = submitScript.isEmpty ? 'KM-1001' : submitScript.removeAt(0);
+    if (next is String) return next;
+    throw next;
+  }
 }
+
+class FakePhotos implements PhotoUploader {
+  final uploads = <Uint8List>[];
+  @override
+  Future<String?> upload(Uint8List jpeg) async {
+    uploads.add(jpeg);
+    return 'https://res.cloudinary.com/x/leaf.jpg';
+  }
+}
+
+KmAction labourCard({String id = 'a1', int workers = 4}) => KmAction(
+  id: id,
+  kind: 'submit',
+  service: 'LABOUR',
+  details: [const MapEntry('task', 'WEEDING'), MapEntry('workers', '$workers'), const MapEntry('startDate', '2026-12-10')],
+  path: '/labour-requests',
+  body: {'taskType': 'WEEDING', 'labourersRequired': workers, 'preferredStartDate': '2026-12-10'},
+);
 
 final voice = RecordedAudio(Uint8List.fromList(List.filled(4000, 1)), 'audio/m4a');
 
@@ -112,8 +141,9 @@ Future<AIAssistantNotifier> build(
   FakePlayer? player,
   AppLanguage lang = AppLanguage.english,
   FakeTts? tts,
+  FakePhotos? photos,
 }) async {
-  final n = AIAssistantNotifier(tts ?? FakeTts(), rec ?? FakeRecorder(), player ?? FakePlayer(), orch, currentLanguage: lang);
+  final n = AIAssistantNotifier(tts ?? FakeTts(), rec ?? FakeRecorder(), player ?? FakePlayer(), orch, photos ?? FakePhotos(), currentLanguage: lang);
   await Future<void>.delayed(Duration.zero); // let init + greeting finish
   return n;
 }
@@ -268,6 +298,7 @@ void main() {
         voiceRecorderProvider.overrideWithValue(FakeRecorder()),
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -291,6 +322,7 @@ void main() {
         voiceRecorderProvider.overrideWithValue(FakeRecorder()),
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -301,5 +333,162 @@ void main() {
     await tester.pumpAndSettle();
     expect(orch.calls.single['text'], 'Which crop should I grow?');
     expect(find.byKey(const Key('km360_status')), findsOneWidget);
+  });
+
+  // ---------------------------------------------------------------- one front door: request cards
+
+  test('yes / no words in all four languages', () {
+    for (final y in ['yes', 'Yes, send it', 'avunu', 'అవును', 'సరే అండి', 'haan ji', 'हाँ', 'ठीक है', 'houdu', 'ಹೌದು', 'ok']) {
+      expect(answerToCard(y), isTrue, reason: y);
+    }
+    for (final n in ['no', 'cancel', 'vaddu', 'వద్దు', 'nahi', 'नहीं', 'beda', 'ಬೇಡ', 'no wait']) {
+      expect(answerToCard(n), isFalse, reason: n);
+    }
+    for (final other in ['make it 6 workers', 'what is the weather', 'yes but from monday please only', '']) {
+      expect(answerToCard(other), isNull, reason: other);
+    }
+  });
+
+  test('a request comes as a card and nothing is sent until the farmer confirms', () async {
+    final orch = FakeOrchestrator([AIReply(reply: 'Please check the card.', actions: [labourCard()])]);
+    final n = await build(orch);
+    await n.sendText('I need 4 workers for weeding tomorrow');
+    final card = n.state.messages.last;
+    expect(card.action?.service, 'LABOUR');
+    expect(card.actionStatus, ActionStatus.waiting);
+    expect(orch.submitted, isEmpty);
+
+    await n.confirmAction('a1');
+    expect(orch.submitted.single['path'], '/labour-requests');
+    expect((orch.submitted.single['body'] as Map)['labourersRequired'], 4);
+    final sent = n.state.messages.firstWhere((m) => m.action?.id == 'a1');
+    expect(sent.actionStatus, ActionStatus.sent);
+    expect(sent.reference, 'KM-1001');
+    expect(n.state.messages.last.text, contains('request has been sent'));
+
+    await n.confirmAction('a1'); // a second tap files nothing again
+    expect(orch.submitted, hasLength(1));
+  });
+
+  test('saying "avunu" to a waiting card sends it, in Telugu, without asking the server', () async {
+    final orch = FakeOrchestrator([AIReply(reply: 'కార్డ్ చూడండి.', languageCode: 'te', actions: [labourCard()])]);
+    final n = await build(orch, lang: AppLanguage.telugu);
+    await n.sendText('రేపు కలుపు తీయడానికి 4 కూలీలు కావాలి');
+    await n.sendText('అవును');
+    expect(orch.calls, hasLength(1));
+    expect(orch.submitted, hasLength(1));
+    expect(n.state.messages.last.text, contains('పంపాను'));
+  });
+
+  test('"vaddu" cancels the card and nothing is sent', () async {
+    final orch = FakeOrchestrator([AIReply(reply: 'Check the card.', actions: [labourCard()])]);
+    final n = await build(orch);
+    await n.sendText('4 workers for weeding tomorrow');
+    await n.sendText('vaddu');
+    expect(orch.submitted, isEmpty);
+    expect(n.state.messages.firstWhere((m) => m.action != null).actionStatus, ActionStatus.cancelled);
+    expect(n.state.messages.last.text, contains('what to change'));
+  });
+
+  test('a change goes to KM 360, and the new card replaces the old one', () async {
+    final orch = FakeOrchestrator([
+      AIReply(reply: 'Check the card.', actions: [labourCard()]),
+      AIReply(reply: 'Updated to 6 workers.', actions: [labourCard(id: 'a2', workers: 6)]),
+    ]);
+    final n = await build(orch);
+    await n.sendText('4 workers for weeding tomorrow');
+    await n.sendText('make it 6 workers');
+    expect(orch.calls, hasLength(2));
+    final cards = n.state.messages.where((m) => m.action != null).toList();
+    expect(cards.first.actionStatus, ActionStatus.replaced);
+    expect(cards.last.actionStatus, ActionStatus.waiting);
+    await n.sendText('yes');
+    expect((orch.submitted.single['body'] as Map)['labourersRequired'], 6);
+  });
+
+  test('the leaf photo from the chat goes with a disease help request', () async {
+    const disease = KmAction(
+      id: 'd1', kind: 'submit', service: 'DISEASE_HELP', path: '/disease-requests',
+      body: {'cropType': 'Chilli', 'symptomDescription': 'curling', 'photos': []}, attachPhoto: true,
+    );
+    final photos = FakePhotos();
+    final orch = FakeOrchestrator([
+      const AIReply(reply: 'The photo check was not sure.'),
+      const AIReply(reply: 'Check the card.', actions: [disease]),
+    ]);
+    final n = await build(orch, photos: photos);
+    await n.sendText('', photo: Uint8List.fromList([1, 2, 3]));
+    await n.sendText('send it to an expert');
+    await n.confirmAction('d1');
+    expect(photos.uploads.single, [1, 2, 3]);
+    expect(orch.submitted.single['photos'], ['https://res.cloudinary.com/x/leaf.jpg']);
+  });
+
+  test('when sending fails the card says so, and "yes" tries again', () async {
+    final orch = FakeOrchestrator([AIReply(reply: 'Check the card.', actions: [labourCard()])]);
+    orch.submitScript.add(Exception('HTTP 401'));
+    final n = await build(orch);
+    await n.sendText('4 workers for weeding tomorrow');
+    await n.confirmAction('a1');
+    expect(n.state.messages.firstWhere((m) => m.action != null).actionStatus, ActionStatus.failed);
+    expect(n.state.messages.last.text, contains('sign in'));
+    await n.sendText('yes');
+    expect(orch.submitted, hasLength(2));
+    expect(n.state.messages.firstWhere((m) => m.action != null).actionStatus, ActionStatus.sent);
+  });
+
+  test('a server action outside the allowed services is never shown', () {
+    expect(KmAction.fromJson({'id': 'x', 'kind': 'delete', 'service': 'LABOUR'}), isNull);
+    expect(KmAction.fromJson('nonsense'), isNull);
+  });
+
+  testWidgets('screen: the card shows the request in Telugu and Confirm sends it', (tester) async {
+    final orch = FakeOrchestrator([AIReply(reply: 'కార్డ్ చూడండి.', languageCode: 'te', actions: [labourCard()])]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('km360_input')), 'రేపు 4 కూలీలు కావాలి');
+    await tester.tap(find.byKey(const Key('km360_send')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('కూలీల కోసం అభ్యర్థన'), findsOneWidget);
+    expect(find.text('కలుపు తీయడం'), findsOneWidget);
+    expect(orch.submitted, isEmpty);
+    await tester.ensureVisible(find.byKey(const Key('km360_action_confirm')));
+    await tester.tap(find.byKey(const Key('km360_action_confirm')));
+    await tester.pumpAndSettle();
+    expect(orch.submitted, hasLength(1));
+    expect(find.textContaining('పంపబడింది'), findsOneWidget);
+    expect(find.byKey(const Key('km360_action_confirm')), findsNothing);
+  });
+
+  testWidgets('screen: an app section card has an Open button', (tester) async {
+    const open = KmAction(id: 'o1', kind: 'open', service: 'MACHINERY', route: '/farm-machinery/list');
+    final orch = FakeOrchestrator([const AIReply(reply: 'Two tractors are free near you.', actions: [open])]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('km360_input')), 'I need a tractor');
+    await tester.tap(find.byKey(const Key('km360_send')));
+    await tester.pumpAndSettle();
+    expect(find.text('Farm machinery'), findsOneWidget);
+    expect(find.byKey(const Key('km360_action_open')), findsOneWidget);
+    expect(find.byKey(const Key('km360_action_confirm')), findsNothing);
   });
 }

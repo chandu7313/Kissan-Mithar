@@ -37,6 +37,7 @@ export const llmLimiter = async (req: Request, res: Response, next: NextFunction
         detectedIntent: 'RATE_LIMITED',
         uiCards: [],
         toolCallsExecuted: [],
+        actions: [],
         limited: true,
         limitReason: decision.reason,
         retryAfterSeconds: decision.retryAfterSeconds,

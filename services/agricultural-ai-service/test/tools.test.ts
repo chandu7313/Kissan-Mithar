@@ -48,16 +48,20 @@ async function main() {
   assert(noCards(r) && /No current mandi price/.test(r.summary), 'get_mandi_prices returns no card and no price when data is missing');
   assert(!/Gadwal|Khammam|2320|7200/.test(JSON.stringify(r)), 'get_mandi_prices contains no sample markets or prices');
 
-  // ---- Labour: request only, no invented wage or availability ----
+  // ---- Labour: a filled-in request for the farmer to confirm; nothing invented, nothing sent ----
   r = await run('book_labour', {});
-  assert(needsInput(r) && noCards(r), 'book_labour asks for task and head-count');
+  assert(needsInput(r) && !r.action, 'book_labour asks for task, head-count and start day');
   r = await run('book_labour', { taskType: 'WEEDING', labourersRequired: 4 });
-  const lab = r.uiCards?.[0]?.data;
-  assert(lab?.status === 'NOT_SUBMITTED' && lab.suggestedDailyWage === undefined && lab.estimatedTotal === undefined,
-    'book_labour card has no wage estimate and does not claim availability or submission', lab);
-  assert(!r.uiCards?.[0]?.actions, 'book_labour offers no button (nothing can be submitted from chat)');
-  assert(/Do not say a request was submitted/.test(r.summary) && /Farm Labour/.test(lab?.message), 'book_labour tells the model and farmer where to really request labour');
+  assert(needsInput(r) && /day work should start/.test(r.summary), 'book_labour asks for the start day before preparing anything');
+  r = await run('book_labour', { taskType: 'weeding', labourersRequired: 4, startDate: 'tomorrow' }, { ...ctx, village: 'Aiza', district: 'Jogulamba Gadwal', primaryCrop: 'Cotton' });
+  const lab = r.action;
+  assert(lab?.kind === 'submit' && lab.path === '/labour-requests' && lab.body.taskType === 'WEEDING' && lab.body.labourersRequired === 4,
+    'book_labour prepares the real labour request', lab);
+  assert(lab?.body.dailyWage === undefined && lab?.body.totalBudget === undefined, 'book_labour invents no wage');
+  assert(/NOT sent yet/.test(r.summary) && /Never say it is booked/.test(r.summary), 'book_labour tells the model the request is not sent until confirmed');
   assert(!/call you|callback|connecting/i.test(JSON.stringify(r)), 'book_labour makes no callback promise');
+  r = await run('book_labour', { taskType: 'WEEDING', labourersRequired: 4, startDate: '2020-01-01' });
+  assert(needsInput(r), 'book_labour refuses a day in the past');
 
   // ---- Machinery: reports availability only, never promises a booking or callback ----
   const FieldClient = (await import('../src/config/clients.js')).FieldClient;
@@ -70,6 +74,7 @@ async function main() {
   FieldClient.checkMachinery = async () => ({ status: 'AVAILABLE', availableUnits: 2, hourlyRate: 800, rateUnit: 'hour', operatorLocation: 'Aiza, Gadwal' });
   r = await run('book_machinery', { machineryType: 'Tractor' }, ctx);
   assert(/₹800/.test(r.summary) && /Do not say a booking/.test(r.summary) && !r.uiCards?.[0]?.actions, 'book_machinery reports the real rate but says booking cannot be done in chat');
+  assert(r.action?.kind === 'open' && r.action.route === '/farm-machinery/list', 'book_machinery offers to open the machinery list');
   FieldClient.checkMachinery = realCheck;
 
   // ---- Tool results carry a status and a farmer-facing message for the offline path ----

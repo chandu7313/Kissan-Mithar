@@ -1,5 +1,5 @@
 import { prisma } from '../../config/db.js';
-import { ChatRequestDto, ChatResponseDto, LLMMessage, UICard } from './types.js';
+import { ChatRequestDto, ChatResponseDto, LLMMessage, ServiceAction, UICard } from './types.js';
 import { ContextService } from './context.service.js';
 import { IntentService, LANGUAGE_NAMES, LANGUAGE_SCRIPTS } from './intent.service.js';
 import { GeminiProvider, MIN_CALL_MS } from './providers/gemini.provider.js';
@@ -8,6 +8,7 @@ import { GroqProvider } from './providers/groq.provider.js';
 import { toSpokenText } from './spoken-text.js';
 import { LLMProvider } from './providers/provider.interface.js';
 import { agentTools, ToolExecutionResponse } from './tools/registry.js';
+import { indiaDate } from './tools/service-actions.js';
 import { RAGService } from './rag.service.js';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -110,6 +111,7 @@ export class OrchestratorService {
     }
 
     // Build System Prompt & History
+    const todayLine = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ` (${indiaDate()})`;
     const realName = context.name && !/^(farmer|guest)$/i.test(context.name.trim()) ? context.name.trim() : '';
     const languageRule = language.sure
       ? `The farmer is talking in ${languageName}. Reply only in ${languageName}, written in ${LANGUAGE_SCRIPTS[languageCode]}, even if earlier messages were in another language.`
@@ -136,7 +138,8 @@ Safety (always):
 6. Never name a crop disease as certain from text alone, and never invent chemical doses. If the diagnosis tool declined, ask for a clear daylight photo of the leaf, or send the farmer to the nearest agriculture officer (AEO) or Krishi Vigyan Kendra.
 7. Use only facts from tool results and the verified knowledge base for prices, weather, availability, wages, doses and yields. Never invent them.
 8. If a tool says details are missing, ask for exactly those details, one or two at a time. If a tool is unavailable or has no data, say so plainly.
-9. You cannot book machinery or labour in this chat. Send the farmer to the Farm Machinery or Farm Labour section of the app, or to the field team. Never say a booking, request or callback has been made.${ragContextText}`;
+9. You are the farmer's one place for every Kissan Mithar service. You can prepare a labour request, an expert call, a disease help request (with their leaf photo), a fertilizer plan request and a crop listing to sell, and open any section of the app (machinery rental, weather, records and more). Collect what the tool needs by asking, then call it. A prepared request is shown on a card and is only sent when the farmer confirms it, so never say anything is booked, sent or confirmed; ask them to check the card and say yes.
+10. Today in India is ${todayLine}. Turn words like "tomorrow" or "next Monday" into dates.${ragContextText}`;
 
     const messages: LLMMessage[] = this.withCurrentMessage(history, message);
 
@@ -222,8 +225,10 @@ Safety (always):
       await runToolCalls(injected);
     }
 
+    const actions: ServiceAction[] = [];
     for (const run of toolRuns) {
       if (run.output.uiCards) collectedCards.push(...run.output.uiCards);
+      if (run.output.action) actions.push(run.output.action);
     }
 
     // 8. Compose the final reply from the tool results (the model never saw them in the first pass).
@@ -295,6 +300,7 @@ Safety (always):
       detectedIntent: detected.intent,
       uiCards: collectedCards,
       toolCallsExecuted: toolsExecuted,
+      actions,
     };
   }
 

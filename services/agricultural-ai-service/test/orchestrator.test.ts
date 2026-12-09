@@ -214,6 +214,23 @@ async function main() {
   (OrchestratorService as any).groqProvider = originalGroq;
   useLlm(false);
 
+  // ---- One front door: a service request comes back as a card to confirm, never as "booked" ----
+  useLlm(true);
+  (OrchestratorService as any).groqProvider = { name: 'groq', isAvailable: () => false };
+  script = [
+    { content: '', toolCalls: [{ name: 'book_labour', arguments: { taskType: 'WEEDING', labourersRequired: 5, startDate: 'tomorrow' } }] },
+    { content: 'I have filled in a request for 5 workers for weeding from tomorrow. Please check the card and say yes to send it.' },
+  ];
+  const booking = await chat('I need 5 workers for weeding from tomorrow');
+  assert(booking.actions.length === 1 && booking.actions[0].kind === 'submit' && booking.actions[0].path === '/labour-requests',
+    'a labour request comes back as one card for the farmer to confirm', booking.actions);
+  assert(/Today in India is/.test(calls.at(-2)?.system || '') && /only sent when the farmer confirms/.test(calls.at(-2)?.system || ''),
+    'KM 360 knows today\'s date and that requests need the farmer\'s yes');
+  script = [{ content: 'Hello! How can I help?' }];
+  const plain = await chat('hello');
+  assert(Array.isArray(plain.actions) && plain.actions.length === 0, 'a normal answer has no cards');
+  (OrchestratorService as any).groqProvider = originalGroq;
+
   console.log(`\n📊 Orchestrator tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }

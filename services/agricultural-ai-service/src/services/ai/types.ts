@@ -55,6 +55,32 @@ export interface UICard {
   actions?: UICardAction[];
 }
 
+/**
+ * Something KM 360 can do for the farmer in the app, shown as a card under the reply.
+ * - 'submit': a filled-in service request. Nothing is sent until the farmer confirms (tap or "yes");
+ *   the app then posts `body` to `path` with the farmer's own login.
+ * - 'open': opens an app section (`route`) for things that cannot be done from chat.
+ */
+export interface ServiceAction {
+  id: string;
+  kind: 'submit' | 'open';
+  service:
+    | 'LABOUR'
+    | 'EXPERT_CALL'
+    | 'DISEASE_HELP'
+    | 'FERTILIZER_PLAN'
+    | 'SELL_CROP'
+    | 'MACHINERY'
+    | 'APP_SECTION';
+  /** What the card shows, as label keys the app translates and plain values. */
+  details: Array<{ key: string; value: string }>;
+  path?: string;
+  body?: Record<string, any>;
+  /** The app adds the leaf photo sent in this chat (uploaded) to body.photos. */
+  attachPhoto?: boolean;
+  route?: string;
+}
+
 export interface ChatRequestDto {
   farmerId?: string;
   sessionId?: string;
@@ -75,5 +101,7 @@ export interface ChatResponseDto {
   detectedIntent: string;
   uiCards: UICard[];
   toolCallsExecuted: string[];
+  /** Requests ready for the farmer to confirm, and app sections to open. */
+  actions: ServiceAction[];
   audioUrl?: string;
 }

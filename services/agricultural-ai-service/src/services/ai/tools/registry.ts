@@ -1,4 +1,5 @@
-import { AgentTool, FarmerContext, UICard } from '../types.js';
+import { AgentTool, FarmerContext, ServiceAction, UICard } from '../types.js';
+import { serviceActionTools, openSection } from './service-actions.js';
 import { WeatherService } from '../../weather.service.js';
 import { RAGService } from '../rag.service.js';
 import { MLService, MLServiceUnavailableError } from '../../ml.service.js';
@@ -13,6 +14,8 @@ export interface ToolExecutionResponse {
   status?: 'ok' | 'needs_input' | 'unavailable' | 'no_data' | 'declined';
   /** Plain, farmer-facing sentence (English) used directly when no LLM is available to phrase the reply. */
   farmerMessage?: string;
+  /** A request card for the farmer to confirm, or an app section to open. */
+  action?: ServiceAction;
 }
 
 // ----------------------------------------------------------------------------
@@ -282,7 +285,7 @@ export const agentTools: AgentTool[] = [
       const available = remoteAvail?.status === 'AVAILABLE';
       const statusLabel = available ? 'AVAILABLE' : remoteAvail ? 'UNAVAILABLE' : 'UNKNOWN';
 
-      const bookingNote = 'Booking cannot be completed in this chat. Use the Farm Machinery section of the Kissan Mithar app, or contact your field team.';
+      const bookingNote = 'Booking is done in the Farm Machinery section of the app; an Open button for it is shown under the reply.';
       const uiCards: UICard[] = [
         {
           type: 'BOOKING_CARD',
@@ -307,50 +310,7 @@ export const agentTools: AgentTool[] = [
           ? `Found ${remoteAvail.availableUnits ?? 1} available ${type} option(s) near ${remoteAvail.operatorLocation || context.village || 'your location'} from ₹${remoteAvail.hourlyRate} ${remoteAvail.rateUnit}. ${bookingNote} Do not say a booking or callback has been arranged.`
           : `No ${type} is confirmed available near ${context.village || context.district || 'your location'} right now. ${bookingNote} Do not say a booking or callback has been arranged.`,
         uiCards,
-      };
-    },
-  },
-
-  // 5. Farm Labour Request (request-only: availability and wages are set by the field team)
-  {
-    name: 'book_labour',
-    description: 'Records what labour the farmer needs (task and number of workers). It cannot submit a request, check availability or quote wages; the reply must send the farmer to the app\'s Farm Labour section or the field team.',
-    parameters: {
-      type: 'object',
-      properties: {
-        taskType: { type: 'string', description: 'Task: WEEDING, SOWING, HARVESTING, SPRAYING' },
-        labourersRequired: { type: 'number', description: 'Number of workers needed' },
-      },
-      required: ['taskType', 'labourersRequired'],
-    },
-    execute: async (args: { taskType?: string; labourersRequired?: number }, context: FarmerContext): Promise<ToolExecutionResponse> => {
-      const task = present(args.taskType) ? String(args.taskType) : undefined;
-      const count = num(args.labourersRequired);
-      const missing: string[] = [];
-      if (!task) missing.push('type of work (weeding, sowing, spraying, harvesting)');
-      if (count === undefined || count <= 0) missing.push('number of workers needed');
-      if (missing.length) return needInputs('Labour request', missing);
-
-      const note = 'This chat cannot submit labour requests. Use the Farm Labour section of the Kissan Mithar app, or contact your field team. Availability and daily wages are set by the field team, not known here.';
-      const uiCards: UICard[] = [
-        {
-          type: 'BOOKING_CARD',
-          title: `Labour needed: ${count} workers for ${task}`,
-          data: {
-            serviceType: 'LABOUR',
-            taskType: task,
-            workersCount: count,
-            location: context.village || context.district || null,
-            status: 'NOT_SUBMITTED',
-            message: note,
-          },
-          // No action buttons: nothing is submitted from chat, so no submit button is offered.
-        },
-      ];
-
-      return {
-        summary: `Noted: ${count} workers for ${task}. ${note} Do not say a request was submitted, workers are available, or quote any wage.`,
-        uiCards,
+        action: openSection('MACHINERY'),
       };
     },
   },
@@ -885,4 +845,5 @@ export const agentTools: AgentTool[] = [
       };
     },
   },
+  ...serviceActionTools,
 ];
