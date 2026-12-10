@@ -19,12 +19,28 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final ImagePicker _picker = ImagePicker();
+  final FocusNode _inputFocus = FocusNode();
+
+  /// Voice first: only the mic shows until the farmer taps the keyboard button.
+  bool _typing = false;
 
   @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();
+    _inputFocus.dispose();
     super.dispose();
+  }
+
+  void _setTyping(bool typing) {
+    setState(() => _typing = typing);
+    if (typing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _inputFocus.requestFocus();
+      });
+    } else {
+      _inputFocus.unfocus();
+    }
   }
 
   void _send() {
@@ -169,105 +185,156 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                 children: [
                   _buildStateIndicator(aiState.state, lang),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      IconButton(
-                        key: const Key('km360_photo'),
-                        tooltip: 'Leaf photo',
-                        onPressed: isProcessing ? null : _pickPhoto,
-                        icon: const Icon(
-                          Icons.add_a_photo_rounded,
-                          color: AppColors.primary,
-                          size: 28,
+                  if (_typing)
+                    Row(
+                      children: [
+                        IconButton(
+                          key: const Key('km360_voice'),
+                          tooltip: 'Speak',
+                          onPressed: isProcessing
+                              ? null
+                              : () {
+                                  _setTyping(false);
+                                  ref
+                                      .read(aiAssistantProvider.notifier)
+                                      .startListening();
+                                },
+                          icon: const Icon(
+                            Icons.mic_rounded,
+                            color: AppColors.secondary,
+                            size: 28,
+                          ),
                         ),
-                      ),
-                      Expanded(
-                        child: TextField(
-                          key: const Key('km360_input'),
-                          controller: _input,
-                          enabled: !isProcessing,
-                          minLines: 1,
-                          maxLines: 4,
-                          maxLength: 2000,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          decoration: InputDecoration(
-                            hintText: aiText('typeHint', lang),
-                            counterText: '',
-                            isDense: true,
-                            filled: true,
-                            fillColor: AppColors.background,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide.none,
+                        IconButton(
+                          key: const Key('km360_photo'),
+                          tooltip: 'Leaf photo',
+                          onPressed: isProcessing ? null : _pickPhoto,
+                          icon: const Icon(
+                            Icons.add_a_photo_rounded,
+                            color: AppColors.primary,
+                            size: 28,
+                          ),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            key: const Key('km360_input'),
+                            controller: _input,
+                            focusNode: _inputFocus,
+                            enabled: !isProcessing,
+                            minLines: 1,
+                            maxLines: 4,
+                            maxLength: 2000,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _send(),
+                            decoration: InputDecoration(
+                              hintText: aiText('typeHint', lang),
+                              counterText: '',
+                              isDense: true,
+                              filled: true,
+                              fillColor: AppColors.background,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide.none,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        key: const Key('km360_send'),
-                        tooltip: 'Send',
-                        onPressed: isProcessing ? null : _send,
-                        icon: const Icon(
-                          Icons.send_rounded,
-                          color: AppColors.primary,
-                          size: 28,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  GestureDetector(
-                    onTap: isProcessing
-                        ? null
-                        : () {
-                            final notifier = ref.read(
-                              aiAssistantProvider.notifier,
-                            );
-                            if (isListening) {
-                              notifier.stopListening();
-                            } else if (isSpeaking) {
-                              notifier.stopSpeaking();
-                            } else {
-                              notifier.startListening();
-                            }
-                          },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: isListening
-                            ? Colors.redAccent
-                            : AppColors.secondary,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                (isListening
-                                        ? Colors.redAccent
-                                        : AppColors.secondary)
-                                    .withOpacity(0.4),
-                            blurRadius: isListening ? 30 : 15,
-                            spreadRadius: isListening ? 8 : 2,
+                        IconButton(
+                          key: const Key('km360_send'),
+                          tooltip: 'Send',
+                          onPressed: isProcessing ? null : _send,
+                          icon: const Icon(
+                            Icons.send_rounded,
+                            color: AppColors.primary,
+                            size: 28,
                           ),
-                        ],
-                      ),
-                      child: Icon(
-                        isListening
-                            ? Icons.stop_rounded
-                            : (isSpeaking
-                                  ? Icons.volume_off_rounded
-                                  : Icons.mic_rounded),
-                        color: Colors.white,
-                        size: 38,
-                      ),
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Material(
+                          color: AppColors.background,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            key: const Key('km360_keyboard'),
+                            tooltip: 'Type',
+                            iconSize: 28,
+                            padding: const EdgeInsets.all(12),
+                            onPressed: isListening
+                                ? null
+                                : () {
+                                    if (isSpeaking) {
+                                      ref
+                                          .read(aiAssistantProvider.notifier)
+                                          .stopSpeaking();
+                                    }
+                                    _setTyping(true);
+                                  },
+                            icon: const Icon(
+                              Icons.keyboard_rounded,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 28),
+                        GestureDetector(
+                          onTap: isProcessing
+                              ? null
+                              : () {
+                                  final notifier = ref.read(
+                                    aiAssistantProvider.notifier,
+                                  );
+                                  if (isListening) {
+                                    notifier.stopListening();
+                                  } else if (isSpeaking) {
+                                    notifier.stopSpeaking();
+                                  } else {
+                                    notifier.startListening();
+                                  }
+                                },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              color: isListening
+                                  ? Colors.redAccent
+                                  : AppColors.secondary,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      (isListening
+                                              ? Colors.redAccent
+                                              : AppColors.secondary)
+                                          .withOpacity(0.4),
+                                  blurRadius: isListening ? 30 : 15,
+                                  spreadRadius: isListening ? 8 : 2,
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              isListening
+                                  ? Icons.stop_rounded
+                                  : (isSpeaking
+                                        ? Icons.volume_off_rounded
+                                        : Icons.mic_rounded),
+                              color: Colors.white,
+                              size: 38,
+                            ),
+                          ),
+                        ),
+                        // Same width as the keyboard button, so the mic stays in the middle.
+                        const SizedBox(width: 28 + 52),
+                      ],
                     ),
-                  ),
                 ],
               ),
             ),
