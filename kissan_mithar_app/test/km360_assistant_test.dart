@@ -467,7 +467,7 @@ void main() {
 
     // Opened straight at KM 360: nothing to pop, so Back goes home instead of doing nothing.
     final direct = await open('/ai-assistant');
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byKey(const Key('km360_back')));
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
     expect(direct.routerDelegate.currentConfiguration.uri.path, '/home');
@@ -476,7 +476,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     final pushed = await open('/home', pushFromHome: true);
     expect(find.byType(AIAssistantScreen), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byKey(const Key('km360_back')));
     await tester.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
     expect(find.byType(AIAssistantScreen), findsNothing);

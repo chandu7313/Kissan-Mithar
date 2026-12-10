@@ -19,6 +19,21 @@ class AIAssistantScreen extends ConsumerStatefulWidget {
   ConsumerState<AIAssistantScreen> createState() => _AIAssistantScreenState();
 }
 
+// One modern look for the whole screen: a light canvas, white cards, hairline borders and
+// one soft shadow.
+const _canvas = Color(0xFFF5F7F4);
+const _tint = Color(0xFFE8F2E9);
+const _line = Color(0xFFE6EAE5);
+const _shadow = [
+  BoxShadow(color: Color(0x0D000000), blurRadius: 12, offset: Offset(0, 2)),
+];
+const _kmRadius = BorderRadius.only(
+  topLeft: Radius.circular(18),
+  topRight: Radius.circular(18),
+  bottomLeft: Radius.circular(4),
+  bottomRight: Radius.circular(18),
+);
+
 class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     with SingleTickerProviderStateMixin {
   final TextEditingController _input = TextEditingController();
@@ -225,7 +240,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     );
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _canvas,
       appBar: _header(aiState.state, lang),
       body: SafeArea(
         top: false,
@@ -277,30 +292,25 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
       AIAssistantState.aiSpeaking => AppColors.accentSunGold,
       AIAssistantState.processing ||
       AIAssistantState.understanding => Colors.orangeAccent,
-      _ => const Color(0xFF7CDA6E),
+      _ => const Color(0xFF34C759),
     };
     return AppBar(
-      toolbarHeight: 68,
+      toolbarHeight: 60,
       elevation: 0,
-      foregroundColor: Colors.white,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
-      flexibleSpace: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppColors.darkGreen, AppColors.lightGreenCard],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
-        ),
+      scrolledUnderElevation: 0,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: AppColors.textPrimary,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, thickness: 1, color: _line),
       ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
-      ),
-      backgroundColor: Colors.transparent,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        color: Colors.white,
+        key: const Key('km360_back'),
+        tooltip: 'Back',
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        color: AppColors.textPrimary,
         onPressed: _goBack,
       ),
       titleSpacing: 0,
@@ -310,12 +320,11 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white,
-                  border: Border.all(color: Colors.white, width: 2),
+                  color: _tint,
                 ),
                 child: ClipOval(
                   child: Image.asset(
@@ -329,18 +338,18 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                 bottom: -1,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
-                  width: 13,
-                  height: 13,
+                  width: 11,
+                  height: 11,
                   decoration: BoxDecoration(
                     color: dot,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.darkGreen, width: 2),
+                    border: Border.all(color: Colors.white, width: 2),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,19 +358,18 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                 const Text(
                   'KM 360',
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 0.3,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 Text(
                   aiText('kmSubtitle', lang),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.85),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -381,11 +389,11 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   }) {
     return Container(
       // Grows with the text: Telugu and Kannada lines can wrap more than English.
-      constraints: const BoxConstraints(minHeight: 150),
+      constraints: const BoxConstraints(minHeight: 140),
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         image: const DecorationImage(
           // Decoded small: it is shown about 400 points wide.
           image: ResizeImage(
@@ -395,18 +403,12 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
           fit: BoxFit.cover,
           alignment: Alignment.centerRight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.16),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: _shadow,
       ),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 6),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 4),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           gradient: LinearGradient(
             colors: [
               Colors.white.withValues(alpha: 0.97),
@@ -426,14 +428,14 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                 children: [
                   Row(
                     children: [
-                      _face(30, live: live),
+                      _face(26, live: live),
                       const SizedBox(width: 8),
                       const Text(
                         'KM 360',
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.darkGreen,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
                         ),
                       ),
                     ],
@@ -442,9 +444,9 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                   Text(
                     greeting?.text ?? aiText('kmSubtitle', lang),
                     style: const TextStyle(
-                      fontSize: 15.5,
-                      height: 1.42,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -459,12 +461,12 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                       onPressed: () => ref
                           .read(aiAssistantProvider.notifier)
                           .sayAgain(greeting.text),
-                      icon: const Icon(Icons.volume_up_rounded, size: 18),
+                      icon: const Icon(Icons.volume_up_rounded, size: 16),
                       label: Text(
                         aiText('hearAgain', lang),
                         style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     )
@@ -487,14 +489,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     final face = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white,
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.25),
-          width: 1.5,
-        ),
-      ),
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: _tint),
       child: ClipOval(
         child: Image.asset('assets/images/ai-bot.png', fit: BoxFit.cover),
       ),
@@ -516,19 +511,15 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
-          margin: const EdgeInsets.only(top: 6, bottom: 6, left: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          margin: const EdgeInsets.only(top: 5, bottom: 5, left: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppColors.lightGreenCard, AppColors.primary],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: AppColors.primary,
             borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
-              bottomLeft: Radius.circular(20),
-              bottomRight: Radius.circular(6),
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomLeft: Radius.circular(18),
+              bottomRight: Radius.circular(4),
             ),
           ),
           child: Column(
@@ -541,13 +532,13 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                   child: Icon(
                     Icons.photo_rounded,
                     color: Colors.white,
-                    size: 22,
+                    size: 20,
                   ),
                 ),
               SelectableText(
                 m.text,
                 style: const TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 15,
                   height: 1.4,
                   color: Colors.white,
                 ),
@@ -560,36 +551,23 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
     final notice = m.isNotice;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _face(32, live: live),
+          _face(28, live: live),
           const SizedBox(width: 8),
           Flexible(
             child: Container(
-              margin: const EdgeInsets.only(right: 28),
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
+              margin: const EdgeInsets.only(right: 32),
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 4),
               decoration: BoxDecoration(
-                color: notice ? const Color(0xFFFFF4E0) : Colors.white,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                  bottomLeft: Radius.circular(6),
-                  bottomRight: Radius.circular(20),
-                ),
-                border: Border.all(
-                  color: notice
-                      ? const Color(0xFFFFD699)
-                      : AppColors.borderSubtle,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+                color: notice ? const Color(0xFFFFF6E5) : Colors.white,
+                borderRadius: _kmRadius,
+                border: notice
+                    ? Border.all(color: const Color(0xFFFFDDA6))
+                    : null,
+                boxShadow: _shadow,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,7 +581,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                           padding: EdgeInsets.only(right: 8, top: 2),
                           child: Icon(
                             Icons.info_rounded,
-                            size: 20,
+                            size: 18,
                             color: Color(0xFFE08A00),
                           ),
                         ),
@@ -613,7 +591,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                           child: SelectableText(
                             m.text,
                             style: const TextStyle(
-                              fontSize: 16.5,
+                              fontSize: 15,
                               height: 1.45,
                               color: AppColors.textPrimary,
                             ),
@@ -635,12 +613,12 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                         onPressed: () => ref
                             .read(aiAssistantProvider.notifier)
                             .sayAgain(m.text),
-                        icon: const Icon(Icons.volume_up_rounded, size: 18),
+                        icon: const Icon(Icons.volume_up_rounded, size: 16),
                         label: Text(
                           aiText('hearAgain', lang),
                           style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -658,24 +636,19 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   Widget _thinkingBubble() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _face(32),
+          _face(28),
           const SizedBox(width: 8),
           Container(
             key: const Key('km360_thinking'),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-                bottomLeft: Radius.circular(6),
-                bottomRight: Radius.circular(20),
-              ),
-              border: Border.all(color: AppColors.borderSubtle),
+              borderRadius: _kmRadius,
+              boxShadow: _shadow,
             ),
             child: const _ThinkingDots(),
           ),
@@ -757,24 +730,18 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     }
 
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
     );
     return Padding(
-      padding: const EdgeInsets.only(left: 40, right: 12, top: 6, bottom: 6),
+      padding: const EdgeInsets.only(left: 36, right: 12, top: 5, bottom: 5),
       child: Container(
         key: Key('km360_action_${a.service}'),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.darkGreen.withValues(alpha: 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _line),
+          boxShadow: _shadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -783,20 +750,20 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(9),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+                    color: _tint,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: AppColors.primary, size: 22),
+                  child: Icon(icon, color: AppColors.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     label('svc_', a.service),
                     style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -806,10 +773,13 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
             if (!open) ...[
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(14),
+                  color: _canvas,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
                   children: [
@@ -820,12 +790,12 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(
-                              width: 110,
+                              width: 104,
                               child: Text(
                                 label('d_', d.key),
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 14,
+                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -833,8 +803,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                               child: Text(
                                 label('v_', d.value),
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
                                 ),
                               ),
                             ),
@@ -852,7 +822,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   shape: buttonShape,
-                  minimumSize: const Size(0, 46),
+                  minimumSize: const Size(0, 44),
                 ),
                 onPressed: a.route == null
                     ? null
@@ -871,15 +841,15 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         shape: buttonShape,
-                        minimumSize: const Size(0, 48),
+                        minimumSize: const Size(0, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       onPressed: () => notifier.confirmAction(a.id),
-                      icon: const Icon(Icons.check_rounded),
+                      icon: const Icon(Icons.check_rounded, size: 18),
                       label: Text(aiText('btnConfirm', lang)),
                     ),
                   ),
@@ -890,13 +860,13 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                       key: const Key('km360_action_change'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.primary),
+                        side: const BorderSide(color: _line, width: 1.2),
                         shape: buttonShape,
-                        minimumSize: const Size(0, 48),
+                        minimumSize: const Size(0, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       onPressed: () => notifier.cancelAction(a.id),
@@ -976,8 +946,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
             child: Text(
               aiText('askAbout', lang),
               style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -988,7 +958,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
             padding: EdgeInsets.zero,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 4,
-              childAspectRatio: 0.86,
+              childAspectRatio: 0.92,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
             ),
@@ -999,48 +969,33 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
               final color = item['color'] as Color;
               return Material(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => ask == null
                       ? _pickPhoto()
                       : ref.read(aiAssistantProvider.notifier).sendText(ask),
                   child: Ink(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: color.withValues(alpha: 0.18)),
-                      gradient: LinearGradient(
-                        colors: [
-                          color.withValues(alpha: 0.10),
-                          color.withValues(alpha: 0.03),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: _line),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(9),
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.18),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+                            color: color.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
                             item['icon'] as IconData,
                             color: color,
-                            size: 26,
+                            size: 22,
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 6),
                         // Gives way (ends in …) rather than overflowing when a label wraps.
                         Flexible(
                           child: Padding(
@@ -1048,8 +1003,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                             child: Text(
                               item['label'] as String,
                               style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
                               ),
                               textAlign: TextAlign.center,
@@ -1080,15 +1035,15 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     required bool isSpeaking,
   }) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
+            color: Color(0x0F000000),
+            blurRadius: 20,
+            offset: Offset(0, -4),
           ),
         ],
       ),
@@ -1120,14 +1075,14 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                           _setTyping(true);
                         },
                 ),
-                const SizedBox(width: 26),
+                const SizedBox(width: 30),
                 _micButton(
                   lang,
                   isListening: isListening,
                   isProcessing: isProcessing,
                   isSpeaking: isSpeaking,
                 ),
-                const SizedBox(width: 26),
+                const SizedBox(width: 30),
                 _sideButton(
                   key: const Key('km360_photo'),
                   icon: Icons.add_a_photo_rounded,
@@ -1151,37 +1106,31 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     required VoidCallback? onPressed,
   }) {
     return SizedBox(
-      width: 70,
+      width: 64,
       child: Column(
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Material(
-            color: AppColors.background,
-            shape: CircleBorder(
-              side: BorderSide(
-                color: onPressed == null
-                    ? AppColors.borderSubtle
-                    : AppColors.primary.withValues(alpha: 0.25),
-              ),
-            ),
+            color: onPressed == null ? _canvas : _tint,
+            shape: const CircleBorder(),
             child: IconButton(
               key: key,
               tooltip: tooltip,
-              iconSize: 27,
-              padding: const EdgeInsets.all(13),
+              iconSize: 23,
+              padding: const EdgeInsets.all(12),
               onPressed: onPressed,
               color: AppColors.primary,
               icon: Icon(icon),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
               color: onPressed == null
                   ? AppColors.textMuted
                   : AppColors.textSecondary,
@@ -1200,8 +1149,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   }) {
     final colors = isListening
         ? const [Color(0xFFFF6B5E), Color(0xFFE53935)]
-        : const [Color(0xFF43A047), AppColors.darkGreen];
-    const size = 78.0;
+        : const [Color(0xFF2E8B3A), AppColors.primary];
+    const size = 66.0;
     return Column(
       children: [
         GestureDetector(
@@ -1218,8 +1167,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                   }
                 },
           child: SizedBox(
-            width: size + 26,
-            height: size + 26,
+            width: size + 22,
+            height: size + 22,
             child: AnimatedBuilder(
               animation: _pulse,
               builder: (_, child) {
@@ -1234,8 +1183,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                           builder: (_) {
                             final p = (t + phase) % 1.0;
                             return Container(
-                              width: size + 26 * p,
-                              height: size + 26 * p,
+                              width: size + 22 * p,
+                              height: size + 22 * p,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: colors.last.withValues(
@@ -1264,9 +1213,9 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: colors.last.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
+                      color: colors.last.withValues(alpha: 0.28),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
@@ -1277,7 +1226,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                             ? Icons.volume_off_rounded
                             : Icons.mic_rounded),
                   color: Colors.white,
-                  size: 40,
+                  size: 32,
                 ),
               ),
             ),
@@ -1286,9 +1235,9 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
         Text(
           aiText(isListening || isSpeaking ? 'lblStop' : 'lblSpeak', lang),
           style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: isListening ? const Color(0xFFE53935) : AppColors.darkGreen,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isListening ? const Color(0xFFE53935) : AppColors.primary,
           ),
         ),
       ],
@@ -1297,11 +1246,11 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   Widget _typingRow(AppLanguage lang, {required bool isProcessing}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.border),
+        color: _canvas,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: _line),
       ),
       child: Row(
         children: [
@@ -1315,14 +1264,14 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                     ref.read(aiAssistantProvider.notifier).startListening();
                   },
             color: AppColors.primary,
-            icon: const Icon(Icons.mic_rounded, size: 27),
+            icon: const Icon(Icons.mic_rounded, size: 24),
           ),
           IconButton(
             key: const Key('km360_photo'),
             tooltip: 'Leaf photo',
             onPressed: isProcessing ? null : _pickPhoto,
             color: AppColors.primary,
-            icon: const Icon(Icons.add_a_photo_rounded, size: 25),
+            icon: const Icon(Icons.add_a_photo_rounded, size: 22),
           ),
           Expanded(
             child: TextField(
@@ -1333,7 +1282,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
               minLines: 1,
               maxLines: 4,
               maxLength: 2000,
-              style: const TextStyle(fontSize: 16),
+              style: const TextStyle(fontSize: 15),
               textInputAction: TextInputAction.send,
               // Sending keeps the text box ready for the next answer ("weeding", "4 workers…").
               onEditingComplete: _send,
@@ -1357,7 +1306,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
               foregroundColor: Colors.white,
             ),
             onPressed: isProcessing ? null : _send,
-            icon: const Icon(Icons.send_rounded, size: 22),
+            icon: const Icon(Icons.send_rounded, size: 20),
           ),
         ],
       ),
@@ -1390,23 +1339,23 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     return AnimatedContainer(
       key: const Key('km360_status'),
       duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 17, color: color),
+          Icon(icon, size: 15, color: color),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               aiText(key, lang),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),
@@ -1464,8 +1413,8 @@ class _ThinkingDotsState extends State<_ThinkingDots>
                   -4 * math.sin(((_c.value - i * 0.18) % 1.0) * math.pi),
                 ),
                 child: Container(
-                  width: 9,
-                  height: 9,
+                  width: 7,
+                  height: 7,
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.75),
                     shape: BoxShape.circle,
