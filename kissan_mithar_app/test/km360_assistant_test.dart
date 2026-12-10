@@ -184,6 +184,11 @@ Future<void> openKeyboard(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Long enough to be voiced in three pieces.
+const longReply = 'Apply 2.5 kg urea per acre. Water the field twice a week, in the early morning. '
+    'Spray neem oil in the evening when the wind is low. Check the leaves daily for spots. '
+    'Pull out the weeds by hand before the rain.';
+
 void main() {
   test('greets once, in the app language, with the natural voice', () async {
     final orch = FakeOrchestrator([]);
@@ -212,13 +217,29 @@ void main() {
     expect(tts.spoken, isEmpty, reason: 'the robotic phone voice is only a fallback');
   });
 
-  test('a reply is voiced in up to three pieces: the first sentence first, then the rest', () {
+  test('a reply is voiced in up to three pieces: a short first one, then the rest', () {
     expect(speechChunks('Water the field.'), ['Water the field.']);
     expect(speechChunks('Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.'),
-        ['Apply 2.5 kg urea per acre.', 'Water twice a week. Spray neem oil in the evening.', 'Check the leaves daily.'],
-        reason: '"2.5" is not a sentence end');
+        ['Apply 2.5 kg urea per acre.', 'Water twice a week. Spray neem oil in the evening. Check the leaves daily.'],
+        reason: '"2.5" is not a sentence end; the rest is short enough for one piece');
+    expect(speechChunks(longReply), [
+      'Apply 2.5 kg urea per acre.',
+      'Water the field twice a week, in the early morning. Spray neem oil in the evening when the wind is low.',
+      'Check the leaves daily for spots. Pull out the weeds by hand before the rain.',
+    ]);
     expect(speechChunks('Namaste! I am KM 360. Ask me anything.'), ['Namaste! I am KM 360.', 'Ask me anything.'],
         reason: 'a greeting word alone is joined to the next sentence');
+    // A short greeting is said on its own: the farmer hears KM 360 about 2-4 seconds sooner.
+    expect(speechChunks('నమస్కారం రామ్ గారు. మీ వరి పంట ఆకులు పసుపు రంగులోకి మారడానికి పోషకాల లోపం ఉండవచ్చు.').first,
+        'నమస్కారం రామ్ గారు.');
+    // A long first sentence: its first phrase goes first, and nothing is lost.
+    const longFirst = 'My dear farmer friend, the leaves turn yellow because the soil lacks nitrogen after the heavy rain. Apply urea.';
+    expect(speechChunks(longFirst), [
+      'My dear farmer friend,',
+      'the leaves turn yellow because the soil lacks nitrogen after the heavy rain. Apply urea.',
+    ]);
+    expect(speechChunks('This one long sentence, with no other sentence after it at all, should start with its first phrase'),
+        ['This one long sentence,', 'with no other sentence after it at all, should start with its first phrase']);
     final long = List.generate(9, (i) => 'Sentence number ${i + 1} is here.').join(' ');
     final pieces = speechChunks(long);
     expect(pieces, hasLength(3));
@@ -231,7 +252,7 @@ void main() {
   });
 
   test('all pieces are asked for at once and played in order', () async {
-    const reply = 'Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.';
+    const reply = longReply;
     final player = FakePlayer();
     final tts = FakeTts();
     final orch = FakeOrchestrator([const AIReply(reply: reply, languageCode: 'en')]);
@@ -240,13 +261,14 @@ void main() {
     await n.sendText('What should I do for my cotton?');
     final asked = orch.spoken.sublist(before).map((m) => m['text']).toList();
     expect(asked, speechChunks(reply));
+    expect(speechChunks(reply), hasLength(3));
     expect(player.played.skip(player.played.length - 3).map(utf8.decode).toList(), speechChunks(reply));
     expect(tts.spoken, isEmpty);
     expect(n.state.state, AIAssistantState.readyToListen);
   });
 
   test('if the natural voice fails part way, the phone voice says the rest', () async {
-    const reply = 'Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.';
+    const reply = longReply;
     final pieces = speechChunks(reply);
     final player = FakePlayer();
     final tts = FakeTts();
