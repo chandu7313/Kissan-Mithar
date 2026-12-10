@@ -199,11 +199,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                                       .read(aiAssistantProvider.notifier)
                                       .startListening();
                                 },
-                          icon: const Icon(
-                            Icons.mic_rounded,
-                            color: AppColors.secondary,
-                            size: 28,
-                          ),
+                          color: AppColors.secondary,
+                          icon: const Icon(Icons.mic_rounded, size: 28),
                         ),
                         IconButton(
                           key: const Key('km360_photo'),
@@ -277,10 +274,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                                     }
                                     _setTyping(true);
                                   },
-                            icon: const Icon(
-                              Icons.keyboard_rounded,
-                              color: AppColors.primary,
-                            ),
+                            color: AppColors.primary,
+                            icon: const Icon(Icons.keyboard_rounded),
                           ),
                         ),
                         const SizedBox(width: 28),
@@ -343,10 +338,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                             onPressed: isProcessing || isListening
                                 ? null
                                 : _pickPhoto,
-                            icon: const Icon(
-                              Icons.add_a_photo_rounded,
-                              color: AppColors.primary,
-                            ),
+                            color: AppColors.primary,
+                            icon: const Icon(Icons.add_a_photo_rounded),
                           ),
                         ),
                       ],
