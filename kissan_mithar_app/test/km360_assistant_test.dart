@@ -150,6 +150,12 @@ Future<AIAssistantNotifier> build(
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 1));
 
+/// The text box is hidden until the farmer taps the keyboard button next to the mic.
+Future<void> openKeyboard(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('km360_keyboard')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('greets once, in the app language, with the natural voice', () async {
     final orch = FakeOrchestrator([]);
@@ -305,6 +311,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Crop'), findsOneWidget); // shortcut tiles before the first question
 
+    await openKeyboard(tester);
     await tester.enterText(find.byKey(const Key('km360_input')), 'Which fertilizer for 2 acres of cotton at vegetative stage?');
     await tester.tap(find.byKey(const Key('km360_send')));
     await tester.pumpAndSettle();
@@ -312,6 +319,40 @@ void main() {
     expect(orch.calls.single['text'], 'Which fertilizer for 2 acres of cotton at vegetative stage?');
     expect(find.text('For 2 acres of Cotton (Vegetative): Urea 275 kg.'), findsOneWidget);
     expect(find.text('Crop'), findsNothing);
+  });
+
+  testWidgets('screen: voice first - mic with keyboard (left) and photo (right) buttons; the text box only when the farmer wants to type', (tester) async {
+    final recorder = FakeRecorder();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(recorder),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('km360_input')), findsNothing);
+    expect(find.byKey(const Key('km360_keyboard')), findsOneWidget);
+    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    final micX = tester.getCenter(find.byIcon(Icons.mic_rounded)).dx;
+    expect(tester.getCenter(find.byKey(const Key('km360_keyboard'))).dx, lessThan(micX), reason: 'keyboard button left of the mic');
+    expect(tester.getCenter(find.byKey(const Key('km360_photo'))).dx, greaterThan(micX), reason: 'photo button right of the mic');
+
+    await openKeyboard(tester);
+    expect(find.byKey(const Key('km360_input')), findsOneWidget);
+    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).focusNode!.hasFocus, isTrue,
+        reason: 'the text box is ready to type in');
+
+    await tester.tap(find.byKey(const Key('km360_voice')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('km360_input')), findsNothing, reason: 'the small mic goes back to voice');
+    expect(recorder.starts, 1, reason: 'and starts listening in the same tap');
+    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
   });
 
   testWidgets('screen: the Crop tile asks the crop model in the app language', (tester) async {
@@ -455,6 +496,7 @@ void main() {
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
     await tester.pumpAndSettle();
+    await openKeyboard(tester);
     await tester.enterText(find.byKey(const Key('km360_input')), 'రేపు 4 కూలీలు కావాలి');
     await tester.tap(find.byKey(const Key('km360_send')));
     await tester.pumpAndSettle();
@@ -484,6 +526,7 @@ void main() {
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
     await tester.pumpAndSettle();
+    await openKeyboard(tester);
     await tester.enterText(find.byKey(const Key('km360_input')), 'I need a tractor');
     await tester.tap(find.byKey(const Key('km360_send')));
     await tester.pumpAndSettle();
