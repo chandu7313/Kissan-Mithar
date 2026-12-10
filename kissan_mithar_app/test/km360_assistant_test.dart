@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,8 +80,9 @@ class FakeOrchestrator implements AIOrchestrator {
   final List<Object> script; // AIReply or an error to throw
   final List<Object> heard; // Transcript or an error
   final bool voiceWorks;
+  final Set<String> voiceFailsFor; // pieces the natural voice cannot say
   final spoken = <Map<String, String?>>[];
-  FakeOrchestrator(this.script, {this.heard = const [], this.voiceWorks = true});
+  FakeOrchestrator(this.script, {this.heard = const [], this.voiceWorks = true, this.voiceFailsFor = const {}});
   @override
   Future<AIReply> send({required String text, required String languageCode, String? sessionId, String? imageBase64}) async {
     calls.add({'text': text, 'lang': languageCode, 'session': sessionId, 'image': imageBase64});
@@ -101,8 +103,9 @@ class FakeOrchestrator implements AIOrchestrator {
   @override
   Future<Uint8List> speak({required String text, String? languageCode}) async {
     spoken.add({'text': text, 'lang': languageCode});
-    if (!voiceWorks) throw Exception('voice busy');
-    return Uint8List.fromList([82, 73, 70, 70]);
+    if (!voiceWorks || voiceFailsFor.contains(text)) throw Exception('voice busy');
+    return Uint8List.fromList(utf8.encode(text)); // the 'audio' says which piece it is
+
   }
 
   final submitted = <Map<String, Object?>>[];
@@ -172,8 +175,9 @@ void main() {
     expect(n.state.messages.length, 1);
     expect(n.state.messages.first.text, contains('KM 360'));
     expect(n.state.messages.first.text, contains('నమస్కారం'));
-    expect(orch.spoken.single['lang'], 'te');
-    expect(player.played, hasLength(1));
+    final pieces = speechChunks(n.state.messages.first.text);
+    expect(orch.spoken.map((m) => m['lang']).toSet(), {'te'});
+    expect(player.played.map(utf8.decode).toList(), pieces, reason: 'the greeting is said once, piece by piece');
   });
 
   test('typed question goes to the server; the reply is shown and spoken in the natural voice', () async {
@@ -186,8 +190,55 @@ void main() {
     expect(orch.calls.single['lang'], 'en');
     expect(n.state.messages.last.text, 'The KM 360 crop model suggests Rice.');
     expect(orch.spoken.last['text'], 'The KM 360 crop model suggests Rice.');
-    expect(player.played, hasLength(2)); // greeting + reply
+    final greetingPieces = speechChunks(n.state.messages.first.text).length;
+    expect(player.played, hasLength(greetingPieces + 1)); // greeting + reply
     expect(tts.spoken, isEmpty, reason: 'the robotic phone voice is only a fallback');
+  });
+
+  test('a reply is voiced in up to three pieces: the first sentence first, then the rest', () {
+    expect(speechChunks('Water the field.'), ['Water the field.']);
+    expect(speechChunks('Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.'),
+        ['Apply 2.5 kg urea per acre.', 'Water twice a week. Spray neem oil in the evening.', 'Check the leaves daily.'],
+        reason: '"2.5" is not a sentence end');
+    expect(speechChunks('Namaste! I am KM 360. Ask me anything.'), ['Namaste! I am KM 360.', 'Ask me anything.'],
+        reason: 'a greeting word alone is joined to the next sentence');
+    final long = List.generate(9, (i) => 'Sentence number ${i + 1} is here.').join(' ');
+    final pieces = speechChunks(long);
+    expect(pieces, hasLength(3));
+    expect(pieces.first, 'Sentence number 1 is here.');
+    expect(pieces.join(' '), long, reason: 'nothing is lost or reordered');
+    expect(speechChunks('మీ పత్తికి యూరియా వేయండి. రెండు రోజుల తర్వాత నీరు పెట్టండి.'),
+        ['మీ పత్తికి యూరియా వేయండి.', 'రెండు రోజుల తర్వాత నీరు పెట్టండి.']);
+    expect(speechChunks('कपास के खेत में आज पानी दीजिए। फिर दो दिन बाद खाद डालिए।'), ['कपास के खेत में आज पानी दीजिए।', 'फिर दो दिन बाद खाद डालिए।'],
+        reason: 'the Hindi danda ends a sentence');
+  });
+
+  test('all pieces are asked for at once and played in order', () async {
+    const reply = 'Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.';
+    final player = FakePlayer();
+    final tts = FakeTts();
+    final orch = FakeOrchestrator([const AIReply(reply: reply, languageCode: 'en')]);
+    final n = await build(orch, player: player, tts: tts);
+    final before = orch.spoken.length;
+    await n.sendText('What should I do for my cotton?');
+    final asked = orch.spoken.sublist(before).map((m) => m['text']).toList();
+    expect(asked, speechChunks(reply));
+    expect(player.played.skip(player.played.length - 3).map(utf8.decode).toList(), speechChunks(reply));
+    expect(tts.spoken, isEmpty);
+    expect(n.state.state, AIAssistantState.readyToListen);
+  });
+
+  test('if the natural voice fails part way, the phone voice says the rest', () async {
+    const reply = 'Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.';
+    final pieces = speechChunks(reply);
+    final player = FakePlayer();
+    final tts = FakeTts();
+    final orch = FakeOrchestrator([const AIReply(reply: reply, languageCode: 'en')], voiceFailsFor: {pieces[1]});
+    final n = await build(orch, player: player, tts: tts);
+    final playedBefore = player.played.length;
+    await n.sendText('What should I do for my cotton?');
+    expect(player.played.skip(playedBefore).map(utf8.decode).toList(), [pieces[0]]);
+    expect(tts.spoken.single, '${pieces[1]} ${pieces[2]}', reason: 'nothing is skipped and nothing is said twice');
   });
 
   test('when the natural voice is busy, the phone voice speaks in the reply language', () async {

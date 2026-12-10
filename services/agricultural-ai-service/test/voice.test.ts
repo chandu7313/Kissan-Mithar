@@ -148,11 +148,22 @@ async function main() {
   assert(wav.subarray(0, 4).toString() === 'RIFF' && wav.readUInt32LE(24) === 24000 && wav.length === pcm.length + 44, 'speak: raw PCM is wrapped into a 24 kHz WAV', wav.length);
   assert(findAudio({ a: { b: [{ inline_data: { mime_type: 'audio/wav', data: 'QQ==' } }] } })?.data === 'QQ==', 'audio is found in either response shape');
 
+  // The same text again (the greeting, a fixed question) comes from memory: no second paid call.
+  posts.length = 0;
+  respond = () => ({ steps: [{ content: [{ type: 'audio', data: pcmToWav(pcm).toString('base64'), mime_type: 'audio/wav' }] }] });
+  const first = await SpeechService.speak('Namaste, I am KM 360.');
+  const again = await SpeechService.speak('Namaste, I am KM 360.');
+  assert(posts.length === 1 && again.audioBase64 === first.audioBase64, 'speak: a text voiced before is not paid for again', posts.length);
+
   respond = () => httpError(401);
   posts.length = 0;
   let speakErr: any;
   try { await SpeechService.speak('Hello.'); } catch (e) { speakErr = e; }
   assert(speakErr?.statusCode === 503 && posts.length === 1, 'speak: a bad key is not retried; 503 lets the app use the phone voice', posts.length);
+  posts.length = 0;
+  respond = () => ({ steps: [{ content: [{ type: 'audio', data: pcmToWav(pcm).toString('base64'), mime_type: 'audio/wav' }] }] });
+  await SpeechService.speak('Hello.');
+  assert(posts.length === 1, 'speak: a failure is not remembered; the next try asks the voice again', posts.length);
 
   console.log(`\n📊 Voice and language tests: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

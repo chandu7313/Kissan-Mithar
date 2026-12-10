@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -640,7 +641,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   bool _listenAfterSpeaking = false;
 
-  /// Speaks [text] in KM 360's natural voice (from the server); the phone's voice if that fails.
+  /// Speaks [text] in KM 360's natural voice (from the server), sentence by sentence so the farmer
+  /// hears the start sooner; the phone's own voice says whatever the natural voice could not.
   Future<void> _say(
     String text,
     AppLanguage lang, {
@@ -649,28 +651,40 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     final turn = ++_speechTurn;
     _listenAfterSpeaking = listenAfter;
     state = state.copyWith(state: AIAssistantState.aiSpeaking);
-    try {
-      final wav = await _orchestrator.speak(
-        text: text,
-        languageCode: lang.code,
-      );
+    final pieces = speechChunks(text);
+    // Every piece is asked for at once: while one plays, the next is being voiced.
+    final voiced = [
+      for (final piece in pieces)
+        _orchestrator
+            .speak(text: piece, languageCode: lang.code)
+            .then<Uint8List?>((wav) => wav, onError: (_) => null),
+    ];
+    for (var i = 0; i < pieces.length; i++) {
+      final wav = await voiced[i];
       if (!mounted || turn != _speechTurn) return;
+      if (wav == null) {
+        // Natural voice unavailable: the phone's own voice says the rest.
+        try {
+          await _ttsProvider.speak(
+            pieces.sublist(i).join(' '),
+            languageCode: _speechCode(lang),
+          );
+        } catch (_) {
+          _afterSpeaking();
+        }
+        return;
+      }
+      final played = Completer<void>();
       await _player.play(
         wav,
         onDone: () {
-          if (turn == _speechTurn) _afterSpeaking();
+          if (!played.isCompleted) played.complete();
         },
       );
-      return;
-    } catch (_) {
-      // Natural voice unavailable: fall back to the phone's own voice below.
+      await played.future;
+      if (!mounted || turn != _speechTurn) return;
     }
-    if (!mounted || turn != _speechTurn) return;
-    try {
-      await _ttsProvider.speak(text, languageCode: _speechCode(lang));
-    } catch (_) {
-      _afterSpeaking();
-    }
+    _afterSpeaking();
   }
 
   void _afterSpeaking() {
@@ -972,6 +986,34 @@ final voiceRecorderProvider = Provider<VoiceRecorder>(
 final speechPlayerProvider = Provider<SpeechPlayer>(
   (ref) => DeviceSpeechPlayer(),
 );
+/// [text] split into at most three pieces to voice one after another: the first sentence on its
+/// own (so KM 360 starts talking sooner), then the rest in two halves. Splits only after . ! ? or
+/// the Hindi danda followed by a space, so "2.5 kg" stays whole.
+List<String> speechChunks(String text) {
+  final sentences = text
+      .trim()
+      .split(RegExp(r'(?<=[.!?।])\s+|\n+'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+  if (sentences.length <= 1) return [text.trim()];
+  var first = sentences.removeAt(0);
+  // A greeting word alone ("Namaste!") is too short to be worth its own request.
+  while (first.length < 20 && sentences.isNotEmpty) {
+    first = '$first ${sentences.removeAt(0)}';
+  }
+  if (sentences.isEmpty) return [first];
+  final restLength = sentences.fold<int>(0, (n, s) => n + s.length);
+  final second = <String>[];
+  var length = 0;
+  while (sentences.length > 1 && length < restLength / 2) {
+    final s = sentences.removeAt(0);
+    second.add(s);
+    length += s.length;
+  }
+  return [first, if (second.isNotEmpty) second.join(' '), sentences.join(' ')];
+}
+
 final aiOrchestratorProvider = Provider<AIOrchestrator>(
   (ref) => LiveAIOrchestrator(),
 );
