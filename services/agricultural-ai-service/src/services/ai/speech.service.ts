@@ -20,6 +20,8 @@ export const AUDIO_MIME_TYPES = [
 ] as const;
 
 const WHISPER_LANGUAGES: Record<string, LangCode> = { telugu: 'te', kannada: 'kn', hindi: 'hi', english: 'en', te: 'te', kn: 'kn', hi: 'hi', en: 'en' };
+/** Asked again in these when Whisper guesses another language. Not English: Whisper does not mistake English. */
+const WHISPER_RETRY_LANGUAGES: LangCode[] = ['te', 'kn', 'hi'];
 
 /** How KM 360 should sound to the farmer. */
 export const VOICE_STYLE =
@@ -153,7 +155,35 @@ export class SpeechService {
     return { text, languageCode: detected.sure ? detected.code : lang || detected.code, provider: 'gemini' };
   }
 
+  /**
+   * Groq Whisper. It guesses the language itself, and on a short clip it can guess one KM 360 does not
+   * speak (a 3-second Kannada clip came back as Punjabi). Then it is asked again in Telugu, Kannada and
+   * Hindi at once, and the answer Whisper is most sure of wins, if it is written in that language's script.
+   */
   private static async groqTranscribe(audioBase64: string, mimeType: string, hint: LangCode | undefined, timeLeft: number): Promise<Transcript> {
+    const started = Date.now();
+    const heard = await this.groqWhisper(audioBase64, mimeType, undefined, timeLeft);
+    const whisperLang = WHISPER_LANGUAGES[heard.language];
+    if (whisperLang || !heard.text) {
+      const detected = IntentService.resolveReplyLanguage(heard.text, whisperLang || hint);
+      return { text: heard.text, languageCode: detected.sure ? detected.code : whisperLang || detected.code, provider: 'groq' };
+    }
+
+    const remaining = timeLeft - (Date.now() - started);
+    if (remaining < MIN_CALL_MS) throw new Error(`Groq heard ${heard.language || 'an unknown language'}, no time to ask again`);
+    const tries = await Promise.allSettled(WHISPER_RETRY_LANGUAGES.map((lang) => this.groqWhisper(audioBase64, mimeType, lang, remaining)));
+    const best = tries
+      .map((t, i) => (t.status === 'fulfilled' ? { ...t.value, lang: WHISPER_RETRY_LANGUAGES[i] } : undefined))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r?.text) && Number.isFinite(r!.score)
+        && IntentService.resolveReplyLanguage(r!.text).code === r!.lang)
+      .sort((a, b) => b.score - a.score)[0];
+    if (!best) throw new Error(`Groq heard ${heard.language || 'an unknown language'}, and none of ours fit`);
+    logger.info({ guessed: heard.language, chosen: best.lang }, '[Speech] Whisper guessed a language we do not speak; kept the best of ours');
+    return { text: best.text, languageCode: best.lang, provider: 'groq' };
+  }
+
+  /** One Whisper call. `score` is the average log-probability of the words (higher = surer). */
+  private static async groqWhisper(audioBase64: string, mimeType: string, language: LangCode | undefined, timeLeft: number) {
     const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('ogg') || mimeType.includes('opus') ? 'ogg'
       : mimeType.includes('webm') ? 'webm' : mimeType.includes('flac') ? 'flac' : mimeType.includes('mpeg') || mimeType.includes('mp3') ? 'mp3' : 'm4a';
     const form = new FormData();
@@ -161,6 +191,7 @@ export class SpeechService {
     form.append('model', env.GROQ_STT_MODEL);
     form.append('response_format', 'verbose_json');
     form.append('temperature', '0');
+    if (language) form.append('language', language);
     const res = await fetch(GROQ_STT_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
@@ -169,10 +200,10 @@ export class SpeechService {
     });
     if (!res.ok) throw Object.assign(new Error(`Groq transcription failed (${res.status})`), { response: { status: res.status } });
     const data: any = await res.json();
-    const text = String(data?.text || '').trim();
-    const whisperLang = WHISPER_LANGUAGES[String(data?.language || '').toLowerCase()];
-    const detected = IntentService.resolveReplyLanguage(text, whisperLang || hint);
-    return { text, languageCode: detected.sure ? detected.code : whisperLang || detected.code, provider: 'groq' };
+    const segments: any[] = Array.isArray(data?.segments) ? data.segments : [];
+    const scored = segments.filter((s) => Number.isFinite(s?.avg_logprob));
+    const score = scored.length ? scored.reduce((sum, s) => sum + s.avg_logprob, 0) / scored.length : Number.NaN;
+    return { text: String(data?.text || '').trim(), language: String(data?.language || '').toLowerCase(), score };
   }
 
   /**
