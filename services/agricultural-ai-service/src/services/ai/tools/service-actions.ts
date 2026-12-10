@@ -15,14 +15,64 @@ const present = (v: unknown): boolean =>
 const num = (v: unknown): number | undefined =>
   present(v) && Number.isFinite(Number(v)) ? Number(v) : undefined;
 
-const needInputs = (label: string, missing: string[]): ToolExecutionResponse => ({
-  summary:
-    `${label} cannot be prepared yet. Missing: ${missing.join(', ')}. ` +
-    'Ask the farmer for these, one or two at a time. Do not guess any of them.',
-  rawResult: { status: 'needs_input', missing },
-  status: 'needs_input',
-  farmerMessage: `I need a few details first: ${missing.join(', ')}. Please tell me and I will continue.`,
-});
+/** How the details question starts and ends in each language (the offline engine looks for the start). */
+export const NEED_DETAILS: Record<string, { start: string; end: string }> = {
+  en: { start: 'I need a few details first: ', end: '. Please tell me and I will continue.' },
+  te: { start: 'ముందు కొన్ని వివరాలు కావాలి: ', end: '. చెప్పండి, నేను కొనసాగిస్తాను.' },
+  hi: { start: 'पहले कुछ जानकारी चाहिए: ', end: '। बताइए, फिर मैं आगे बढ़ूँगा।' },
+  kn: { start: 'ಮೊದಲು ಕೆಲವು ವಿವರಗಳು ಬೇಕು: ', end: '. ಹೇಳಿ, ನಾನು ಮುಂದುವರಿಸುತ್ತೇನೆ.' },
+};
+
+/** The details a request can be missing, as the farmer hears them when no AI is free to ask. */
+const MISSING_TEXT: Record<string, { te: string; hi: string; kn: string }> = {
+  'type of work (weeding, sowing, spraying, harvesting…)': {
+    te: 'ఏ పని (కలుపు తీయడం, విత్తడం, పిచికారీ, కోత…)',
+    hi: 'कौन सा काम (निराई, बुवाई, छिड़काव, कटाई…)',
+    kn: 'ಯಾವ ಕೆಲಸ (ಕಳೆ ತೆಗೆಯುವುದು, ಬಿತ್ತನೆ, ಸಿಂಪಡಣೆ, ಕೊಯ್ಲು…)',
+  },
+  'number of workers needed': { te: 'ఎంత మంది కూలీలు కావాలి', hi: 'कितने मज़दूर चाहिए', kn: 'ಎಷ್ಟು ಕೂಲಿಯವರು ಬೇಕು' },
+  'the day work should start (today or a date within three months)': {
+    te: 'పని ఏ రోజు మొదలవ్వాలి (ఈ రోజు, లేదా మూడు నెలల లోపు ఏదైనా తేదీ)',
+    hi: 'काम किस दिन शुरू हो (आज, या तीन महीने के अंदर कोई तारीख)',
+    kn: 'ಕೆಲಸ ಯಾವ ದಿನ ಶುರುವಾಗಬೇಕು (ಇಂದು, ಅಥವಾ ಮೂರು ತಿಂಗಳೊಳಗಿನ ಯಾವುದಾದರೂ ದಿನ)',
+  },
+  'what the problem is': { te: 'సమస్య ఏమిటి', hi: 'समस्या क्या है', kn: 'ಸಮಸ್ಯೆ ಏನು' },
+  'the day for the call': { te: 'కాల్ ఏ రోజు కావాలి', hi: 'कॉल किस दिन चाहिए', kn: 'ಕರೆ ಯಾವ ದಿನ ಬೇಕು' },
+  'a time for the call that is still ahead (for example morning, or 4 pm)': {
+    te: 'కాల్ సమయం, ఇంకా రాని సమయం (ఉదాహరణకు ఉదయం, లేదా సాయంత్రం 4 గంటలు)',
+    hi: 'कॉल का समय जो अभी आगे हो (जैसे सुबह, या शाम 4 बजे)',
+    kn: 'ಇನ್ನೂ ಬರಬೇಕಿರುವ ಕರೆಯ ಸಮಯ (ಉದಾಹರಣೆಗೆ ಬೆಳಿಗ್ಗೆ, ಅಥವಾ ಸಂಜೆ 4 ಗಂಟೆ)',
+  },
+  'which crop is affected': { te: 'ఏ పంటకు సమస్య వచ్చింది', hi: 'किस फसल में समस्या है', kn: 'ಯಾವ ಬೆಳೆಗೆ ಸಮಸ್ಯೆ ಬಂದಿದೆ' },
+  'what the problem looks like': { te: 'సమస్య ఎలా కనిపిస్తోంది', hi: 'समस्या कैसी दिखती है', kn: 'ಸಮಸ್ಯೆ ಹೇಗೆ ಕಾಣುತ್ತಿದೆ' },
+  'which crop': { te: 'ఏ పంట', hi: 'कौन सी फसल', kn: 'ಯಾವ ಬೆಳೆ' },
+  'which crop to sell': { te: 'ఏ పంట అమ్మాలి', hi: 'कौन सी फसल बेचनी है', kn: 'ಯಾವ ಬೆಳೆ ಮಾರಬೇಕು' },
+  'how much to sell': { te: 'ఎంత అమ్మాలి', hi: 'कितनी बेचनी है', kn: 'ಎಷ್ಟು ಮಾರಬೇಕು' },
+  'the unit (kilos, quintals, tons, bags or crates)': {
+    te: 'కొలత (కిలోలు, క్వింటాళ్లు, టన్నులు, బస్తాలు లేదా పెట్టెలు)',
+    hi: 'इकाई (किलो, क्विंटल, टन, बोरी या क्रेट)',
+    kn: 'ಅಳತೆ (ಕಿಲೋ, ಕ್ವಿಂಟಾಲ್, ಟನ್, ಚೀಲ ಅಥವಾ ಕ್ರೇಟ್)',
+  },
+  "the farmer's village or district (please add it in the profile)": {
+    te: 'మీ ఊరు లేదా జిల్లా (ప్రొఫైల్‌లో చేర్చండి)',
+    hi: 'आपका गाँव या ज़िला (प्रोफ़ाइल में जोड़िए)',
+    kn: 'ನಿಮ್ಮ ಊರು ಅಥವಾ ಜಿಲ್ಲೆ (ಪ್ರೊಫೈಲ್‌ನಲ್ಲಿ ಸೇರಿಸಿ)',
+  },
+  'which part of the app to open': { te: 'యాప్‌లో ఏ భాగం తెరవాలి', hi: 'ऐप का कौन सा हिस्सा खोलना है', kn: 'ಆಪ್‌ನ ಯಾವ ಭಾಗ ತೆರೆಯಬೇಕು' },
+};
+
+const needInputs = (label: string, missing: string[], c?: FarmerContext): ToolExecutionResponse => {
+  const lang = c?.languageCode && NEED_DETAILS[c.languageCode] ? c.languageCode : 'en';
+  const said = missing.map((m) => (lang === 'en' ? m : MISSING_TEXT[m]?.[lang as 'te' | 'hi' | 'kn'] ?? m));
+  return {
+    summary:
+      `${label} cannot be prepared yet. Missing: ${missing.join(', ')}. ` +
+      'Ask the farmer for these, one or two at a time. Do not guess any of them.',
+    rawResult: { status: 'needs_input', missing },
+    status: 'needs_input',
+    farmerMessage: NEED_DETAILS[lang].start + said.join(', ') + NEED_DETAILS[lang].end,
+  };
+};
 
 const CONFIRM_NOTE =
   'It is NOT sent yet. Tell the farmer the main details in one or two sentences and ask them to check the card ' +
@@ -155,7 +205,7 @@ export const serviceActionTools: AgentTool[] = [
       if (!task || !LABOUR_TASKS.includes(task)) missing.push('type of work (weeding, sowing, spraying, harvesting…)');
       if (workers === undefined || workers < 1 || workers > 200) missing.push('number of workers needed');
       if (!day) missing.push('the day work should start (today or a date within three months)');
-      if (missing.length) return needInputs('The labour request', missing);
+      if (missing.length) return needInputs('The labour request', missing, context);
 
       const days = Math.max(1, Math.min(60, Math.round(num(args.durationDays) ?? 1)));
       const acres = num(args.landAcres) ?? num(context.landAcres);
@@ -215,7 +265,7 @@ export const serviceActionTools: AgentTool[] = [
       if (!topic || topic.length < 2) missing.push('what the problem is');
       if (!day) missing.push('the day for the call');
       else if (!at) missing.push('a time for the call that is still ahead (for example morning, or 4 pm)');
-      if (missing.length) return needInputs('The expert call', missing);
+      if (missing.length) return needInputs('The expert call', missing, context);
 
       const mode = ['VOICE', 'VIDEO', 'CHAT'].includes(String(args.mode).toUpperCase()) ? String(args.mode).toUpperCase() : 'VOICE';
       const when = new Date(at!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
@@ -263,7 +313,7 @@ export const serviceActionTools: AgentTool[] = [
       const missing: string[] = [];
       if (!crop) missing.push('which crop is affected');
       if (!symptoms) missing.push('what the problem looks like');
-      if (missing.length) return needInputs('The disease help request', missing);
+      if (missing.length) return needInputs('The disease help request', missing, context);
 
       const part = present(args.affectedPart) ? String(args.affectedPart).toUpperCase() : undefined;
       return ready(
@@ -309,7 +359,7 @@ export const serviceActionTools: AgentTool[] = [
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
       const crop = present(args.cropType) ? String(args.cropType) : context.primaryCrop;
-      if (!crop) return needInputs('The fertilizer plan request', ['which crop']);
+      if (!crop) return needInputs('The fertilizer plan request', ['which crop'], context);
       const acres = num(args.landAcres) ?? num(context.landAcres);
       const issue = present(args.issue) ? String(args.issue).trim().slice(0, 500) : undefined;
       return ready(
@@ -364,7 +414,7 @@ export const serviceActionTools: AgentTool[] = [
       if (qty === undefined || qty <= 0) missing.push('how much to sell');
       if (!unit || !SELL_UNITS.includes(unit)) missing.push('the unit (kilos, quintals, tons, bags or crates)');
       if (!placeOf(context)) missing.push('the farmer\'s village or district (please add it in the profile)');
-      if (missing.length) return needInputs('The crop listing', missing);
+      if (missing.length) return needInputs('The crop listing', missing, context);
 
       const price = num(args.pricePerUnit);
       return ready(
@@ -411,7 +461,7 @@ export const serviceActionTools: AgentTool[] = [
     },
     execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
       const section = present(args.section) ? String(args.section).toUpperCase() : '';
-      if (!APP_SECTIONS[section]) return needInputs('Opening the app', ['which part of the app to open']);
+      if (!APP_SECTIONS[section]) return needInputs('Opening the app', ['which part of the app to open'], context);
       return {
         summary: `A button to open the ${section.toLowerCase().replace(/_/g, ' ')} section is shown under your reply. Tell the farmer to tap Open.`,
         status: 'ok',

@@ -143,7 +143,12 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () {
             ref.read(aiAssistantProvider.notifier).stopSpeaking();
-            context.pop();
+            // Opened from a link or after a browser refresh there is no screen to go back to.
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/home');
+            }
           },
         ),
       ),

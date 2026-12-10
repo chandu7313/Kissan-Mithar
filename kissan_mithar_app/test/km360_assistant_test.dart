@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kissan_mithar/core/localization/app_language.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_message.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_state.dart';
@@ -365,6 +366,48 @@ void main() {
     expect(iconColor(tester, 'km360_keyboard'), isNot(keyboardColor),
         reason: 'the keyboard button looks disabled while KM 360 listens');
     expect(iconColor(tester, 'km360_photo'), isNot(keyboardColor), reason: 'so does the photo button');
+  });
+
+  testWidgets('screen: Back goes home even when KM 360 was opened directly (link or browser refresh)', (tester) async {
+    Future<GoRouter> open(String start, {bool pushFromHome = false}) async {
+      final router = GoRouter(initialLocation: start, routes: [
+        GoRoute(path: '/home', builder: (_, __) => const Scaffold(body: Text('HOME'))),
+        GoRoute(path: '/ai-assistant', builder: (_, __) => const AIAssistantScreen()),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ttsProvider.overrideWithValue(FakeTts()),
+          voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+          speechPlayerProvider.overrideWithValue(FakePlayer()),
+          aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
+          photoUploaderProvider.overrideWithValue(FakePhotos()),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      if (pushFromHome) {
+        router.push('/ai-assistant');
+        await tester.pumpAndSettle();
+      }
+      return router;
+    }
+
+    // Opened straight at KM 360: nothing to pop, so Back goes home instead of doing nothing.
+    final direct = await open('/ai-assistant');
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsOneWidget);
+    expect(direct.routerDelegate.currentConfiguration.uri.path, '/home');
+
+    // Opened from home: Back returns to it.
+    await tester.pumpWidget(const SizedBox());
+    final pushed = await open('/home', pushFromHome: true);
+    expect(find.byType(AIAssistantScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsOneWidget);
+    expect(find.byType(AIAssistantScreen), findsNothing);
+    expect(pushed.routerDelegate.currentConfiguration.uri.path, '/home');
   });
 
   testWidgets('screen: the Crop tile asks the crop model in the app language', (tester) async {
