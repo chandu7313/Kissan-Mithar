@@ -150,6 +150,13 @@ Future<AIAssistantNotifier> build(
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 1));
 
+/// The colour an icon button's icon is actually drawn in.
+Color? iconColor(WidgetTester tester, String key) => tester
+    .widget<RichText>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(RichText)))
+    .text
+    .style
+    ?.color;
+
 /// The text box is hidden until the farmer taps the keyboard button next to the mic.
 Future<void> openKeyboard(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('km360_keyboard')));
@@ -338,6 +345,7 @@ void main() {
     expect(find.byKey(const Key('km360_keyboard')), findsOneWidget);
     expect(find.byKey(const Key('km360_photo')), findsOneWidget);
     expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    final keyboardColor = iconColor(tester, 'km360_keyboard');
     final micX = tester.getCenter(find.byIcon(Icons.mic_rounded)).dx;
     expect(tester.getCenter(find.byKey(const Key('km360_keyboard'))).dx, lessThan(micX), reason: 'keyboard button left of the mic');
     expect(tester.getCenter(find.byKey(const Key('km360_photo'))).dx, greaterThan(micX), reason: 'photo button right of the mic');
@@ -353,6 +361,10 @@ void main() {
     expect(find.byKey(const Key('km360_input')), findsNothing, reason: 'the small mic goes back to voice');
     expect(recorder.starts, 1, reason: 'and starts listening in the same tap');
     expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+    expect(tester.widget<IconButton>(find.byKey(const Key('km360_keyboard'))).onPressed, isNull);
+    expect(iconColor(tester, 'km360_keyboard'), isNot(keyboardColor),
+        reason: 'the keyboard button looks disabled while KM 360 listens');
+    expect(iconColor(tester, 'km360_photo'), isNot(keyboardColor), reason: 'so does the photo button');
   });
 
   testWidgets('screen: the Crop tile asks the crop model in the app language', (tester) async {
