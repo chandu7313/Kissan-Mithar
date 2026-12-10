@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kissan_mithar/core/localization/app_language.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_message.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_state.dart';
@@ -78,11 +81,14 @@ class FakeOrchestrator implements AIOrchestrator {
   final List<Object> script; // AIReply or an error to throw
   final List<Object> heard; // Transcript or an error
   final bool voiceWorks;
+  final Set<String> voiceFailsFor; // pieces the natural voice cannot say
+  Completer<void>? gate; // when set, replies wait for it (a slow connection)
   final spoken = <Map<String, String?>>[];
-  FakeOrchestrator(this.script, {this.heard = const [], this.voiceWorks = true});
+  FakeOrchestrator(this.script, {this.heard = const [], this.voiceWorks = true, this.voiceFailsFor = const {}});
   @override
   Future<AIReply> send({required String text, required String languageCode, String? sessionId, String? imageBase64}) async {
     calls.add({'text': text, 'lang': languageCode, 'session': sessionId, 'image': imageBase64});
+    if (gate != null) await gate!.future;
     final next = script.removeAt(0);
     if (next is AIReply) return next;
     throw next;
@@ -100,8 +106,9 @@ class FakeOrchestrator implements AIOrchestrator {
   @override
   Future<Uint8List> speak({required String text, String? languageCode}) async {
     spoken.add({'text': text, 'lang': languageCode});
-    if (!voiceWorks) throw Exception('voice busy');
-    return Uint8List.fromList([82, 73, 70, 70]);
+    if (!voiceWorks || voiceFailsFor.contains(text)) throw Exception('voice busy');
+    return Uint8List.fromList(utf8.encode(text)); // the 'audio' says which piece it is
+
   }
 
   final submitted = <Map<String, Object?>>[];
@@ -157,11 +164,30 @@ Color? iconColor(WidgetTester tester, String key) => tester
     .style
     ?.color;
 
+/// A common phone screen (360 x 780 points), instead of the short 800 x 600 test default.
+void phoneScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+/// Scrolls the KM 360 chat until [text] is on screen.
+Future<void> scrollToText(WidgetTester tester, String text) => tester.scrollUntilVisible(
+      find.text(text),
+      200,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+    );
+
 /// The text box is hidden until the farmer taps the keyboard button next to the mic.
 Future<void> openKeyboard(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('km360_keyboard')));
   await tester.pumpAndSettle();
 }
+
+/// Long enough to be voiced in three pieces.
+const longReply = 'Apply 2.5 kg urea per acre. Water the field twice a week, in the early morning. '
+    'Spray neem oil in the evening when the wind is low. Check the leaves daily for spots. '
+    'Pull out the weeds by hand before the rain.';
 
 void main() {
   test('greets once, in the app language, with the natural voice', () async {
@@ -171,8 +197,9 @@ void main() {
     expect(n.state.messages.length, 1);
     expect(n.state.messages.first.text, contains('KM 360'));
     expect(n.state.messages.first.text, contains('నమస్కారం'));
-    expect(orch.spoken.single['lang'], 'te');
-    expect(player.played, hasLength(1));
+    final pieces = speechChunks(n.state.messages.first.text);
+    expect(orch.spoken.map((m) => m['lang']).toSet(), {'te'});
+    expect(player.played.map(utf8.decode).toList(), pieces, reason: 'the greeting is said once, piece by piece');
   });
 
   test('typed question goes to the server; the reply is shown and spoken in the natural voice', () async {
@@ -185,8 +212,72 @@ void main() {
     expect(orch.calls.single['lang'], 'en');
     expect(n.state.messages.last.text, 'The KM 360 crop model suggests Rice.');
     expect(orch.spoken.last['text'], 'The KM 360 crop model suggests Rice.');
-    expect(player.played, hasLength(2)); // greeting + reply
+    final greetingPieces = speechChunks(n.state.messages.first.text).length;
+    expect(player.played, hasLength(greetingPieces + 1)); // greeting + reply
     expect(tts.spoken, isEmpty, reason: 'the robotic phone voice is only a fallback');
+  });
+
+  test('a reply is voiced in up to three pieces: a short first one, then the rest', () {
+    expect(speechChunks('Water the field.'), ['Water the field.']);
+    expect(speechChunks('Apply 2.5 kg urea per acre. Water twice a week. Spray neem oil in the evening. Check the leaves daily.'),
+        ['Apply 2.5 kg urea per acre.', 'Water twice a week. Spray neem oil in the evening. Check the leaves daily.'],
+        reason: '"2.5" is not a sentence end; the rest is short enough for one piece');
+    expect(speechChunks(longReply), [
+      'Apply 2.5 kg urea per acre.',
+      'Water the field twice a week, in the early morning. Spray neem oil in the evening when the wind is low.',
+      'Check the leaves daily for spots. Pull out the weeds by hand before the rain.',
+    ]);
+    expect(speechChunks('Namaste! I am KM 360. Ask me anything.'), ['Namaste! I am KM 360.', 'Ask me anything.'],
+        reason: 'a greeting word alone is joined to the next sentence');
+    // A short greeting is said on its own: the farmer hears KM 360 about 2-4 seconds sooner.
+    expect(speechChunks('నమస్కారం రామ్ గారు. మీ వరి పంట ఆకులు పసుపు రంగులోకి మారడానికి పోషకాల లోపం ఉండవచ్చు.').first,
+        'నమస్కారం రామ్ గారు.');
+    // A long first sentence: its first phrase goes first, and nothing is lost.
+    const longFirst = 'My dear farmer friend, the leaves turn yellow because the soil lacks nitrogen after the heavy rain. Apply urea.';
+    expect(speechChunks(longFirst), [
+      'My dear farmer friend,',
+      'the leaves turn yellow because the soil lacks nitrogen after the heavy rain. Apply urea.',
+    ]);
+    expect(speechChunks('This one long sentence, with no other sentence after it at all, should start with its first phrase'),
+        ['This one long sentence,', 'with no other sentence after it at all, should start with its first phrase']);
+    final long = List.generate(9, (i) => 'Sentence number ${i + 1} is here.').join(' ');
+    final pieces = speechChunks(long);
+    expect(pieces, hasLength(3));
+    expect(pieces.first, 'Sentence number 1 is here.');
+    expect(pieces.join(' '), long, reason: 'nothing is lost or reordered');
+    expect(speechChunks('మీ పత్తికి యూరియా వేయండి. రెండు రోజుల తర్వాత నీరు పెట్టండి.'),
+        ['మీ పత్తికి యూరియా వేయండి.', 'రెండు రోజుల తర్వాత నీరు పెట్టండి.']);
+    expect(speechChunks('कपास के खेत में आज पानी दीजिए। फिर दो दिन बाद खाद डालिए।'), ['कपास के खेत में आज पानी दीजिए।', 'फिर दो दिन बाद खाद डालिए।'],
+        reason: 'the Hindi danda ends a sentence');
+  });
+
+  test('all pieces are asked for at once and played in order', () async {
+    const reply = longReply;
+    final player = FakePlayer();
+    final tts = FakeTts();
+    final orch = FakeOrchestrator([const AIReply(reply: reply, languageCode: 'en')]);
+    final n = await build(orch, player: player, tts: tts);
+    final before = orch.spoken.length;
+    await n.sendText('What should I do for my cotton?');
+    final asked = orch.spoken.sublist(before).map((m) => m['text']).toList();
+    expect(asked, speechChunks(reply));
+    expect(speechChunks(reply), hasLength(3));
+    expect(player.played.skip(player.played.length - 3).map(utf8.decode).toList(), speechChunks(reply));
+    expect(tts.spoken, isEmpty);
+    expect(n.state.state, AIAssistantState.readyToListen);
+  });
+
+  test('if the natural voice fails part way, the phone voice says the rest', () async {
+    const reply = longReply;
+    final pieces = speechChunks(reply);
+    final player = FakePlayer();
+    final tts = FakeTts();
+    final orch = FakeOrchestrator([const AIReply(reply: reply, languageCode: 'en')], voiceFailsFor: {pieces[1]});
+    final n = await build(orch, player: player, tts: tts);
+    final playedBefore = player.played.length;
+    await n.sendText('What should I do for my cotton?');
+    expect(player.played.skip(playedBefore).map(utf8.decode).toList(), [pieces[0]]);
+    expect(tts.spoken.single, '${pieces[1]} ${pieces[2]}', reason: 'nothing is skipped and nothing is said twice');
   });
 
   test('when the natural voice is busy, the phone voice speaks in the reply language', () async {
@@ -304,6 +395,7 @@ void main() {
   });
 
   testWidgets('screen: typing and tapping send shows the KM 360 reply', (tester) async {
+    phoneScreen(tester);
     final orch = FakeOrchestrator([const AIReply(reply: 'For 2 acres of Cotton (Vegetative): Urea 275 kg.')]);
     await tester.pumpWidget(ProviderScope(
       overrides: [
@@ -316,6 +408,7 @@ void main() {
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
     await tester.pumpAndSettle();
+    await scrollToText(tester, 'Crop');
     expect(find.text('Crop'), findsOneWidget); // shortcut tiles before the first question
 
     await openKeyboard(tester);
@@ -329,6 +422,7 @@ void main() {
   });
 
   testWidgets('screen: voice first - mic with keyboard (left) and photo (right) buttons; the text box only when the farmer wants to type', (tester) async {
+    phoneScreen(tester);
     final recorder = FakeRecorder();
     await tester.pumpWidget(ProviderScope(
       overrides: [
@@ -357,7 +451,8 @@ void main() {
         reason: 'the text box is ready to type in');
 
     await tester.tap(find.byKey(const Key('km360_voice')));
-    await tester.pumpAndSettle();
+    // The mic ripples while listening, so wait a moment instead of for stillness.
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('km360_input')), findsNothing, reason: 'the small mic goes back to voice');
     expect(recorder.starts, 1, reason: 'and starts listening in the same tap');
     expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
@@ -367,7 +462,159 @@ void main() {
     expect(iconColor(tester, 'km360_photo'), isNot(keyboardColor), reason: 'so does the photo button');
   });
 
+  testWidgets('screen: Back goes home even when KM 360 was opened directly (link or browser refresh)', (tester) async {
+    phoneScreen(tester);
+    Future<GoRouter> open(String start, {bool pushFromHome = false}) async {
+      final router = GoRouter(initialLocation: start, routes: [
+        GoRoute(path: '/home', builder: (_, __) => const Scaffold(body: Text('HOME'))),
+        GoRoute(path: '/ai-assistant', builder: (_, __) => const AIAssistantScreen()),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ttsProvider.overrideWithValue(FakeTts()),
+          voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+          speechPlayerProvider.overrideWithValue(FakePlayer()),
+          aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
+          photoUploaderProvider.overrideWithValue(FakePhotos()),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      if (pushFromHome) {
+        router.push('/ai-assistant');
+        await tester.pumpAndSettle();
+      }
+      return router;
+    }
+
+    // Opened straight at KM 360: nothing to pop, so Back goes home instead of doing nothing.
+    final direct = await open('/ai-assistant');
+    await tester.tap(find.byKey(const Key('km360_back')));
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsOneWidget);
+    expect(direct.routerDelegate.currentConfiguration.uri.path, '/home');
+
+    // Opened from home: Back returns to it.
+    await tester.pumpWidget(const SizedBox());
+    final pushed = await open('/home', pushFromHome: true);
+    expect(find.byType(AIAssistantScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('km360_back')));
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsOneWidget);
+    expect(find.byType(AIAssistantScreen), findsNothing);
+    expect(pushed.routerDelegate.currentConfiguration.uri.path, '/home');
+  });
+
+  testWidgets('screen: "Hear again" says a KM 360 reply once more', (tester) async {
+    phoneScreen(tester);
+    const reply = 'For 2 acres of Cotton (Vegetative): Urea 275 kg.';
+    final orch = FakeOrchestrator([const AIReply(reply: reply), const AIReply(reply: reply)]);
+    final player = FakePlayer();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(player),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await openKeyboard(tester);
+    await tester.enterText(find.byKey(const Key('km360_input')), 'Fertilizer for cotton?');
+    await tester.tap(find.byKey(const Key('km360_send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('km360_input')), 'And for paddy?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).focusNode!.hasFocus, isTrue,
+        reason: 'after sending with the keyboard, the farmer can type the next answer straight away');
+    final before = player.played.length;
+    await tester.tap(find.byKey(const Key('km360_replay')).last);
+    await tester.pumpAndSettle();
+    expect(player.played.skip(before).map(utf8.decode).toList(), [reply]);
+  });
+
+  testWidgets('screen: a new card is scrolled fully into view, ready to confirm', (tester) async {
+    phoneScreen(tester);
+    final orch = FakeOrchestrator([
+      const AIReply(reply: 'Paddy needs standing water for the first weeks. Keep about five centimetres of water.'),
+      const AIReply(reply: 'Weeding twice, at twenty and forty days, keeps the crop strong and the yield good.'),
+      AIReply(reply: 'I have filled in your request. Please check the card.', actions: [labourCard()]),
+    ]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await openKeyboard(tester);
+    for (final q in ['How much water for paddy?', 'When should I weed?', 'I need 4 workers for weeding tomorrow']) {
+      await tester.enterText(find.byKey(const Key('km360_input')), q);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('km360_action_confirm')).hitTestable(), findsOneWidget,
+        reason: 'the farmer sees the Confirm button without scrolling');
+    final list = tester.state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+    expect(list.position.pixels, closeTo(list.position.maxScrollExtent, 1));
+
+    // Scrolled up to read an earlier answer: the chat is not pulled back down when the screen
+    // changes size (here the farmer switches to the big mic).
+    await tester.drag(find.byType(ListView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    final reading = list.position.pixels;
+    expect(reading, lessThan(list.position.maxScrollExtent - 100));
+    await tester.tap(find.byKey(const Key('km360_voice')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(list.position.pixels, closeTo(reading, 1));
+  });
+
+  testWidgets('screen: the text box stays ready while KM 360 thinks, and nothing typed is lost', (tester) async {
+    phoneScreen(tester);
+    final orch = FakeOrchestrator([const AIReply(reply: 'Which work: weeding, sowing or harvesting?'), const AIReply(reply: 'How many workers?')]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await openKeyboard(tester);
+    orch.gate = Completer<void>();
+    await tester.enterText(find.byKey(const Key('km360_input')), 'I need workers');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump(const Duration(milliseconds: 300)); // KM 360 is still thinking
+    final box = tester.widget<TextField>(find.byKey(const Key('km360_input')));
+    expect(box.focusNode!.hasFocus, isTrue, reason: 'the keyboard stays up while KM 360 thinks');
+
+    await tester.enterText(find.byKey(const Key('km360_input')), 'weeding');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(find.text('weeding'), findsOneWidget, reason: 'sending waits; the typed answer is kept, not thrown away');
+    expect(orch.calls, hasLength(1));
+
+    orch.gate!.complete();
+    orch.gate = null;
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).focusNode!.hasFocus, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(orch.calls.map((c) => c['text']).toList(), ['I need workers', 'weeding']);
+  });
+
   testWidgets('screen: the Crop tile asks the crop model in the app language', (tester) async {
+    phoneScreen(tester);
     final orch = FakeOrchestrator([const AIReply(reply: 'I need a few details first: soil nitrogen…')]);
     await tester.pumpWidget(ProviderScope(
       overrides: [
@@ -380,7 +627,7 @@ void main() {
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Crop'));
+    await scrollToText(tester, 'Crop');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Crop'));
     await tester.pumpAndSettle();
@@ -496,6 +743,7 @@ void main() {
   });
 
   testWidgets('screen: the card shows the request in Telugu and Confirm sends it', (tester) async {
+    phoneScreen(tester);
     final orch = FakeOrchestrator([AIReply(reply: 'కార్డ్ చూడండి.', languageCode: 'te', actions: [labourCard()])]);
     await tester.pumpWidget(ProviderScope(
       overrides: [
@@ -525,6 +773,7 @@ void main() {
   });
 
   testWidgets('screen: an app section card has an Open button', (tester) async {
+    phoneScreen(tester);
     const open = KmAction(id: 'o1', kind: 'open', service: 'MACHINERY', route: '/farm-machinery/list');
     final orch = FakeOrchestrator([const AIReply(reply: 'Two tractors are free near you.', actions: [open])]);
     await tester.pumpWidget(ProviderScope(

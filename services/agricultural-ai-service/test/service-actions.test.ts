@@ -111,6 +111,61 @@ async function main() {
   assert(partial.labourersRequired === 6 && partial.taskType === 'WEEDING' && partial.startDate === 'tomorrow', 'offline: Telugu in English letters works too', partial);
   assert(Object.keys(labourArgsFrom('I need some workers')).length === 0, 'offline: nothing is guessed when the farmer gave no details');
 
+  // ---- With no AI free, the "I need a few details" question is in the farmer's language ----
+  const { NEED_DETAILS } = await import('../src/services/ai/tools/service-actions.js');
+  for (const [name, args] of [['book_labour', {}], ['book_expert_call', {}], ['request_disease_help', {}], ['request_fertilizer_plan', {}],
+    ['sell_crop', {}], ['open_app_section', {}]] as const) {
+    for (const lang of ['te', 'hi', 'kn']) {
+      r = await run(name, args, { ...ctx, languageCode: lang, village: '', district: '', primaryCrop: '' });
+      assert(needsInput(r) && r.farmerMessage.startsWith(NEED_DETAILS[lang].start) && !/[a-z]{3,}/i.test(r.farmerMessage),
+        `${name}: the missing details are asked in ${lang}, with no English left`, r.farmerMessage);
+    }
+  }
+  r = await run('book_labour', {}, { ...ctx, languageCode: 'en' });
+  assert(r.farmerMessage.startsWith('I need a few details first: type of work'), 'an English farmer still gets the English question', r.farmerMessage);
+
+  // ---- The offline engine understands labour requests in Telugu, Hindi and Kannada script ----
+  const { asksForLabour, MockAgronomicProvider, OFFLINE_TEXT } = await import('../src/services/ai/providers/mock.provider.js');
+  const te = labourArgsFrom('రేపు కలుపుకి 4 మంది కూలీలు కావాలి');
+  assert(asksForLabour('రేపు కలుపుకి 4 మంది కూలీలు కావాలి') && te.labourersRequired === 4 && te.taskType === 'WEEDING' && te.startDate === 'tomorrow', 'offline: Telugu script labour request', te);
+  const hi = labourArgsFrom('कल निराई के लिए 5 मजदूर चाहिए');
+  assert(asksForLabour('कल निराई के लिए 5 मजदूर चाहिए') && hi.labourersRequired === 5 && hi.taskType === 'WEEDING' && hi.startDate === 'tomorrow', 'offline: Hindi script labour request', hi);
+  const kn = labourArgsFrom('ನಾಳೆ ಕೊಯ್ಲಿಗೆ 6 ಜನ ಕೂಲಿ ಬೇಕು');
+  assert(asksForLabour('ನಾಳೆ ಕೊಯ್ಲಿಗೆ 6 ಜನ ಕೂಲಿ ಬೇಕು') && kn.labourersRequired === 6 && kn.taskType === 'HARVESTING' && kn.startDate === 'tomorrow', 'offline: Kannada script labour request', kn);
+  assert(labourArgsFrom('पानी निकल गया, आजकल बहुत गर्मी है').startDate === undefined, 'offline: कल / आज inside other Hindi words are not a day');
+
+  // ---- The offline engine follows the conversation (the farmer's own chat, 10 Dec 2026) ----
+  const offline = new MockAgronomicProvider();
+  const tools: any[] = [{ name: 'book_labour' }, { name: 'get_mandi_prices' }, { name: 'get_weather_forecast' }];
+  const ask = async (lang: string, ...turns: string[]) => {
+    const messages = turns.map((content, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content })) as any[];
+    return offline.generateResponse(messages, tools, '', { languageCode: lang });
+  };
+  const needEn = (await run('book_labour', {}, { ...ctx, languageCode: 'en' })).farmerMessage;
+  let o = await ask('en', 'can you show me the labours', needEn, 'weeding');
+  assert(o.toolCalls?.[0]?.name === 'book_labour' && o.toolCalls[0].arguments.taskType === 'WEEDING',
+    'offline: "weeding" after the labour question carries on with the labour request', o);
+  const stillNeed = (await run('book_labour', { taskType: 'WEEDING' }, { ...ctx, languageCode: 'en' })).farmerMessage;
+  o = await ask('en', 'can you show me the labours', needEn, 'weeding', stillNeed, '4 workers tomorrow');
+  assert(JSON.stringify(o.toolCalls?.[0]?.arguments) === JSON.stringify({ taskType: 'WEEDING', labourersRequired: 4, startDate: 'tomorrow' }),
+    'offline: details from every answer are kept together', o.toolCalls?.[0]?.arguments);
+  const needTe = (await run('book_labour', {}, ctx)).farmerMessage;
+  o = await ask('te', 'కూలీలు కావాలి', needTe, 'కలుపు తీయడానికి');
+  assert(o.toolCalls?.[0]?.arguments.taskType === 'WEEDING', 'offline: the same works in Telugu', o);
+  o = await ask('en', 'I need workers', 'I have filled in your request. Please check the card, then say yes or tap Confirm to send it.', 'tomorrow');
+  assert(!o.toolCalls?.length, 'offline: once the card is made, a later "tomorrow" does not start another request', o);
+
+  o = await ask('en', 'paddy');
+  assert(o.content === OFFLINE_TEXT.en.aboutCrop('paddy'), 'offline: a crop on its own gets asked what about it', o.content);
+  o = await ask('te', 'వరి');
+  assert(o.content === OFFLINE_TEXT.te.aboutCrop('వరి'), 'offline: ... in Telugu too', o.content);
+  o = await ask('en', 'hello', OFFLINE_TEXT.en.greeting, 'hmm ok');
+  assert(o.content === OFFLINE_TEXT.en.notUnderstood, 'offline: never the same greeting twice in a row', o.content);
+  o = await ask('en', 'paddy', OFFLINE_TEXT.en.aboutCrop('paddy'), 'paddy');
+  assert(o.content === OFFLINE_TEXT.en.notUnderstood, 'offline: never the same crop question twice in a row', o.content);
+  o = await ask('en', 'hello');
+  assert(o.content === OFFLINE_TEXT.en.greeting, 'offline: the first hello still gets the greeting', o.content);
+
   console.log(`\n📊 Service action tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }

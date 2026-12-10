@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,6 +96,55 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.telugu: 'మీ ప్రశ్న టైప్ చేయండి…',
     AppLanguage.hindi: 'अपना सवाल लिखें…',
     AppLanguage.kannada: 'ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಟೈಪ್ ಮಾಡಿ…',
+  },
+  // Screen labels.
+  'kmSubtitle': {
+    AppLanguage.english: 'Your farming friend',
+    AppLanguage.telugu: 'మీ వ్యవసాయ మిత్రుడు',
+    AppLanguage.hindi: 'आपका खेती का साथी',
+    AppLanguage.kannada: 'ನಿಮ್ಮ ಕೃಷಿ ಮಿತ್ರ',
+  },
+  'askAbout': {
+    AppLanguage.english: 'Ask me about',
+    AppLanguage.telugu: 'వీటి గురించి అడగండి',
+    AppLanguage.hindi: 'इनके बारे में पूछिए',
+    AppLanguage.kannada: 'ಇವುಗಳ ಬಗ್ಗೆ ಕೇಳಿ',
+  },
+  'lblType': {
+    AppLanguage.english: 'Type',
+    AppLanguage.telugu: 'టైప్',
+    AppLanguage.hindi: 'लिखें',
+    AppLanguage.kannada: 'ಟೈಪ್',
+  },
+  'lblPhoto': {
+    AppLanguage.english: 'Photo',
+    AppLanguage.telugu: 'ఫోటో',
+    AppLanguage.hindi: 'फ़ोटो',
+    AppLanguage.kannada: 'ಫೋಟೋ',
+  },
+  'lblSpeak': {
+    AppLanguage.english: 'Speak',
+    AppLanguage.telugu: 'మాట్లాడండి',
+    AppLanguage.hindi: 'बोलिए',
+    AppLanguage.kannada: 'ಮಾತನಾಡಿ',
+  },
+  'lblStop': {
+    AppLanguage.english: 'Stop',
+    AppLanguage.telugu: 'ఆపండి',
+    AppLanguage.hindi: 'रोकें',
+    AppLanguage.kannada: 'ನಿಲ್ಲಿಸಿ',
+  },
+  'hearAgain': {
+    AppLanguage.english: 'Hear again',
+    AppLanguage.telugu: 'మళ్ళీ వినండి',
+    AppLanguage.hindi: 'फिर से सुनें',
+    AppLanguage.kannada: 'ಮತ್ತೆ ಕೇಳಿ',
+  },
+  'askDiseaseHint': {
+    AppLanguage.english: 'Send a leaf photo',
+    AppLanguage.telugu: 'ఆకు ఫోటో పంపండి',
+    AppLanguage.hindi: 'पत्ते की फोटो भेजें',
+    AppLanguage.kannada: 'ಎಲೆಯ ಫೋಟೋ ಕಳುಹಿಸಿ',
   },
   'statusIdle': {
     AppLanguage.english: 'Tap the mic and speak, or type',
@@ -495,10 +545,14 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.kannada: 'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ',
   },
   'actionSent': {
-    AppLanguage.english: 'Done. Your request has been sent, and the Kissan Mithar team will contact you. You can see it under My Requests.',
-    AppLanguage.telugu: 'అయిపోయింది. మీ అభ్యర్థన పంపాను, కిసాన్ మిత్ర బృందం మిమ్మల్ని సంప్రదిస్తుంది. నా అభ్యర్థనలు లో చూడవచ్చు.',
-    AppLanguage.hindi: 'हो गया। आपका अनुरोध भेज दिया है, किसान मित्र की टीम आपसे संपर्क करेगी। आप इसे मेरे अनुरोध में देख सकते हैं।',
-    AppLanguage.kannada: 'ಆಯಿತು. ನಿಮ್ಮ ವಿನಂತಿ ಕಳುಹಿಸಿದ್ದೇನೆ, ಕಿಸಾನ್ ಮಿತ್ರ ತಂಡ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತದೆ. ನನ್ನ ವಿನಂತಿಗಳು ನಲ್ಲಿ ನೋಡಬಹುದು.',
+    AppLanguage.english:
+        'Done. Your request has been sent, and the Kissan Mithar team will contact you. You can see it under My Requests.',
+    AppLanguage.telugu:
+        'అయిపోయింది. మీ అభ్యర్థన పంపాను, కిసాన్ మిత్ర బృందం మిమ్మల్ని సంప్రదిస్తుంది. నా అభ్యర్థనలు లో చూడవచ్చు.',
+    AppLanguage.hindi:
+        'हो गया। आपका अनुरोध भेज दिया है, किसान मित्र की टीम आपसे संपर्क करेगी। आप इसे मेरे अनुरोध में देख सकते हैं।',
+    AppLanguage.kannada:
+        'ಆಯಿತು. ನಿಮ್ಮ ವಿನಂತಿ ಕಳುಹಿಸಿದ್ದೇನೆ, ಕಿಸಾನ್ ಮಿತ್ರ ತಂಡ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತದೆ. ನನ್ನ ವಿನಂತಿಗಳು ನಲ್ಲಿ ನೋಡಬಹುದು.',
   },
   'actionCancelled': {
     AppLanguage.english: 'Okay, I have not sent it. Tell me what to change.',
@@ -507,16 +561,23 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.kannada: 'ಸರಿ, ಕಳುಹಿಸಿಲ್ಲ. ಏನು ಬದಲಿಸಬೇಕು ಹೇಳಿ.',
   },
   'actionFailed': {
-    AppLanguage.english: 'I could not send it right now. Please check your internet and tap Confirm again.',
-    AppLanguage.telugu: 'ఇప్పుడు పంపలేకపోయాను. ఇంటర్నెట్ చూసి మళ్ళీ నిర్ధారించండి నొక్కండి.',
-    AppLanguage.hindi: 'अभी भेज नहीं पाया। इंटरनेट जाँचकर फिर से पक्का करें दबाइए।',
-    AppLanguage.kannada: 'ಈಗ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಮತ್ತೆ ಖಚಿತಪಡಿಸಿ ಒತ್ತಿ.',
+    AppLanguage.english:
+        'I could not send it right now. Please check your internet and tap Confirm again.',
+    AppLanguage.telugu:
+        'ఇప్పుడు పంపలేకపోయాను. ఇంటర్నెట్ చూసి మళ్ళీ నిర్ధారించండి నొక్కండి.',
+    AppLanguage.hindi:
+        'अभी भेज नहीं पाया। इंटरनेट जाँचकर फिर से पक्का करें दबाइए।',
+    AppLanguage.kannada:
+        'ಈಗ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಮತ್ತೆ ಖಚಿತಪಡಿಸಿ ಒತ್ತಿ.',
   },
   'signInToSend': {
-    AppLanguage.english: 'Please sign in to the app first, then I can send this for you.',
-    AppLanguage.telugu: 'ముందు యాప్‌లో లాగిన్ అవ్వండి, తర్వాత నేను ఇది పంపుతాను.',
+    AppLanguage.english:
+        'Please sign in to the app first, then I can send this for you.',
+    AppLanguage.telugu:
+        'ముందు యాప్‌లో లాగిన్ అవ్వండి, తర్వాత నేను ఇది పంపుతాను.',
     AppLanguage.hindi: 'पहले ऐप में लॉग इन कीजिए, फिर मैं इसे भेज दूँगा।',
-    AppLanguage.kannada: 'ಮೊದಲು ಆ್ಯಪ್‌ಗೆ ಲಾಗಿನ್ ಆಗಿ, ನಂತರ ನಾನು ಇದನ್ನು ಕಳುಹಿಸುತ್ತೇನೆ.',
+    AppLanguage.kannada:
+        'ಮೊದಲು ಆ್ಯಪ್‌ಗೆ ಲಾಗಿನ್ ಆಗಿ, ನಂತರ ನಾನು ಇದನ್ನು ಕಳುಹಿಸುತ್ತೇನೆ.',
   },
 };
 
@@ -524,21 +585,109 @@ String aiText(String key, AppLanguage lang) =>
     _aiText[key]?[lang] ?? _aiText[key]?[AppLanguage.english] ?? key;
 
 const _yesWords = {
-  'yes', 'yeah', 'yep', 'ok', 'okay', 'confirm', 'send', 'send it', 'go ahead', 'sure', 'correct', 'right',
-  'haan', 'han', 'haa', 'ha', 'ji', 'haan ji', 'ji haan', 'theek hai', 'thik hai', 'bhej do', 'bhejo',
-  'हाँ', 'हां', 'जी', 'हाँ जी', 'जी हाँ', 'ठीक है', 'भेज दो', 'भेजो', 'सही है',
-  'avunu', 'avnu', 'sare', 'saree', 'pampandi', 'pampu', 'అవును', 'సరే', 'పంపండి', 'పంపు', 'అవునండి', 'సరేనండి',
-  'houdu', 'haudu', 'sari', 'kalisi', 'ಹೌದು', 'ಸರಿ', 'ಕಳುಹಿಸಿ', 'ಹೌದು ಕಳುಹಿಸಿ',
+  'yes',
+  'yeah',
+  'yep',
+  'ok',
+  'okay',
+  'confirm',
+  'send',
+  'send it',
+  'go ahead',
+  'sure',
+  'correct',
+  'right',
+  'haan',
+  'han',
+  'haa',
+  'ha',
+  'ji',
+  'haan ji',
+  'ji haan',
+  'theek hai',
+  'thik hai',
+  'bhej do',
+  'bhejo',
+  'हाँ',
+  'हां',
+  'जी',
+  'हाँ जी',
+  'जी हाँ',
+  'ठीक है',
+  'भेज दो',
+  'भेजो',
+  'सही है',
+  'avunu',
+  'avnu',
+  'sare',
+  'saree',
+  'pampandi',
+  'pampu',
+  'అవును',
+  'సరే',
+  'పంపండి',
+  'పంపు',
+  'అవునండి',
+  'సరేనండి',
+  'houdu',
+  'haudu',
+  'sari',
+  'kalisi',
+  'ಹೌದು',
+  'ಸರಿ',
+  'ಕಳುಹಿಸಿ',
+  'ಹೌದು ಕಳುಹಿಸಿ',
 };
 const _noWords = {
-  'no', 'nope', 'cancel', 'dont', "don't", 'do not', 'stop', 'wait', 'change',
-  'nahi', 'nahin', 'mat', 'mat bhejo', 'नहीं', 'मत', 'मत भेजो', 'रुको', 'बदलो',
-  'vaddu', 'kaadu', 'aagu', 'వద్దు', 'కాదు', 'ఆగు', 'ఆగండి', 'మార్చు',
-  'beda', 'illa', 'ಬೇಡ', 'ಇಲ್ಲ', 'ನಿಲ್ಲಿಸಿ', 'ಬದಲಿಸಿ',
+  'no',
+  'nope',
+  'cancel',
+  'dont',
+  "don't",
+  'do not',
+  'stop',
+  'wait',
+  'change',
+  'nahi',
+  'nahin',
+  'mat',
+  'mat bhejo',
+  'नहीं',
+  'मत',
+  'मत भेजो',
+  'रुको',
+  'बदलो',
+  'vaddu',
+  'kaadu',
+  'aagu',
+  'వద్దు',
+  'కాదు',
+  'ఆగు',
+  'ఆగండి',
+  'మార్చు',
+  'beda',
+  'illa',
+  'ಬೇಡ',
+  'ಇಲ್ಲ',
+  'ನಿಲ್ಲಿಸಿ',
+  'ಬದಲಿಸಿ',
 };
 
 /// Small words that do not change a yes ("yes please", "send it now", "సరే అండి").
-const _fillers = {'it', 'please', 'now', 'do', 'andi', 'అండి', 'జీ', 'जी', 'ji', 'kar', 'करो', 'ಮಾಡಿ'};
+const _fillers = {
+  'it',
+  'please',
+  'now',
+  'do',
+  'andi',
+  'అండి',
+  'జీ',
+  'जी',
+  'ji',
+  'kar',
+  'करो',
+  'ಮಾಡಿ',
+};
 
 /// True for a short "yes, send it", false for "no / change it", null for anything else
 /// (then the message goes to KM 360 as usual, e.g. "make it 6 workers").
@@ -640,7 +789,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   bool _listenAfterSpeaking = false;
 
-  /// Speaks [text] in KM 360's natural voice (from the server); the phone's voice if that fails.
+  /// Speaks [text] in KM 360's natural voice (from the server), sentence by sentence so the farmer
+  /// hears the start sooner; the phone's own voice says whatever the natural voice could not.
   Future<void> _say(
     String text,
     AppLanguage lang, {
@@ -649,28 +799,40 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     final turn = ++_speechTurn;
     _listenAfterSpeaking = listenAfter;
     state = state.copyWith(state: AIAssistantState.aiSpeaking);
-    try {
-      final wav = await _orchestrator.speak(
-        text: text,
-        languageCode: lang.code,
-      );
+    final pieces = speechChunks(text);
+    // Every piece is asked for at once: while one plays, the next is being voiced.
+    final voiced = [
+      for (final piece in pieces)
+        _orchestrator
+            .speak(text: piece, languageCode: lang.code)
+            .then<Uint8List?>((wav) => wav, onError: (_) => null),
+    ];
+    for (var i = 0; i < pieces.length; i++) {
+      final wav = await voiced[i];
       if (!mounted || turn != _speechTurn) return;
+      if (wav == null) {
+        // Natural voice unavailable: the phone's own voice says the rest.
+        try {
+          await _ttsProvider.speak(
+            pieces.sublist(i).join(' '),
+            languageCode: _speechCode(lang),
+          );
+        } catch (_) {
+          _afterSpeaking();
+        }
+        return;
+      }
+      final played = Completer<void>();
       await _player.play(
         wav,
         onDone: () {
-          if (turn == _speechTurn) _afterSpeaking();
+          if (!played.isCompleted) played.complete();
         },
       );
-      return;
-    } catch (_) {
-      // Natural voice unavailable: fall back to the phone's own voice below.
+      await played.future;
+      if (!mounted || turn != _speechTurn) return;
     }
-    if (!mounted || turn != _speechTurn) return;
-    try {
-      await _ttsProvider.speak(text, languageCode: _speechCode(lang));
-    } catch (_) {
-      _afterSpeaking();
-    }
+    _afterSpeaking();
   }
 
   void _afterSpeaking() {
@@ -687,6 +849,14 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _listenAfterSpeaking = false;
     await _player.stop();
     await _ttsProvider.stop();
+  }
+
+  /// Says one of KM 360's earlier replies again (the farmer tapped "Hear again").
+  Future<void> sayAgain(String text) async {
+    if (_busy || text.trim().isEmpty) return;
+    _conversationByVoice = false;
+    await _stopVoice();
+    await _say(text, _talkLanguage, listenAfter: false);
   }
 
   void stopSpeaking() async {
@@ -906,7 +1076,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       if (!mounted) return;
       _setStatus(id, ActionStatus.sent, reference: ref);
       final said = aiText('actionSent', _talkLanguage);
-      _addMessage(AIMessage(text: said, isUser: false, timestamp: DateTime.now()));
+      _addMessage(
+        AIMessage(text: said, isUser: false, timestamp: DateTime.now()),
+      );
       await _say(said, _talkLanguage, listenAfter: false);
     } catch (e) {
       if (!mounted) return;
@@ -931,7 +1103,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     if (card == null || card.actionStatus == ActionStatus.sent) return;
     _setStatus(id, ActionStatus.cancelled);
     final said = aiText('actionCancelled', _talkLanguage);
-    _addMessage(AIMessage(text: said, isUser: false, timestamp: DateTime.now()));
+    _addMessage(
+      AIMessage(text: said, isUser: false, timestamp: DateTime.now()),
+    );
     await _say(said, _talkLanguage, listenAfter: true);
   }
 
@@ -972,6 +1146,49 @@ final voiceRecorderProvider = Provider<VoiceRecorder>(
 final speechPlayerProvider = Provider<SpeechPlayer>(
   (ref) => DeviceSpeechPlayer(),
 );
+
+/// [text] split into at most three pieces to voice one after another, so KM 360 starts talking
+/// sooner. Gemini's voice needs about 5 seconds to start whatever the length, plus a little per
+/// word, so a short first piece is heard while the rest is made. The first piece is the first
+/// sentence, or its first phrase (up to a comma) when the sentence is long; the second is a few
+/// sentences, up to about 120 characters; the third is the rest. Splits only after . ! ? or the
+/// Hindi danda followed by a space, so "2.5 kg" stays whole.
+List<String> speechChunks(String text) {
+  final sentences = text
+      .trim()
+      .split(RegExp(r'(?<=[.!?।])\s+|\n+'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+  if (sentences.isEmpty) return [text.trim()];
+  var first = sentences.removeAt(0);
+  // A single word ("Namaste!", "సరే.") is too short to be worth its own request.
+  while (!first.contains(' ') && sentences.isNotEmpty) {
+    first = '$first ${sentences.removeAt(0)}';
+  }
+  // A long first sentence: its first phrase is said first.
+  if (first.length > 60) {
+    final comma = RegExp(
+      r'[,،]\s+',
+    ).allMatches(first).where((m) => m.start >= 20).firstOrNull;
+    if (comma != null && first.length - comma.end >= 10) {
+      sentences.insert(0, first.substring(comma.end));
+      first = first.substring(0, comma.start + 1);
+    }
+  }
+  if (sentences.isEmpty) return [first];
+  final second = [sentences.removeAt(0)];
+  while (sentences.isNotEmpty &&
+      second.join(' ').length + 1 + sentences.first.length <= 120) {
+    second.add(sentences.removeAt(0));
+  }
+  return [
+    first,
+    second.join(' '),
+    if (sentences.isNotEmpty) sentences.join(' '),
+  ];
+}
+
 final aiOrchestratorProvider = Provider<AIOrchestrator>(
   (ref) => LiveAIOrchestrator(),
 );

@@ -1,6 +1,9 @@
 import { counterAdd, counterGet } from '../../config/redis.js';
 import { logger } from '../../config/logger.js';
 
+/** Voice requests allowed per chat message: one to listen, up to three pieces of the reply, one spare. */
+export const SPEECH_PER_MESSAGE = 5;
+
 /**
  * LLM spend protection. Every chat turn can cost money, so /api/ai/chat is guarded by:
  *   1. a per-minute burst limit per caller          (stops scripts hammering the key)
@@ -111,8 +114,9 @@ export const LlmBudget = {
   },
 
   /**
-   * Voice requests (speech to text, text to speech). Separate, more generous counters than chat
-   * (one chat turn can bring one of each), still under the global daily token ceiling.
+   * Voice requests (speech to text, text to speech). Separate, more generous counters than chat:
+   * one chat turn can bring one listening request and up to three voiced pieces of the reply (the app
+   * voices it sentence by sentence; the same text in total). Still under the global daily token ceiling.
    */
   async checkSpeech(caller: { farmerId: string | null; guestId: string }): Promise<LimitDecision> {
     const limits = readLimits();
@@ -120,13 +124,13 @@ export const LlmBudget = {
     const who = isFarmer ? `f:${caller.farmerId}` : `g:${caller.guestId}`;
     const minute = Math.floor(Date.now() / 60000);
     const burst = await counterAdd(`ai:speech:${who}:${minute}`, 1, 90);
-    if (burst > 3 * (isFarmer ? limits.ratePerMinFarmer : limits.ratePerMinGuest)) {
+    if (burst > SPEECH_PER_MESSAGE * (isFarmer ? limits.ratePerMinFarmer : limits.ratePerMinGuest)) {
       return { ok: false, reason: 'RATE', retryAfterSeconds: 60 - (Math.floor(Date.now() / 1000) % 60) };
     }
     const tomorrow = secondsUntilNextDay();
     const day = dayKey();
     const daily = await counterAdd(`ai:speech:${day}:${who}`, 1, DAY_TTL);
-    if (daily > 3 * (isFarmer ? limits.dailyMessagesFarmer : limits.dailyMessagesGuest)) {
+    if (daily > SPEECH_PER_MESSAGE * (isFarmer ? limits.dailyMessagesFarmer : limits.dailyMessagesGuest)) {
       return { ok: false, reason: 'DAILY_MESSAGES', retryAfterSeconds: tomorrow };
     }
     if ((await counterGet(`ai:tokens:${day}:global`)) >= limits.globalDailyTokens) {

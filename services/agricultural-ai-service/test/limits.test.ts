@@ -153,6 +153,16 @@ async function main() {
 
   server.close();
   redis?.disconnect();
+  // ---- Voice: a chat message may bring one listening request and up to three voiced reply pieces ----
+  reset(); setLimits({ AI_RATE_PER_MIN_FARMER: 2 });
+  const { SPEECH_PER_MESSAGE } = await import('../src/services/ai/limits.service.js');
+  const voiceFarmer = { farmerId: `farmer-voice-${run}`, guestId: 'g' };
+  const voice = [];
+  for (let i = 0; i < 2 * SPEECH_PER_MESSAGE + 1; i++) voice.push(await LlmBudget.checkSpeech(voiceFarmer));
+  assert(SPEECH_PER_MESSAGE >= 4, 'voice: room for one listening request and three reply pieces per message', SPEECH_PER_MESSAGE);
+  assert(voice.slice(0, 2 * SPEECH_PER_MESSAGE).every((d) => d.ok) && !voice.at(-1)!.ok && voice.at(-1)!.reason === 'RATE',
+    'voice: 2 messages a minute allow 10 voice requests; the 11th waits', voice.map((d) => d.ok));
+
   console.log(`\n📊 LLM budget tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }

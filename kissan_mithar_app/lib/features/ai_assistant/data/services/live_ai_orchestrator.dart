@@ -9,6 +9,10 @@ import '../../domain/services/voice_service_interface.dart';
 class LiveAIOrchestrator implements AIOrchestrator {
   final NetworkClient _client;
 
+  /// Recently voiced texts (the greeting, fixed questions): said again at once, at no cost.
+  final _voiced = <String, Uint8List>{};
+  static const _voicedKept = 20;
+
   LiveAIOrchestrator([NetworkClient? client])
     : _client = client ?? NetworkClient();
 
@@ -123,6 +127,9 @@ class LiveAIOrchestrator implements AIOrchestrator {
 
   @override
   Future<Uint8List> speak({required String text, String? languageCode}) async {
+    final key = '${languageCode ?? ''}|$text';
+    final kept = _voiced.remove(key);
+    if (kept != null) return _voiced[key] = kept; // most recently used goes last
     final response = await _client.post(
       '/ai/speak',
       data: {'text': text, 'languageCode': ?languageCode},
@@ -131,6 +138,9 @@ class LiveAIOrchestrator implements AIOrchestrator {
     final audio = data is Map ? data['audioBase64']?.toString() : null;
     if (audio == null || audio.isEmpty)
       throw StateError('KM 360 voice is not available');
-    return base64Decode(audio);
+    final wav = base64Decode(audio);
+    _voiced[key] = wav;
+    if (_voiced.length > _voicedKept) _voiced.remove(_voiced.keys.first);
+    return wav;
   }
 }

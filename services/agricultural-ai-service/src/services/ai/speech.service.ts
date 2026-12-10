@@ -83,6 +83,24 @@ export function speakableText(text: string): string {
   return (end > MAX_SPEAK_CHARS / 2 ? cut.slice(0, end + 1) : cut).trim();
 }
 
+/**
+ * Texts this server voiced recently (the greeting, the fixed questions KM 360 asks): said again at
+ * once and without another paid voice call. Oldest dropped first; only successful audio is kept.
+ */
+const voiced = new Map<string, SpokenAudio>();
+let voicedBytes = 0;
+export const VOICE_CACHE_MAX_BYTES = 40 * 1024 * 1024;
+
+function keepVoiced(key: string, audio: SpokenAudio): void {
+  voiced.set(key, audio);
+  voicedBytes += audio.audioBase64.length;
+  for (const [oldKey, old] of voiced) {
+    if (voicedBytes <= VOICE_CACHE_MAX_BYTES) break;
+    voiced.delete(oldKey);
+    voicedBytes -= old.audioBase64.length;
+  }
+}
+
 export class SpeechService {
   static isAvailable(): { transcribe: boolean; speak: boolean } {
     const gemini = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.length > 5);
@@ -188,6 +206,14 @@ export class SpeechService {
     const left = () => SPEECH_BUDGET_MS - (Date.now() - started);
     const models = [env.GEMINI_TTS_MODEL, env.GEMINI_TTS_FALLBACK_MODEL].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
 
+    const key = `${env.GEMINI_TTS_VOICE}|${VOICE_STYLE}|${spoken}`;
+    const kept = voiced.get(key);
+    if (kept) {
+      voiced.delete(key); // most recently used goes last
+      voiced.set(key, kept);
+      return kept;
+    }
+
     for (const [i, model] of models.entries()) {
       if (left() < MIN_CALL_MS) break;
       try {
@@ -208,7 +234,9 @@ export class SpeechService {
           const rate = Number(/rate=(\d+)/.exec(audio.mimeType || '')?.[1]) || 24000;
           wav = pcmToWav(wav, rate);
         }
-        return { audioBase64: wav.toString('base64'), mimeType: 'audio/wav', model };
+        const result: SpokenAudio = { audioBase64: wav.toString('base64'), mimeType: 'audio/wav', model };
+        keepVoiced(key, result);
+        return result;
       } catch (error: any) {
         logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini voice failed');
         if (error?.response && !isRetryableGeminiError(error)) break;
