@@ -1018,4 +1018,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get orchardLandSizeRequired =>
       'సమర్పించే ముందు దయచేసి మీ భూమి విస్తీర్ణాన్ని ఎంచుకోండి.';
+
+  @override
+  String get offlineTitle => 'ఇంటర్నెట్ కనెక్షన్ లేదు';
+
+  @override
+  String get offlineHint => 'మొబైల్ డేటా లేదా Wi-Fi తనిఖీ చేయండి';
+
+  @override
+  String get backOnline => 'ఇంటర్నెట్ మళ్ళీ వచ్చింది';
 }

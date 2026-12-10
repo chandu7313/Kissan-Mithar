@@ -353,5 +353,8 @@
   "planTryAgain": "Try again",
   "planPlantsNeeded": "Plants Needed",
   "orchardNoRequestYet": "You have not submitted a Crop and Orchard Planning request yet.",
-  "orchardLandSizeRequired": "Please choose your land size before submitting."
+  "orchardLandSizeRequired": "Please choose your land size before submitting.",
+  "offlineTitle": "No internet connection",
+  "offlineHint": "Check your mobile data or Wi-Fi",
+  "backOnline": "Back online"
 }
