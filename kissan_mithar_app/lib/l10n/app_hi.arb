@@ -316,5 +316,8 @@
   "planTryAgain": "फिर कोशिश करें",
   "planPlantsNeeded": "आवश्यक पौधे",
   "orchardNoRequestYet": "आपने अभी तक फसल और बाग योजना का अनुरोध जमा नहीं किया है।",
-  "orchardLandSizeRequired": "जमा करने से पहले कृपया अपनी ज़मीन का आकार चुनें।"
+  "orchardLandSizeRequired": "जमा करने से पहले कृपया अपनी ज़मीन का आकार चुनें।",
+  "offlineTitle": "इंटरनेट कनेक्शन नहीं है",
+  "offlineHint": "मोबाइल डेटा या Wi-Fi जाँचें",
+  "backOnline": "इंटरनेट वापस आ गया"
 }

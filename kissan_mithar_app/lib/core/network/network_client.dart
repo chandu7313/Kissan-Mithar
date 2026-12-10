@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../error/error_handler.dart';
 import '../error/failures.dart';
+import 'connection_status.dart';
 
 class NetworkClient {
   static const String _tokenKey = 'kissan_auth_token';
@@ -44,9 +45,16 @@ class NetworkClient {
           return handler.next(options);
         },
         onResponse: (response, handler) {
+          ConnectionMonitor.requestSucceeded();
           return handler.next(response);
         },
         onError: (DioException error, handler) {
+          if (error.response != null) {
+            ConnectionMonitor.requestSucceeded();
+          } else if (error.type == DioExceptionType.connectionError ||
+              error.type == DioExceptionType.connectionTimeout) {
+            ConnectionMonitor.connectionFailed();
+          }
           if (error.response?.statusCode == 401) {
             debugPrint('[NetworkClient] 401 Unauthorized — clearing token');
             clearAuthToken();

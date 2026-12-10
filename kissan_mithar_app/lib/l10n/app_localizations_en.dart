@@ -1013,4 +1013,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get orchardLandSizeRequired =>
       'Please choose your land size before submitting.';
+
+  @override
+  String get offlineTitle => 'No internet connection';
+
+  @override
+  String get offlineHint => 'Check your mobile data or Wi-Fi';
+
+  @override
+  String get backOnline => 'Back online';
 }

@@ -1013,4 +1013,13 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get orchardLandSizeRequired =>
       'जमा करने से पहले कृपया अपनी ज़मीन का आकार चुनें।';
+
+  @override
+  String get offlineTitle => 'इंटरनेट कनेक्शन नहीं है';
+
+  @override
+  String get offlineHint => 'मोबाइल डेटा या Wi-Fi जाँचें';
+
+  @override
+  String get backOnline => 'इंटरनेट वापस आ गया';
 }

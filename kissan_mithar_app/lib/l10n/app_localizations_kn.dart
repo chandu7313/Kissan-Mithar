@@ -1023,4 +1023,13 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get orchardLandSizeRequired =>
       'ಸಲ್ಲಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಜಮೀನಿನ ಗಾತ್ರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.';
+
+  @override
+  String get offlineTitle => 'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಇಲ್ಲ';
+
+  @override
+  String get offlineHint => 'ಮೊಬೈಲ್ ಡೇಟಾ ಅಥವಾ Wi-Fi ಪರಿಶೀಲಿಸಿ';
+
+  @override
+  String get backOnline => 'ಇಂಟರ್ನೆಟ್ ಮರಳಿ ಬಂದಿದೆ';
 }

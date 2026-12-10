@@ -2007,6 +2007,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please choose your land size before submitting.'**
   String get orchardLandSizeRequired;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your mobile data or Wi-Fi'**
+  String get offlineHint;
+
+  /// No description provided for @backOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Back online'**
+  String get backOnline;
 }
 
 class _AppLocalizationsDelegate
