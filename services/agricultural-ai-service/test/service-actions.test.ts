@@ -28,7 +28,7 @@ async function main() {
     else { console.error(`❌ FAIL: ${name}`, detail ?? ''); failed++; }
   };
   const needsInput = (r: any) => r.status === 'needs_input' && !r.action;
-  const notSentYet = (r: any) => /NOT sent yet/.test(r.summary) && /say yes or tap Confirm/.test(r.farmerMessage);
+  const notSentYet = (r: any) => /NOT sent yet/.test(r.summary) && /Never say it is booked/.test(r.summary) && /కార్డు/.test(r.farmerMessage); // ctx is a Telugu farmer
 
   // ---- Dates are India dates and never in the past ----
   const noon = Date.parse('2026-12-09T06:30:00Z'); // 12:00 in India
@@ -96,6 +96,20 @@ async function main() {
     await run('sell_crop', { productName: 'Paddy', quantity: 50, unit: 'bag' }),
   ];
   assert(samples.every((s) => allowed.includes(s.action?.path)), 'requests only go to the five service endpoints', samples.map((s) => s.action?.path));
+
+  // ---- With no AI free, the card message is in the farmer's own language ----
+  r = await run('book_labour', { taskType: 'WEEDING', labourersRequired: 4, startDate: 'tomorrow' }, { ...ctx, languageCode: 'kn' });
+  assert(/ಕಾರ್ಡ್/.test(r.farmerMessage), 'the offline card message is in Kannada for a Kannada farmer', r.farmerMessage);
+  r = await run('open_app_section', { section: 'WEATHER' }, { ...ctx, languageCode: 'hi' });
+  assert(/खोलें/.test(r.farmerMessage), 'the offline Open message is in Hindi for a Hindi farmer', r.farmerMessage);
+
+  // ---- The offline engine keeps what the farmer already said ----
+  const { labourArgsFrom } = await import('../src/services/ai/providers/mock.provider.js');
+  const parsed = labourArgsFrom('I need 4 workers for weeding tomorrow on my cotton field');
+  assert(parsed.labourersRequired === 4 && parsed.taskType === 'WEEDING' && parsed.startDate === 'tomorrow', 'offline: count, task and day are taken from the message', parsed);
+  const partial = labourArgsFrom('repu kalupu ki 6 coolies kavali');
+  assert(partial.labourersRequired === 6 && partial.taskType === 'WEEDING' && partial.startDate === 'tomorrow', 'offline: Telugu in English letters works too', partial);
+  assert(Object.keys(labourArgsFrom('I need some workers')).length === 0, 'offline: nothing is guessed when the farmer gave no details');
 
   console.log(`\n📊 Service action tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

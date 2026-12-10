@@ -92,82 +92,87 @@ export class SpeechService {
 
   /**
    * Farmer's voice note to text, in the language they spoke (Telugu, Kannada, Hindi or English),
-   * written in that language's own script. Gemini first, then Groq Whisper when Gemini is busy.
+   * written in that language's own script.
+   *
+   * Order: the main Gemini model, then Groq Whisper, then the lighter Gemini model. The lighter model
+   * was seen writing Kannada and Hindi speech in Telugu script, so it is only the last resort.
    */
   static async transcribe(audioBase64: string, mimeType: string, appLanguage?: string): Promise<Transcript> {
     const started = Date.now();
     const left = () => SPEECH_BUDGET_MS - (Date.now() - started);
     const hint = normalizeLanguage(appLanguage);
+    const main = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+    const lite = env.GEMINI_FALLBACK_MODEL;
 
-    if (env.GEMINI_API_KEY) {
-      const models = [env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
-      for (const model of models) {
-        if (left() < MIN_CALL_MS) break;
-        try {
-          const res = await axios.post(`${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`, {
-            contents: [{
-              role: 'user',
-              parts: [
-                { inlineData: { mimeType: mimeType === 'audio/x-wav' ? 'audio/wav' : mimeType, data: audioBase64 } },
-                {
-                  text: 'This is a voice message from an Indian farmer. It may be in Telugu, Kannada, Hindi or English, or a mix. '
-                    + 'Write down exactly what they said, in the language they spoke, using that language\'s own script '
-                    + '(Telugu script for Telugu, Kannada script for Kannada, Devanagari for Hindi). Do not translate, answer or add anything. '
-                    + 'If there is no clear speech, return an empty text. '
-                    + `${hint ? `Their app is set to ${hint}, but trust the audio. ` : ''}`
-                    + 'Reply as JSON: {"text": "...", "language": "te" | "kn" | "hi" | "en"}',
-                },
-              ],
-            }],
-            generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
-          }, { headers: geminiHeaders(), timeout: Math.min(8000, left()) });
+    const attempts: Array<{ name: string; run: () => Promise<Transcript> }> = [];
+    if (env.GEMINI_API_KEY) attempts.push({ name: main, run: () => this.geminiTranscribe(main, audioBase64, mimeType, hint, left()) });
+    if (env.GROQ_API_KEY) attempts.push({ name: env.GROQ_STT_MODEL, run: () => this.groqTranscribe(audioBase64, mimeType, hint, left()) });
+    if (env.GEMINI_API_KEY && lite && lite !== main) attempts.push({ name: lite, run: () => this.geminiTranscribe(lite, audioBase64, mimeType, hint, left()) });
 
-          const raw = (res.data?.candidates?.[0]?.content?.parts || [])
-            .filter((p: any) => p.text && !p.thought).map((p: any) => p.text).join('').trim();
-          let text = raw;
-          let lang: LangCode | undefined;
-          try {
-            const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-            text = String(parsed.text ?? '').trim();
-            lang = normalizeLanguage(parsed.language);
-          } catch { /* plain text answer */ }
-          const detected = IntentService.resolveReplyLanguage(text, lang || hint);
-          // The script of the words beats the model's label; the label beats the app setting.
-          return { text, languageCode: detected.sure ? detected.code : lang || detected.code, provider: 'gemini' };
-        } catch (error: any) {
-          logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini transcription failed');
-          if (!isRetryableGeminiError(error)) break;
-        }
-      }
-    }
-
-    if (env.GROQ_API_KEY && left() >= MIN_CALL_MS) {
+    for (const attempt of attempts) {
+      if (left() < MIN_CALL_MS) break;
       try {
-        const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('ogg') || mimeType.includes('opus') ? 'ogg'
-          : mimeType.includes('webm') ? 'webm' : mimeType.includes('flac') ? 'flac' : mimeType.includes('mpeg') || mimeType.includes('mp3') ? 'mp3' : 'm4a';
-        const form = new FormData();
-        form.append('file', new Blob([Buffer.from(audioBase64, 'base64')], { type: mimeType }), `voice.${ext}`);
-        form.append('model', env.GROQ_STT_MODEL);
-        form.append('response_format', 'verbose_json');
-        form.append('temperature', '0');
-        const res = await fetch(GROQ_STT_URL, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
-          body: form,
-          signal: AbortSignal.timeout(left()),
-        });
-        if (!res.ok) throw Object.assign(new Error(`Groq transcription failed (${res.status})`), { response: { status: res.status } });
-        const data: any = await res.json();
-        const text = String(data?.text || '').trim();
-        const whisperLang = WHISPER_LANGUAGES[String(data?.language || '').toLowerCase()];
-        const detected = IntentService.resolveReplyLanguage(text, whisperLang || hint);
-        return { text, languageCode: detected.sure ? detected.code : whisperLang || detected.code, provider: 'groq' };
+        return await attempt.run();
       } catch (error: any) {
-        logger.warn({ model: env.GROQ_STT_MODEL, ...errInfo(error) }, '[Speech] Groq transcription failed');
+        logger.warn({ model: attempt.name, ...errInfo(error) }, '[Speech] Transcription failed, trying the next');
       }
     }
-
     throw new AppError('Speech recognition is not available right now', 503);
+  }
+
+  private static async geminiTranscribe(model: string, audioBase64: string, mimeType: string, hint: LangCode | undefined, timeLeft: number): Promise<Transcript> {
+    const res = await axios.post(`${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+      contents: [{
+        role: 'user',
+        parts: [
+          { inlineData: { mimeType: mimeType === 'audio/x-wav' ? 'audio/wav' : mimeType, data: audioBase64 } },
+          {
+            text: 'This is a voice message from an Indian farmer. It may be in Telugu, Kannada, Hindi or English, or a mix. '
+              + 'Write down exactly what they said, in the language they spoke, using that language\'s own script '
+              + '(Telugu script for Telugu, Kannada script for Kannada, Devanagari for Hindi). Do not translate, answer or add anything. '
+              + 'If there is no clear speech, return an empty text. '
+              + `${hint ? `Their app is set to ${hint}, but trust the audio. ` : ''}`
+              + 'Reply as JSON: {"text": "...", "language": "te" | "kn" | "hi" | "en"}',
+          },
+        ],
+      }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+    }, { headers: geminiHeaders(), timeout: Math.min(8000, timeLeft) });
+
+    const raw = (res.data?.candidates?.[0]?.content?.parts || [])
+      .filter((p: any) => p.text && !p.thought).map((p: any) => p.text).join('').trim();
+    let text = raw;
+    let lang: LangCode | undefined;
+    try {
+      const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+      text = String(parsed.text ?? '').trim();
+      lang = normalizeLanguage(parsed.language);
+    } catch { /* plain text answer */ }
+    const detected = IntentService.resolveReplyLanguage(text, lang || hint);
+    // The script of the words beats the model's label; the label beats the app setting.
+    return { text, languageCode: detected.sure ? detected.code : lang || detected.code, provider: 'gemini' };
+  }
+
+  private static async groqTranscribe(audioBase64: string, mimeType: string, hint: LangCode | undefined, timeLeft: number): Promise<Transcript> {
+    const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('ogg') || mimeType.includes('opus') ? 'ogg'
+      : mimeType.includes('webm') ? 'webm' : mimeType.includes('flac') ? 'flac' : mimeType.includes('mpeg') || mimeType.includes('mp3') ? 'mp3' : 'm4a';
+    const form = new FormData();
+    form.append('file', new Blob([Buffer.from(audioBase64, 'base64')], { type: mimeType }), `voice.${ext}`);
+    form.append('model', env.GROQ_STT_MODEL);
+    form.append('response_format', 'verbose_json');
+    form.append('temperature', '0');
+    const res = await fetch(GROQ_STT_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      body: form,
+      signal: AbortSignal.timeout(timeLeft),
+    });
+    if (!res.ok) throw Object.assign(new Error(`Groq transcription failed (${res.status})`), { response: { status: res.status } });
+    const data: any = await res.json();
+    const text = String(data?.text || '').trim();
+    const whisperLang = WHISPER_LANGUAGES[String(data?.language || '').toLowerCase()];
+    const detected = IntentService.resolveReplyLanguage(text, whisperLang || hint);
+    return { text, languageCode: detected.sure ? detected.code : whisperLang || detected.code, provider: 'groq' };
   }
 
   /**

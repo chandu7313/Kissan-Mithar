@@ -231,6 +231,59 @@ async function main() {
   assert(Array.isArray(plain.actions) && plain.actions.length === 0, 'a normal answer has no cards');
   (OrchestratorService as any).groqProvider = originalGroq;
 
+  // ---- Never claim a request card that was not made ----
+  const { claimsRequestCard, NO_CARD_MADE } = await import('../src/services/ai/orchestrator.service.js');
+  assert(claimsRequestCard('मैंने कल सुबह कॉल की तैयारी कर दी है। कृपया स्क्रीन पर दिख रहे कार्ड को देखकर पुष्टि कर दीजिए।'), 'a Hindi "check the card and confirm" is a card claim');
+  assert(claimsRequestCard('కార్డు చూసి సరే అని చెప్పండి') && claimsRequestCard('ಕಾರ್ಡ್ ನೋಡಿ ಖಚಿತಪಡಿಸಿ ಒತ್ತಿ') && claimsRequestCard("I've booked a tractor for you"),
+    'Telugu, Kannada and "I\'ve booked" claims are caught');
+  assert(!claimsRequestCard('You can get a Soil Health Card free from your agriculture office. Tap the weather tile for rain.') && !claimsRequestCard('Kisan Credit Card gives you a crop loan; tap Open to apply.')
+    && !claimsRequestCard('మృత్తికా పరీక్ష కోసం ఆరోగ్య కార్డు తీసుకోండి, నొక్కండి') && !claimsRequestCard('किसान क्रेडिट कार्ड के लिए बैंक जाइए, फ़ॉर्म पर हाँ बोलिए'),
+    'talking about a Soil Health Card or Kisan Credit Card is not a claim');
+
+  const claimGroqCalls: any[] = [];
+  let claimGroqScript: any[] = [];
+  (OrchestratorService as any).groqProvider = {
+    name: 'Groq', isAvailable: () => true,
+    generateResponse: async (msgs: any[], tools: any, system?: string) => {
+      claimGroqCalls.push({ msgs, tools, system });
+      const next = claimGroqScript.shift();
+      if (!next) throw new Error('groq busy');
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  };
+  const ask = (message: string, languageCode = 'en') =>
+    OrchestratorService.processMessage({ farmerId: 'guest', message, languageCode, channel: 'APP' } as any);
+
+  script = [{ content: 'मैंने कल सुबह विशेषज्ञ से कॉल की तैयारी कर दी है। कृपया कार्ड देखकर पुष्टि कर दीजिए।' }];
+  claimGroqScript = [
+    { content: '', toolCalls: [{ name: 'book_expert_call', arguments: { topic: 'गेहूं की पत्तियां पीली', date: 'tomorrow', time: 'morning' } }] },
+    { content: 'कल सुबह विशेषज्ञ से फ़ोन पर बात का अनुरोध भर दिया है। कार्ड देखकर हाँ बोलिए।' },
+  ];
+  const claimed = await ask('मुझे कल सुबह विशेषज्ञ से बात करनी है, गेहूं की पत्तियां पीली हो रही हैं');
+  assert(claimed.actions.length === 1 && claimed.actions[0].path === '/consultations',
+    'when Gemini claims a card without making one, Groq is asked and makes the real card', claimed.actions);
+  assert(claimed.reply.includes('हाँ बोलिए'), 'the reply that goes out belongs to the real card', claimed.reply);
+
+  script = [{ content: 'मैंने कॉल तय कर दी है, कृपया कार्ड पर पुष्टि करें।' }];
+  claimGroqScript = [{ content: 'कार्ड देखकर हाँ बोलिए।' }];
+  const noCard = await ask('मुझे कल सुबह विशेषज्ञ से बात करनी है');
+  assert(noCard.actions.length === 0 && noCard.reply === NO_CARD_MADE.hi,
+    'when every AI claims a card it did not make, the farmer is told honestly to say it again', noCard.reply);
+
+  script = [{ content: 'You can get a Soil Health Card free from your agriculture office. Tap the weather tile to see rain.' }];
+  const soil = await ask('how do I get a soil health card?');
+  assert(/Soil Health Card free/.test(soil.reply), 'a normal answer about a Soil Health Card is left alone', soil.reply);
+
+  script = [
+    { content: '', toolCalls: [{ name: 'book_labour', arguments: { taskType: 'WEEDING', labourersRequired: 4 } }] },
+    { content: 'From which day do you need them? Then I will fill in the card for you to confirm.' },
+  ];
+  const askDay = await ask('I need 4 workers for weeding');
+  assert(/From which day/.test(askDay.reply) && askDay.actions.length === 0,
+    'asking for the missing day before making the card is honest and kept', askDay.reply);
+  (OrchestratorService as any).groqProvider = originalGroq;
+
   console.log(`\n📊 Orchestrator tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }

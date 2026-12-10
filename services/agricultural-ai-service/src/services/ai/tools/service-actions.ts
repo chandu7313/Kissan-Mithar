@@ -28,7 +28,20 @@ const CONFIRM_NOTE =
   'It is NOT sent yet. Tell the farmer the main details in one or two sentences and ask them to check the card ' +
   'and say yes or tap Confirm to send it. Never say it is booked, sent or confirmed.';
 
-const READY_FOR_FARMER = 'Please check the details on the card, then say yes or tap Confirm to send it.';
+/** Said when no AI is free to phrase the reply, in the farmer's language. */
+const READY_FOR_FARMER: Record<string, string> = {
+  en: 'I have filled in your request. Please check the card, then say yes or tap Confirm to send it.',
+  te: 'మీ అభ్యర్థన సిద్ధం చేశాను. కార్డు చూసి, సరే అని చెప్పండి లేదా నిర్ధారించండి నొక్కండి.',
+  hi: 'आपका अनुरोध भर दिया है। कार्ड देखकर हाँ बोलिए या पक्का करें दबाइए।',
+  kn: 'ನಿಮ್ಮ ವಿನಂತಿ ಸಿದ್ಧಮಾಡಿದ್ದೇನೆ. ಕಾರ್ಡ್ ನೋಡಿ, ಹೌದು ಎನ್ನಿ ಅಥವಾ ಖಚಿತಪಡಿಸಿ ಒತ್ತಿ.',
+};
+const OPEN_FOR_FARMER: Record<string, string> = {
+  en: 'Tap Open below to go there.',
+  te: 'అక్కడికి వెళ్లడానికి కింద తెరవండి నొక్కండి.',
+  hi: 'वहाँ जाने के लिए नीचे खोलें दबाइए।',
+  kn: 'ಅಲ್ಲಿಗೆ ಹೋಗಲು ಕೆಳಗೆ ತೆರೆಯಿರಿ ಒತ್ತಿ.',
+};
+const inLanguage = (table: Record<string, string>, c?: FarmerContext): string => table[c?.languageCode || 'en'] || table.en;
 
 // ---------------------------------------------------------------- dates (India time)
 
@@ -69,12 +82,12 @@ const placeOf = (c: FarmerContext): string =>
 
 const LANGUAGE_NAMES: Record<string, string> = { te: 'Telugu', kn: 'Kannada', hi: 'Hindi', en: 'English' };
 
-const ready = (action: Omit<ServiceAction, 'id' | 'kind'>, what: string): ToolExecutionResponse => {
+const ready = (action: Omit<ServiceAction, 'id' | 'kind'>, what: string, context: FarmerContext): ToolExecutionResponse => {
   const full: ServiceAction = { id: randomUUID(), kind: 'submit', ...action };
   return {
     summary: `${what} is ready on a card for the farmer to confirm: ${full.details.map((d) => `${d.key} ${d.value}`).join('; ')}. ${CONFIRM_NOTE}`,
     status: 'ok',
-    farmerMessage: READY_FOR_FARMER,
+    farmerMessage: inLanguage(READY_FOR_FARMER, context),
     action: full,
   };
 };
@@ -173,7 +186,8 @@ export const serviceActionTools: AgentTool[] = [
             notes: `Requested by talking to KM 360.${place ? ` Farm: ${place}.` : ''}`,
           },
         },
-        'A labour request'
+        'A labour request',
+        context
       );
     },
   },
@@ -222,7 +236,8 @@ export const serviceActionTools: AgentTool[] = [
             notes: `Booked by talking to KM 360: ${topic}`,
           },
         },
-        'An expert call'
+        'An expert call',
+        context
       );
     },
   },
@@ -271,7 +286,8 @@ export const serviceActionTools: AgentTool[] = [
             notes: 'Sent by talking to KM 360.',
           },
         },
-        'A disease help request'
+        'A disease help request',
+        context
       );
     },
   },
@@ -317,7 +333,8 @@ export const serviceActionTools: AgentTool[] = [
             notes: 'Sent by talking to KM 360.',
           },
         },
-        'A fertilizer plan request'
+        'A fertilizer plan request',
+        context
       );
     },
   },
@@ -373,7 +390,8 @@ export const serviceActionTools: AgentTool[] = [
             notes: 'Listed by talking to KM 360.',
           },
         },
-        'A crop listing'
+        'A crop listing',
+        context
       );
     },
   },
@@ -391,13 +409,13 @@ export const serviceActionTools: AgentTool[] = [
       },
       required: ['section'],
     },
-    execute: async (args: any): Promise<ToolExecutionResponse> => {
+    execute: async (args: any, context: FarmerContext): Promise<ToolExecutionResponse> => {
       const section = present(args.section) ? String(args.section).toUpperCase() : '';
       if (!APP_SECTIONS[section]) return needInputs('Opening the app', ['which part of the app to open']);
       return {
         summary: `A button to open the ${section.toLowerCase().replace(/_/g, ' ')} section is shown under your reply. Tell the farmer to tap Open.`,
         status: 'ok',
-        farmerMessage: 'Tap Open below to go there.',
+        farmerMessage: inLanguage(OPEN_FOR_FARMER, context),
         action: openSection(section),
       };
     },
