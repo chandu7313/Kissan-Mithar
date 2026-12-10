@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:dio/dio.dart' show Options;
 import '../../../../core/network/network_client.dart';
 import '../../domain/services/voice_service_interface.dart';
 
@@ -130,9 +131,12 @@ class LiveAIOrchestrator implements AIOrchestrator {
     final key = '${languageCode ?? ''}|$text';
     final kept = _voiced.remove(key);
     if (kept != null) return _voiced[key] = kept; // most recently used goes last
+    // No retries: the server already tried both voice models, and every second of waiting is
+    // silence before the phone's own voice takes over.
     final response = await _client.post(
       '/ai/speak',
       data: {'text': text, 'languageCode': ?languageCode},
+      options: Options(extra: {NetworkClient.noRetry: true}),
     );
     final data = response.data is Map ? response.data['data'] : null;
     final audio = data is Map ? data['audioBase64']?.toString() : null;

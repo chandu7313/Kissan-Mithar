@@ -16,7 +16,7 @@ async function main() {
   const { IntentService } = await import('../src/services/ai/intent.service.js');
   const { toSpokenText } = await import('../src/services/ai/spoken-text.js');
   const { GroqProvider, GROQ_CHAT_URL } = await import('../src/services/ai/providers/groq.provider.js');
-  const { SpeechService, findAudio, pcmToWav, speakableText, MAX_SPEAK_CHARS, GROQ_STT_URL } = await import('../src/services/ai/speech.service.js');
+  const { SpeechService, findAudio, pcmToWav, speakableText, MAX_SPEAK_CHARS, GROQ_STT_URL, retryAfterMs, MAX_REST_MS } = await import('../src/services/ai/speech.service.js');
   const { agentTools } = await import('../src/services/ai/tools/registry.js');
   const { logger } = await import('../src/config/logger.js');
   (logger as any).warn = () => {};
@@ -164,6 +164,20 @@ async function main() {
   respond = () => ({ steps: [{ content: [{ type: 'audio', data: pcmToWav(pcm).toString('base64'), mime_type: 'audio/wav' }] }] });
   await SpeechService.speak('Hello.');
   assert(posts.length === 1, 'speak: a failure is not remembered; the next try asks the voice again', posts.length);
+
+  // Daily limit reached: both voice models are left alone, so the app's phone voice starts at once.
+  const limit = (model: string) => Object.assign(new Error('status 429'), { response: { status: 429, data: { error: { message: `Rate limit exceeded for model ${model} (limit: 10 requests per day on Free Tier). Please retry in 14h35m57s or upgrade your tier.` } } } });
+  posts.length = 0;
+  respond = (c) => { throw limit(c.body.model); };
+  let limitErr: any;
+  try { await SpeechService.speak('Water the paddy today.'); } catch (e) { limitErr = e; }
+  assert(limitErr?.statusCode === 503 && posts.length === 2, 'speak: both voice models at their limit -> 503', posts.length);
+  posts.length = 0;
+  let restErr: any;
+  try { await SpeechService.speak('Spray in the evening.'); } catch (e) { restErr = e; }
+  assert(restErr?.statusCode === 503 && posts.length === 0, 'speak: models at their limit are not asked again for the next sentence', posts.length);
+  assert(retryAfterMs(limit('x')) === MAX_REST_MS && retryAfterMs({ response: { data: { error: { details: [{ retryDelay: '52s' }] } } } }) === 52000 && retryAfterMs({}) === 60000,
+    'speak: the wait Gemini asks for is used, capped at 10 minutes');
 
   console.log(`\n📊 Voice and language tests: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
