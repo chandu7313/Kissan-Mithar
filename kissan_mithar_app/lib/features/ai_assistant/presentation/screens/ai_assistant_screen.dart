@@ -331,8 +331,24 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                             ),
                           ),
                         ),
-                        // Same width as the keyboard button, so the mic stays in the middle.
-                        const SizedBox(width: 28 + 52),
+                        const SizedBox(width: 28),
+                        Material(
+                          color: AppColors.background,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            key: const Key('km360_photo'),
+                            tooltip: 'Leaf photo',
+                            iconSize: 28,
+                            padding: const EdgeInsets.all(12),
+                            onPressed: isProcessing || isListening
+                                ? null
+                                : _pickPhoto,
+                            icon: const Icon(
+                              Icons.add_a_photo_rounded,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                 ],

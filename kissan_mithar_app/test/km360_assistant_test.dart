@@ -321,7 +321,7 @@ void main() {
     expect(find.text('Crop'), findsNothing);
   });
 
-  testWidgets('screen: voice first - only the mic and a keyboard button until the farmer wants to type', (tester) async {
+  testWidgets('screen: voice first - mic with keyboard (left) and photo (right) buttons; the text box only when the farmer wants to type', (tester) async {
     final recorder = FakeRecorder();
     await tester.pumpWidget(ProviderScope(
       overrides: [
@@ -335,11 +335,12 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('km360_input')), findsNothing);
-    expect(find.byKey(const Key('km360_photo')), findsNothing);
     expect(find.byKey(const Key('km360_keyboard')), findsOneWidget);
+    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
     expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
-    expect(tester.getCenter(find.byKey(const Key('km360_keyboard'))).dx,
-        lessThan(tester.getCenter(find.byIcon(Icons.mic_rounded)).dx), reason: 'the keyboard button sits left of the mic');
+    final micX = tester.getCenter(find.byIcon(Icons.mic_rounded)).dx;
+    expect(tester.getCenter(find.byKey(const Key('km360_keyboard'))).dx, lessThan(micX), reason: 'keyboard button left of the mic');
+    expect(tester.getCenter(find.byKey(const Key('km360_photo'))).dx, greaterThan(micX), reason: 'photo button right of the mic');
 
     await openKeyboard(tester);
     expect(find.byKey(const Key('km360_input')), findsOneWidget);
