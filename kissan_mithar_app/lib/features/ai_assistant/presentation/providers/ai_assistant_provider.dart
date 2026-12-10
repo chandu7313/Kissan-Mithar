@@ -140,6 +140,12 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.hindi: 'फिर से सुनें',
     AppLanguage.kannada: 'ಮತ್ತೆ ಕೇಳಿ',
   },
+  'askDiseaseHint': {
+    AppLanguage.english: 'Send a leaf photo',
+    AppLanguage.telugu: 'ఆకు ఫోటో పంపండి',
+    AppLanguage.hindi: 'पत्ते की फोटो भेजें',
+    AppLanguage.kannada: 'ಎಲೆಯ ಫೋಟೋ ಕಳುಹಿಸಿ',
+  },
   'statusIdle': {
     AppLanguage.english: 'Tap the mic and speak, or type',
     AppLanguage.telugu: 'మైక్ నొక్కి మాట్లాడండి, లేదా టైప్ చేయండి',
