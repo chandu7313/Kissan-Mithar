@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../domain/services/voice_service_interface.dart';
@@ -58,6 +60,7 @@ class LocalTTSProvider implements TTSProvider {
 
 /// Records the farmer's voice as a small AAC file (quick to upload on a village connection) and stops
 /// by itself once they pause after speaking, or if they never start.
+/// In a browser there is no file to write to, so it records a WAV in memory instead.
 class DeviceVoiceRecorder implements VoiceRecorder {
   final AudioRecorder _recorder = AudioRecorder();
   StreamSubscription<Amplitude>? _levels;
@@ -81,18 +84,30 @@ class DeviceVoiceRecorder implements VoiceRecorder {
   Future<bool> start({required void Function() onAutoStop}) async {
     try {
       if (!await _recorder.hasPermission()) return false;
-      final dir = await getTemporaryDirectory();
-      _path =
-          '${dir.path}/km360_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.aacLc,
-          sampleRate: 16000,
-          numChannels: 1,
-          bitRate: 48000,
-        ),
-        path: _path!,
-      );
+      if (kIsWeb) {
+        _path = null;
+        await _recorder.start(
+          const RecordConfig(
+            encoder: AudioEncoder.wav,
+            sampleRate: 16000,
+            numChannels: 1,
+          ),
+          path: '',
+        );
+      } else {
+        final dir = await getTemporaryDirectory();
+        _path =
+            '${dir.path}/km360_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _recorder.start(
+          const RecordConfig(
+            encoder: AudioEncoder.aacLc,
+            sampleRate: 16000,
+            numChannels: 1,
+            bitRate: 48000,
+          ),
+          path: _path!,
+        );
+      }
       _recording = true;
       _heardSpeech = false;
       _startedAt = DateTime.now();
@@ -142,7 +157,14 @@ class DeviceVoiceRecorder implements VoiceRecorder {
     await _halt();
     try {
       final path = await _recorder.stop() ?? _path;
-      if (path == null || !_heardSpeech) return null;
+      if (path == null || path.isEmpty || !_heardSpeech) return null;
+      if (kIsWeb) {
+        // The browser hands back an in-memory link to the WAV.
+        final bytes = (await http.get(Uri.parse(path))).bodyBytes;
+        // Under ~0.3 s of 16 kHz WAV is a tap, not a question.
+        if (bytes.length < 10000) return null;
+        return RecordedAudio(bytes, 'audio/wav');
+      }
       final file = File(path);
       final bytes = await file.readAsBytes();
       unawaited(file.delete().catchError((_) => file));
@@ -181,13 +203,20 @@ class DeviceSpeechPlayer implements SpeechPlayer {
   @override
   Future<void> play(Uint8List wav, {required void Function() onDone}) async {
     await stop();
-    // A file plays the same on Android and iOS; in-memory bytes are not supported everywhere.
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/km360_reply.wav');
-    await file.writeAsBytes(wav, flush: true);
+    final Source source;
+    if (kIsWeb) {
+      // A browser has no files; it plays the bytes directly.
+      source = BytesSource(wav, mimeType: 'audio/wav');
+    } else {
+      // A file plays the same on Android and iOS; in-memory bytes are not supported everywhere.
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/km360_reply.wav');
+      await file.writeAsBytes(wav, flush: true);
+      source = DeviceFileSource(file.path, mimeType: 'audio/wav');
+    }
     _onDone = onDone;
     _done = _player.onPlayerComplete.listen((_) => _finish());
-    await _player.play(DeviceFileSource(file.path, mimeType: 'audio/wav'));
+    await _player.play(source);
   }
 
   @override
