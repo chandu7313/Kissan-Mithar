@@ -27,6 +27,10 @@ class LocalTTSProvider implements TTSProvider {
         _onCompletion!();
       }
     });
+    // A voice that fails or is cut off also ends the speaking; otherwise KM 360 stays on
+    // "Speaking… tap to stop" (seen in Chrome when the browser has no voice for the language).
+    _flutterTts.setErrorHandler((_) => _onCompletion?.call());
+    _flutterTts.setCancelHandler(() => _onCompletion?.call());
   }
 
   @override

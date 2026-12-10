@@ -97,6 +97,49 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.hindi: 'अपना सवाल लिखें…',
     AppLanguage.kannada: 'ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಟೈಪ್ ಮಾಡಿ…',
   },
+  // Screen labels.
+  'kmSubtitle': {
+    AppLanguage.english: 'Your farming friend',
+    AppLanguage.telugu: 'మీ వ్యవసాయ మిత్రుడు',
+    AppLanguage.hindi: 'आपका खेती का साथी',
+    AppLanguage.kannada: 'ನಿಮ್ಮ ಕೃಷಿ ಮಿತ್ರ',
+  },
+  'askAbout': {
+    AppLanguage.english: 'Ask me about',
+    AppLanguage.telugu: 'వీటి గురించి అడగండి',
+    AppLanguage.hindi: 'इनके बारे में पूछिए',
+    AppLanguage.kannada: 'ಇವುಗಳ ಬಗ್ಗೆ ಕೇಳಿ',
+  },
+  'lblType': {
+    AppLanguage.english: 'Type',
+    AppLanguage.telugu: 'టైప్',
+    AppLanguage.hindi: 'लिखें',
+    AppLanguage.kannada: 'ಟೈಪ್',
+  },
+  'lblPhoto': {
+    AppLanguage.english: 'Photo',
+    AppLanguage.telugu: 'ఫోటో',
+    AppLanguage.hindi: 'फ़ोटो',
+    AppLanguage.kannada: 'ಫೋಟೋ',
+  },
+  'lblSpeak': {
+    AppLanguage.english: 'Speak',
+    AppLanguage.telugu: 'మాట్లాడండి',
+    AppLanguage.hindi: 'बोलिए',
+    AppLanguage.kannada: 'ಮಾತನಾಡಿ',
+  },
+  'lblStop': {
+    AppLanguage.english: 'Stop',
+    AppLanguage.telugu: 'ఆపండి',
+    AppLanguage.hindi: 'रोकें',
+    AppLanguage.kannada: 'ನಿಲ್ಲಿಸಿ',
+  },
+  'hearAgain': {
+    AppLanguage.english: 'Hear again',
+    AppLanguage.telugu: 'మళ్ళీ వినండి',
+    AppLanguage.hindi: 'फिर से सुनें',
+    AppLanguage.kannada: 'ಮತ್ತೆ ಕೇಳಿ',
+  },
   'statusIdle': {
     AppLanguage.english: 'Tap the mic and speak, or type',
     AppLanguage.telugu: 'మైక్ నొక్కి మాట్లాడండి, లేదా టైప్ చేయండి',
@@ -701,6 +744,14 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _listenAfterSpeaking = false;
     await _player.stop();
     await _ttsProvider.stop();
+  }
+
+  /// Says one of KM 360's earlier replies again (the farmer tapped "Hear again").
+  Future<void> sayAgain(String text) async {
+    if (_busy || text.trim().isEmpty) return;
+    _conversationByVoice = false;
+    await _stopVoice();
+    await _say(text, _talkLanguage, listenAfter: false);
   }
 
   void stopSpeaking() async {
