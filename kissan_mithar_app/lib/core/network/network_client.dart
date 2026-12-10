@@ -111,8 +111,13 @@ class NetworkClient {
   /// Returns the current auth token
   String? get authToken => _authToken;
 
+  /// Put `{NetworkClient.noRetry: true}` in a request's `Options.extra` to fail at once.
+  static const noRetry = 'noRetry';
+
   /// Determines if a request should be retried based on the error
   bool _shouldRetry(DioException error) {
+    // A caller with its own fallback (KM 360's voice -> the phone's voice) asks for no retries.
+    if (error.requestOptions.extra[noRetry] == true) return false;
     // Retry on connection timeout, receive timeout, or connection errors
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout ||

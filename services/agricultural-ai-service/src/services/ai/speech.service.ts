@@ -88,6 +88,24 @@ export function speakableText(text: string): string {
  * once and without another paid voice call. Oldest dropped first; only successful audio is kept.
  */
 const voiced = new Map<string, SpokenAudio>();
+
+/**
+ * Voice models that said "too many requests" (e.g. the free plan's daily limit), and until when
+ * they are left alone. Asking again for every sentence would only add a wasted second before the
+ * app falls back to the phone's own voice. Capped, so a raised limit is picked up soon.
+ */
+const resting = new Map<string, number>();
+export const MAX_REST_MS = 10 * 60 * 1000;
+
+/** How long Gemini asked us to wait: "retry in 14h35m57s", or RetryInfo's retryDelay "52s". */
+export function retryAfterMs(error: any): number {
+  const info = error?.response?.data?.error;
+  const delay = (info?.details || []).find((d: any) => typeof d?.retryDelay === 'string')?.retryDelay;
+  const text = delay || /retry in ([\dhms.]+)/i.exec(info?.message || '')?.[1] || '';
+  let ms = 0;
+  for (const [, n, unit] of text.matchAll(/([\d.]+)([hms])/g)) ms += Number(n) * { h: 3600000, m: 60000, s: 1000 }[unit as 'h' | 'm' | 's'];
+  return Math.min(ms || 60000, MAX_REST_MS);
+}
 let voicedBytes = 0;
 export const VOICE_CACHE_MAX_BYTES = 40 * 1024 * 1024;
 
@@ -216,6 +234,7 @@ export class SpeechService {
 
     for (const [i, model] of models.entries()) {
       if (left() < MIN_CALL_MS) break;
+      if ((resting.get(model) ?? 0) > Date.now()) continue;
       try {
         const res = await axios.post(`${GEMINI_BASE}/interactions`, {
           model,
@@ -239,6 +258,7 @@ export class SpeechService {
         return result;
       } catch (error: any) {
         logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini voice failed');
+        if (error?.response?.status === 429) resting.set(model, Date.now() + retryAfterMs(error));
         if (error?.response && !isRetryableGeminiError(error)) break;
       }
     }
