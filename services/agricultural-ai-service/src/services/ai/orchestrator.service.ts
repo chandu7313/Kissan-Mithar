@@ -1,7 +1,7 @@
 import { prisma } from '../../config/db.js';
 import { ChatRequestDto, ChatResponseDto, LLMMessage, ServiceAction, UICard } from './types.js';
 import { ContextService } from './context.service.js';
-import { IntentService, LANGUAGE_NAMES, LANGUAGE_SCRIPTS } from './intent.service.js';
+import { IntentService, LANGUAGE_NAMES, LANGUAGE_SCRIPTS, LangCode } from './intent.service.js';
 import { GeminiProvider, MIN_CALL_MS } from './providers/gemini.provider.js';
 import { MockAgronomicProvider } from './providers/mock.provider.js';
 import { GroqProvider } from './providers/groq.provider.js';
@@ -33,6 +33,30 @@ export function claimsRequestCard(text: string): boolean {
   const confirm = /confirm|say yes|tap|కన్ఫర్మ్|నిర్ధారించ|సరే అని|నొక్క|पुष्टि|कन्फ़र्म|कन्फर्म|पक्का|हाँ बोल|दबा|ಖಚಿತ|ಕನ್ಫರ್ಮ್|ಹೌದು ಎನ್ನಿ|ಒತ್ತಿ/.test(t);
   const booked = /\b(i have|i've) (booked|arranged|scheduled|set up|prepared|filled in)\b/.test(t);
   return (card && confirm) || booked;
+}
+
+/** Letters of Indian scripts KM 360 never writes: Bengali, Gurmukhi, Gujarati, Odia, Tamil, Malayalam, Sinhala. */
+const STRANGE_SCRIPT = /[\u0980-\u0BFF\u0D00-\u0DFF]/g;
+const OUR_SCRIPTS: Record<Exclude<LangCode, 'en'>, RegExp> = { te: /[\u0C00-\u0C7F]/g, kn: /[\u0C80-\u0CFF]/g, hi: /[\u0900-\u097F]/g };
+
+/**
+ * What is wrong with how a reply is written, or '' when nothing is. Seen live: a reply to Telugu typed
+ * in English letters came back mostly in English letters, with Tamil and Malayalam letters mixed in.
+ * - letters from a script KM 360 never uses (any reply);
+ * - for Telugu, Kannada or Hindi: letters of one of the other two, or far more English letters than
+ *   its own (a few English words such as DAP or Wi-Fi are fine).
+ */
+export function scriptProblem(text: string, languageCode: LangCode): string {
+  const count = (re: RegExp) => (text.match(re) || []).length;
+  if (count(STRANGE_SCRIPT)) return 'letters from another script';
+  if (languageCode === 'en') return '';
+  const own = count(OUR_SCRIPTS[languageCode]);
+  const others = (Object.keys(OUR_SCRIPTS) as Array<keyof typeof OUR_SCRIPTS>)
+    .filter((l) => l !== languageCode)
+    .reduce((n, l) => n + count(OUR_SCRIPTS[l]), 0);
+  if (others) return 'letters from another of our scripts';
+  if (count(/[A-Za-z]/g) > own * 2) return 'written in English letters';
+  return '';
 }
 
 /** Said instead of a reply that claimed a request it never made. */
@@ -143,8 +167,8 @@ export class OrchestratorService {
     const todayLine = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ` (${indiaDate()})`;
     const realName = context.name && !/^(farmer|guest)$/i.test(context.name.trim()) ? context.name.trim() : '';
     const languageRule = language.sure
-      ? `The farmer is talking in ${languageName}. Reply only in ${languageName}, written in ${LANGUAGE_SCRIPTS[languageCode]}, even if earlier messages were in another language.`
-      : `Reply in the language the farmer is using (Telugu, Kannada, Hindi or English). If you cannot tell, use ${languageName}. Write Telugu, Kannada and Hindi in their own script, even if the farmer typed them in English letters.`;
+      ? `The farmer is talking in ${languageName}. Reply only in ${languageName}, written in ${LANGUAGE_SCRIPTS[languageCode]}, even if earlier messages were in another language. Never mix in letters from any other script.`
+      : `Reply in the language the farmer is using (Telugu, Kannada, Hindi or English). If you cannot tell, use ${languageName}. Write Telugu, Kannada and Hindi in their own script, even if the farmer typed them in English letters, and never mix in letters from any other script.`;
     const systemPrompt = `You are KM 360, the farming helper of Kissan Mithar. You talk like a kind, experienced agriculture officer from the farmer's own area, speaking with them on the phone: warm, patient and respectful.
 
 Farmer profile (use it naturally, do not recite it):
@@ -226,9 +250,12 @@ Safety (always):
       }]);
     } else {
       let first = await askLlms(messages, agentTools, llms);
-      if (first && !first.result.toolCalls?.length && claimsRequestCard(first.result.content)) {
-        // It said a request is ready without making one. Ask the next AI instead of passing that on.
-        logger.warn({ provider: first.provider.name }, '[Orchestrator] Reply claimed a request card without calling a tool');
+      const problem = first && !first.result.toolCalls?.length
+        ? (claimsRequestCard(first.result.content) ? 'claimed a request card without calling a tool' : scriptProblem(first.result.content, languageCode))
+        : '';
+      if (first && problem) {
+        // Ask the next AI instead of passing a false or garbled reply on.
+        logger.warn({ provider: first.provider.name, problem }, '[Orchestrator] Reply was not usable, asking the next AI');
         const retry = await askLlms(messages, agentTools, llms.filter((p) => p !== first!.provider));
         if (retry) first = retry;
       }
@@ -274,16 +301,19 @@ Safety (always):
         .join('\n');
       // If every AI just failed (busy), do not spend the farmer's time asking them again.
       const order = answeredBy ? [answeredBy, ...llms.filter((p) => p !== answeredBy)] : [];
-      const second = timeLeft() >= OrchestratorService.SECOND_PASS_MIN_MS
-        ? await askLlms(
-          this.withCurrentMessage(
-            history,
-            `${message || '(The farmer sent a leaf photo.)'}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Reply to the farmer now in ${languageName}, as plain spoken sentences. Do not call tools.]\n${resultsBlock}`
-          ),
-          undefined,
-          order
-        )
+      const composeMessages = this.withCurrentMessage(
+        history,
+        `${message || '(The farmer sent a leaf photo.)'}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Reply to the farmer now in ${languageName}, as plain spoken sentences. Do not call tools.]\n${resultsBlock}`
+      );
+      let second = timeLeft() >= OrchestratorService.SECOND_PASS_MIN_MS
+        ? await askLlms(composeMessages, undefined, order)
         : undefined;
+      const problem = second?.result.content ? scriptProblem(second.result.content, languageCode) : '';
+      if (second && problem) {
+        logger.warn({ provider: second.provider.name, problem }, '[Orchestrator] Reply was not usable, asking the next AI');
+        const retry = await askLlms(composeMessages, undefined, order.filter((p) => p !== second!.provider));
+        if (retry?.result.content) second = retry;
+      }
       if (second?.result.content) {
         reply = second.result.content;
         tokensThisTurn += second.result.tokensUsed || 0;
@@ -296,6 +326,11 @@ Safety (always):
     if (!serviceToolRan && claimsRequestCard(reply)) {
       // Never tell the farmer a request is waiting for them when there is none.
       reply = NO_CARD_MADE[languageCode] || NO_CARD_MADE.en;
+    }
+    if (reply.match(STRANGE_SCRIPT)) {
+      // Every AI got it wrong: drop letters no farmer here reads and the voice cannot say.
+      logger.warn('[Orchestrator] Reply still had letters from another script; removed them');
+      reply = reply.replace(STRANGE_SCRIPT, '').replace(/[ \t]{2,}/g, ' ');
     }
     reply = toSpokenText(reply);
 

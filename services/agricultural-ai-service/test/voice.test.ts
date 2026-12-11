@@ -75,8 +75,8 @@ async function main() {
     a.defaults.adapter = async () => { throw new Error('network blocked in test'); };
   }
   const fetches: Array<{ url: string; init: any }> = [];
-  let fetchRespond: () => any = () => ({ ok: true, json: async () => ({}) });
-  (globalThis as any).fetch = async (url: string, init: any) => { fetches.push({ url, init }); return fetchRespond(); };
+  let fetchRespond: (init?: any) => any = () => ({ ok: true, json: async () => ({}) });
+  (globalThis as any).fetch = async (url: string, init: any) => { fetches.push({ url, init }); return fetchRespond(init); };
   const httpError = (status: number) => Object.assign(new Error(`status ${status}`), { response: { status, data: { error: { message: 'x' } } } });
 
   // ---- 3. Groq provider ----
@@ -123,6 +123,37 @@ async function main() {
   const f = fetches.at(-1)!;
   assert(t3.provider === 'groq' && t3.languageCode === 'hi' && t3.text.startsWith('मेरे'), 'transcribe: Gemini busy -> Groq Whisper, Hindi detected', t3);
   assert(f.url === GROQ_STT_URL && f.init.headers.Authorization.startsWith('Bearer ') && (f.init.body as FormData).get('model') === 'whisper-large-v3', 'transcribe: Groq gets the audio as a form with the Whisper model');
+
+  // Whisper guessed a language KM 360 does not speak (live: a short Kannada clip came back as Punjabi).
+  const whisper = (text: string, language: string, avg_logprob?: number) =>
+    ({ ok: true, json: async () => ({ text, language, segments: avg_logprob === undefined ? [] : [{ avg_logprob }, { avg_logprob }] }) });
+  const asked = (init: any) => (init.body as FormData).get('language');
+  fetches.length = 0;
+  fetchRespond = (init) => ({
+    null: whisper('ਨੀਮਾ ਟੋਮੇਟੋ ਗੀਡਗਲੁ', 'punjabi', -0.2),
+    te: whisper('నిమ్మ టొమేటో గిడగళిగె', 'telugu', -0.9),
+    kn: whisper('ನಿಮ್ಮ ಟೊಮೇಟೊ ಗಿಡಗಳಿಗೆ ನೀರು ಹಾಕಿ', 'kannada', -0.3),
+    hi: whisper('nimma tomato gidagalige', 'hindi', -0.1), // surest, but not in Hindi script: not used
+  } as any)[String(asked(init))];
+  const t4 = await SpeechService.transcribe('AAAA'.repeat(40), 'audio/wav', 'en');
+  assert(t4.provider === 'groq' && t4.languageCode === 'kn' && t4.text.startsWith('ನಿಮ್ಮ'),
+    'transcribe: Whisper guessed Punjabi -> asked again in te/kn/hi, the surest answer in its own script wins (Kannada)', t4);
+  assert(fetches.length === 4 && asked(fetches[0].init) === null && ['te', 'kn', 'hi'].every((l) => fetches.slice(1).some((f) => asked(f.init) === l)),
+    'transcribe: one free guess, then one call per language (not English)', fetches.map((f) => asked(f.init)));
+
+  fetches.length = 0;
+  fetchRespond = (init) => ({ ok: true, json: async () => ({ text: 'ನಮಸ್ಕಾರ', language: asked(init) ? 'kannada' : 'punjabi', segments: [] }) });
+  respond = (c) => (c.url.includes('gemini-3.8-flash:') ? httpError(429) : { candidates: [{ content: { parts: [{ text: '{"text":"ನಮಸ್ಕಾರ ಅಣ್ಣ","language":"kn"}' }] } }] });
+  posts.length = 0;
+  const t5 = await SpeechService.transcribe('AAAA'.repeat(40), 'audio/wav', 'en');
+  assert(t5.provider === 'gemini' && t5.text === 'ನಮಸ್ಕಾರ ಅಣ್ಣ' && posts.some((p) => p.url.includes('gemini-3.5-flash-lite')),
+    'transcribe: Whisper cannot say how sure it is -> no guessing, the lighter Gemini model listens instead', { t5, urls: posts.map((p) => p.url) });
+
+  fetchRespond = () => ({ ok: true, json: async () => ({ text: 'Water the paddy early', language: 'english', segments: [{ avg_logprob: -0.2 }] }) });
+  fetches.length = 0;
+  respond = () => httpError(503);
+  const t6 = await SpeechService.transcribe('AAAA'.repeat(40), 'audio/wav', 'te');
+  assert(t6.languageCode === 'en' && fetches.length === 1, 'transcribe: Whisper heard one of our languages -> one call only', { t6, calls: fetches.length });
 
   fetchRespond = () => ({ ok: false, status: 503, json: async () => ({}) });
   let threw: any;
