@@ -178,9 +178,9 @@ Future<void> scrollToText(WidgetTester tester, String text) => tester.scrollUnti
       scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
     );
 
-/// The text box is hidden until the farmer taps the keyboard button next to the mic.
+/// The farmer taps the text box to type.
 Future<void> openKeyboard(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('km360_keyboard')));
+  await tester.tap(find.byKey(const Key('km360_input')));
   await tester.pumpAndSettle();
 }
 
@@ -421,7 +421,7 @@ void main() {
     expect(find.text('Crop'), findsNothing);
   });
 
-  testWidgets('screen: voice first - mic with keyboard (left) and photo (right) buttons; the text box only when the farmer wants to type', (tester) async {
+  testWidgets('screen: chat-style input - [+] photo, the text box with the mic inside, then Send', (tester) async {
     phoneScreen(tester);
     final recorder = FakeRecorder();
     await tester.pumpWidget(ProviderScope(
@@ -435,31 +435,28 @@ void main() {
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('km360_input')), findsNothing);
-    expect(find.byKey(const Key('km360_keyboard')), findsOneWidget);
-    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
+    expect(find.byKey(const Key('km360_input')), findsOneWidget, reason: 'the text box is always there');
     expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
-    final keyboardColor = iconColor(tester, 'km360_keyboard');
-    final micX = tester.getCenter(find.byIcon(Icons.mic_rounded)).dx;
-    expect(tester.getCenter(find.byKey(const Key('km360_keyboard'))).dx, lessThan(micX), reason: 'keyboard button left of the mic');
-    expect(tester.getCenter(find.byKey(const Key('km360_photo'))).dx, greaterThan(micX), reason: 'photo button right of the mic');
+    double x(String key) => tester.getCenter(find.byKey(Key(key))).dx;
+    final input = tester.getRect(find.byKey(const Key('km360_input')));
+    expect(x('km360_photo'), lessThan(input.left), reason: '[+] photo on the left');
+    expect(x('km360_voice'), greaterThan(input.right), reason: 'the mic sits after the text');
+    expect(x('km360_send'), greaterThan(x('km360_voice')), reason: 'Send on the far right');
+    final photoColor = iconColor(tester, 'km360_photo');
 
     await openKeyboard(tester);
-    expect(find.byKey(const Key('km360_input')), findsOneWidget);
-    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
     expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).focusNode!.hasFocus, isTrue,
         reason: 'the text box is ready to type in');
 
     await tester.tap(find.byKey(const Key('km360_voice')));
     // The mic ripples while listening, so wait a moment instead of for stillness.
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const Key('km360_input')), findsNothing, reason: 'the small mic goes back to voice');
-    expect(recorder.starts, 1, reason: 'and starts listening in the same tap');
+    expect(recorder.starts, 1, reason: 'the mic starts listening in one tap');
     expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-    expect(tester.widget<IconButton>(find.byKey(const Key('km360_keyboard'))).onPressed, isNull);
-    expect(iconColor(tester, 'km360_keyboard'), isNot(keyboardColor),
-        reason: 'the keyboard button looks disabled while KM 360 listens');
-    expect(iconColor(tester, 'km360_photo'), isNot(keyboardColor), reason: 'so does the photo button');
+    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).decoration!.hintText, 'Listening… speak now',
+        reason: 'the text box says KM 360 is listening');
+    expect(tester.widget<IconButton>(find.byKey(const Key('km360_photo'))).onPressed, isNull);
+    expect(iconColor(tester, 'km360_photo'), isNot(photoColor), reason: 'the photo button looks disabled while KM 360 listens');
   });
 
   testWidgets('screen: Back goes home even when KM 360 was opened directly (link or browser refresh)', (tester) async {
@@ -794,5 +791,36 @@ void main() {
     expect(find.text('Farm machinery'), findsOneWidget);
     expect(find.byKey(const Key('km360_action_open')), findsOneWidget);
     expect(find.byKey(const Key('km360_action_confirm')), findsNothing);
+  });
+
+  testWidgets('screen: a leaf photo shows as the photo, and the answer is marked "Analysis result"', (tester) async {
+    phoneScreen(tester);
+    final orch = FakeOrchestrator([const AIReply(reply: 'This looks like nitrogen deficiency.')]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    // A 1x1 PNG, as if picked from the camera.
+    final leaf = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    final container = ProviderScope.containerOf(tester.element(find.byType(AIAssistantScreen)));
+    await tester.runAsync(() => container.read(aiAssistantProvider.notifier).sendText('', photo: leaf));
+    await tester.pumpAndSettle();
+
+    expect(container.read(aiAssistantProvider).messages[1].photo, leaf, reason: 'the chat keeps the photo to show it');
+    expect(find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage), findsOneWidget);
+    expect(find.text('Please check this photo of my crop.'), findsNothing, reason: 'no filler caption under the photo');
+    expect(find.text('Analysis result'), findsOneWidget);
+    expect(find.text('This looks like nitrogen deficiency.'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 2000)); // back to the top
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsOneWidget);
   });
 }

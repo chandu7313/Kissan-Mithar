@@ -92,17 +92,35 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.kannada: 'ದಯವಿಟ್ಟು ನನ್ನ ಬೆಳೆಯ ಈ ಫೋಟೋ ನೋಡಿ.',
   },
   'typeHint': {
-    AppLanguage.english: 'Type your question…',
-    AppLanguage.telugu: 'మీ ప్రశ్న టైప్ చేయండి…',
-    AppLanguage.hindi: 'अपना सवाल लिखें…',
-    AppLanguage.kannada: 'ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಟೈಪ್ ಮಾಡಿ…',
+    AppLanguage.english: 'Ask anything about farming…',
+    AppLanguage.telugu: 'వ్యవసాయం గురించి ఏదైనా అడగండి…',
+    AppLanguage.hindi: 'खेती के बारे में कुछ भी पूछिए…',
+    AppLanguage.kannada: 'ಕೃಷಿ ಬಗ್ಗೆ ಏನಾದರೂ ಕೇಳಿ…',
   },
   // Screen labels.
   'kmSubtitle': {
-    AppLanguage.english: 'Your farming friend',
-    AppLanguage.telugu: 'మీ వ్యవసాయ మిత్రుడు',
-    AppLanguage.hindi: 'आपका खेती का साथी',
-    AppLanguage.kannada: 'ನಿಮ್ಮ ಕೃಷಿ ಮಿತ್ರ',
+    AppLanguage.english: 'AI Farming Assistant',
+    AppLanguage.telugu: 'AI వ్యవసాయ సహాయకుడు',
+    AppLanguage.hindi: 'AI खेती सहायक',
+    AppLanguage.kannada: 'AI ಕೃಷಿ ಸಹಾಯಕ',
+  },
+  'today': {
+    AppLanguage.english: 'Today',
+    AppLanguage.telugu: 'ఈరోజు',
+    AppLanguage.hindi: 'आज',
+    AppLanguage.kannada: 'ಇಂದು',
+  },
+  'yesterday': {
+    AppLanguage.english: 'Yesterday',
+    AppLanguage.telugu: 'నిన్న',
+    AppLanguage.hindi: 'कल',
+    AppLanguage.kannada: 'ನಿನ್ನೆ',
+  },
+  'analysisResult': {
+    AppLanguage.english: 'Analysis result',
+    AppLanguage.telugu: 'విశ్లేషణ ఫలితం',
+    AppLanguage.hindi: 'जाँच का नतीजा',
+    AppLanguage.kannada: 'ವಿಶ್ಲೇಷಣೆಯ ಫಲಿತಾಂಶ',
   },
   'askAbout': {
     AppLanguage.english: 'Ask me about',
@@ -925,7 +943,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       if (transcript.languageCode != null)
         _talkLanguage = AppLanguage.fromCode(transcript.languageCode!);
       _conversationByVoice = true;
-      await _send(transcript.text);
+      await _send(transcript.text, byVoice: true);
     } catch (_) {
       if (!mounted) return;
       _conversationByVoice = false;
@@ -947,7 +965,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     await _send(message, photo: photo);
   }
 
-  Future<void> _send(String text, {Uint8List? photo}) async {
+  Future<void> _send(String text, {Uint8List? photo, bool byVoice = false}) async {
     if (photo != null) _lastPhoto = photo;
     // "Yes" / "no" to a request card waiting for the farmer is answered here, not by the server.
     final waiting = _waitingRequest;
@@ -955,7 +973,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       final answer = answerToCard(text);
       if (answer != null) {
         _addMessage(
-          AIMessage(text: text, isUser: true, timestamp: DateTime.now()),
+          AIMessage(
+            text: text,
+            isUser: true,
+            byVoice: byVoice,
+            timestamp: DateTime.now(),
+          ),
         );
         if (answer) {
           await confirmAction(waiting.action!.id);
@@ -970,6 +993,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         text: text,
         isUser: true,
         hasPhoto: photo != null,
+        photo: photo,
+        byVoice: byVoice,
         timestamp: DateTime.now(),
       ),
     );

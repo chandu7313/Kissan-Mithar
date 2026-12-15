@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../services/voice_service_interface.dart';
 
 /// Where a request card stands. Nothing is filed before [sending].
@@ -10,6 +12,12 @@ class AIMessage {
 
   /// The farmer attached a leaf photo to this message.
   final bool hasPhoto;
+
+  /// The photo itself, so the chat can show it.
+  final Uint8List? photo;
+
+  /// The farmer said this (it was heard, not typed).
+  final bool byVoice;
 
   /// A local notice (no connection, voice unavailable), not an answer from KM 360.
   final bool isNotice;
@@ -26,6 +34,8 @@ class AIMessage {
     required this.isUser,
     required this.timestamp,
     this.hasPhoto = false,
+    this.photo,
+    this.byVoice = false,
     this.isNotice = false,
     this.action,
     this.actionStatus = ActionStatus.waiting,
@@ -37,6 +47,8 @@ class AIMessage {
     isUser: isUser,
     timestamp: timestamp,
     hasPhoto: hasPhoto,
+    photo: photo,
+    byVoice: byVoice,
     isNotice: isNotice,
     action: action,
     actionStatus: status,
