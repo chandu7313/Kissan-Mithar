@@ -752,6 +752,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// The phone's own speech recognition, for the farmer's words while they talk. Null: record only.
   final LiveSpeech? _live;
 
+  /// How long an answer waits for its voice before it is shown anyway.
+  final Duration _voiceWait;
+
   /// How loud the farmer is while KM 360 listens, 0 to 1, for the voice waves. Kept out of [state]
   /// so the chat is not rebuilt ten times a second.
   final ValueNotifier<double> voiceLevel = ValueNotifier(0);
@@ -779,7 +782,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     this.currentLanguage = AppLanguage.english,
     bool greet = true,
     LiveSpeech? live,
+    Duration voiceWait = const Duration(seconds: 8),
   }) : _live = live,
+       _voiceWait = voiceWait,
        _talkLanguage = currentLanguage,
        super(AIAssistantStateData(state: AIAssistantState.idle, messages: [])) {
     _init(greet);
@@ -821,22 +826,46 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   // ---------------------------------------------------------------- speaking
 
+  /// Voice clips already made in this conversation, by language and text: "Hear again" and repeated
+  /// sentences play them instead of asking the server (and paying) again. The oldest go first.
+  final Map<String, Uint8List> _voiceCache = {};
+  static const _voiceCacheSize = 40;
+
+  /// Asks for every piece at once: while one plays, the next is being voiced.
+  List<Future<Uint8List?>> _voice(List<String> pieces, AppLanguage lang) => [
+    for (final piece in pieces) _voicePiece(piece, lang),
+  ];
+
+  Future<Uint8List?> _voicePiece(String piece, AppLanguage lang) {
+    final key = '${lang.code}|$piece';
+    final cached = _voiceCache.remove(key);
+    if (cached != null) {
+      _voiceCache[key] = cached; // now the most recently used
+      return Future.value(cached);
+    }
+    return _orchestrator
+        .speak(text: piece, languageCode: lang.code)
+        .then<Uint8List?>((wav) {
+          _voiceCache[key] = wav;
+          if (_voiceCache.length > _voiceCacheSize) {
+            _voiceCache.remove(_voiceCache.keys.first);
+          }
+          return wav;
+        }, onError: (_) => null);
+  }
+
   /// Speaks [text] in KM 360's natural voice (from the server), sentence by sentence so the farmer
   /// hears the start sooner; the phone's own voice says whatever the natural voice could not.
+  /// [voiced] is the voice already being made for it, if any.
   Future<void> _say(
     String text,
-    AppLanguage lang,
-  ) async {
+    AppLanguage lang, {
+    List<Future<Uint8List?>>? voiced,
+  }) async {
     final turn = ++_speechTurn;
     state = state.copyWith(state: AIAssistantState.aiSpeaking);
     final pieces = speechChunks(text);
-    // Every piece is asked for at once: while one plays, the next is being voiced.
-    final voiced = [
-      for (final piece in pieces)
-        _orchestrator
-            .speak(text: piece, languageCode: lang.code)
-            .then<Uint8List?>((wav) => wav, onError: (_) => null),
-    ];
+    voiced ??= _voice(pieces, lang);
     for (var i = 0; i < pieces.length; i++) {
       final wav = await voiced[i];
       if (!mounted || turn != _speechTurn) return;
@@ -1083,6 +1112,11 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       if (reply.sessionId != null) _sessionId = reply.sessionId;
       if (!mounted) return;
       _follow(reply.languageCode);
+      // The answer shows when its voice is ready, so the farmer hears it as it appears instead of
+      // several seconds later. A slow voice does not hold the text back for long.
+      final voiced = _voice(speechChunks(reply.reply), _talkLanguage);
+      await voiced.first.timeout(_voiceWait, onTimeout: () => null);
+      if (!mounted) return;
       _addMessage(
         AIMessage(text: reply.reply, isUser: false, timestamp: DateTime.now()),
       );
@@ -1098,7 +1132,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
           ),
         );
       }
-      await _say(reply.reply, _talkLanguage);
+      await _say(reply.reply, _talkLanguage, voiced: voiced);
     } catch (_) {
       if (!mounted) return;
       _notice('offline');

@@ -144,9 +144,11 @@ class FakeOrchestrator implements AIOrchestrator {
     throw next;
   }
 
+  Completer<void>? voiceGate; // when set, the natural voice waits for it (a slow voice)
   @override
   Future<Uint8List> speak({required String text, String? languageCode}) async {
     spoken.add({'text': text, 'lang': languageCode});
+    if (voiceGate != null) await voiceGate!.future;
     if (!voiceWorks || voiceFailsFor.contains(text)) throw Exception('voice busy');
     return Uint8List.fromList(utf8.encode(text)); // the 'audio' says which piece it is
 
@@ -191,8 +193,10 @@ Future<AIAssistantNotifier> build(
   FakeTts? tts,
   FakePhotos? photos,
   FakeLive? live,
+  Duration voiceWait = const Duration(seconds: 8),
 }) async {
-  final n = AIAssistantNotifier(tts ?? FakeTts(), rec ?? FakeRecorder(), player ?? FakePlayer(), orch, photos ?? FakePhotos(), currentLanguage: lang, live: live);
+  final n = AIAssistantNotifier(tts ?? FakeTts(), rec ?? FakeRecorder(), player ?? FakePlayer(), orch, photos ?? FakePhotos(),
+      currentLanguage: lang, live: live, voiceWait: voiceWait);
   await Future<void>.delayed(Duration.zero); // let init + greeting finish
   return n;
 }
@@ -393,6 +397,45 @@ void main() {
     expect(orch.spoken.last['lang'], 'kn');
     expect(rec.starts, 1, reason: 'KM 360 does not start listening by itself after it answers');
     expect(n.state.state, AIAssistantState.readyToListen);
+  });
+
+  test('speed: the answer shows when its voice is ready, so text and voice come together', () async {
+    final orch = FakeOrchestrator([const AIReply(reply: 'Give water every two days.')]);
+    final player = FakePlayer();
+    final n = await build(orch, player: player);
+    final greetingClips = player.played.length;
+    orch.voiceGate = Completer<void>();
+    unawaited(n.sendText('When should I water chilli?'));
+    await settle();
+    expect(n.state.messages.any((m) => m.text == 'Give water every two days.'), isFalse, reason: 'held back until its voice is ready');
+    expect(n.state.state, AIAssistantState.processing, reason: 'KM 360 still shows it is thinking');
+    orch.voiceGate!.complete();
+    await settle();
+    expect(n.state.messages.last.text, 'Give water every two days.');
+    expect(player.played.length, greetingClips + 1, reason: 'the voice starts as the text appears');
+  });
+
+  test('speed: a slow voice does not hold the answer back for long', () async {
+    final orch = FakeOrchestrator([const AIReply(reply: 'Give water every two days.')]);
+    final n = await build(orch, voiceWait: const Duration(milliseconds: 30));
+    orch.voiceGate = Completer<void>(); // the voice never comes
+    unawaited(n.sendText('When should I water chilli?'));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(n.state.messages.last.text, 'Give water every two days.');
+  });
+
+  test('credits: "Hear again" replays the voice already made instead of asking the server again', () async {
+    final orch = FakeOrchestrator([const AIReply(reply: 'Give water every two days.')]);
+    final player = FakePlayer();
+    final n = await build(orch, player: player);
+    await n.sendText('When should I water chilli?');
+    await settle();
+    final asked = orch.spoken.length;
+    final played = player.played.length;
+    await n.sayAgain('Give water every two days.');
+    await settle();
+    expect(orch.spoken.length, asked, reason: 'no new voice request');
+    expect(player.played.length, played + 1, reason: 'the same clip is played again');
   });
 
   test('language: English words do not switch KM 360 out of Telugu; Kannada does', () async {

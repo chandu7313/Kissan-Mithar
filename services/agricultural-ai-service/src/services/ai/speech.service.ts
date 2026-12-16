@@ -172,7 +172,8 @@ export class SpeechService {
           },
         ],
       }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+      // Writing down speech needs no reasoning; thinking only made it slower (often past the time limit).
+      generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } },
     }, { headers: geminiHeaders(), timeout: Math.min(8000, timeLeft) });
 
     const raw = (res.data?.candidates?.[0]?.content?.parts || [])
