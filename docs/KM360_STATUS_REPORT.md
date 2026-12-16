@@ -1,6 +1,6 @@
 # KM 360: capability status and test report
 
-Date: 2026-12-16. Branch `feat/km360-chat-design`, not yet deployed.
+Date: 2026-12-16. Updated for the voice engine (branch `feat/km360-voice-engine`).
 
 **Verdict: not production-ready yet.** The core voice-first chat works and is well tested. Several items in the readiness list are still unverified, depend on infrastructure, or need an external decision (see "Blocking production readiness").
 
@@ -50,12 +50,37 @@ All of these were run on this branch.
 
 | Suite | Result |
 |---|---|
-| App, KM 360 (`test/km360_assistant_test.dart`) | 45 passed |
-| App, full suite | 15 old failures outside KM 360 (home, notifications, profile, weather, widget_test). Not touched by this work |
-| AI service: agricultural, voice, orchestrator, km360-chat, sessions, tools, service-actions, limits, gemini, rag | 8, 43, 43, 43, 24, 44, 62, 25, 26, 19 passed, 0 failed |
-| `flutter analyze`, `tsc --noEmit` | Clean (3 old style notes) |
+| App, KM 360 (`test/km360_assistant_test.dart`) | 52 passed |
+| App, full suite | 166 passed; 15 old failures outside KM 360 (home, notifications, profile, weather, widget_test). Not touched by this work |
+| AI service, `npm test` (all 14 suites) | 439 passed, 0 failed |
+| `flutter analyze`, `tsc --noEmit` | Clean (old style notes only) |
 
-CI does not run the AI service test suites; they were run by hand.
+`npm test` now runs every AI service suite, so CI runs them on each change.
+
+## Voice engine
+
+| Step | Now |
+|---|---|
+| States | Ready, listening, understanding (transcribing), thinking, speaking, **stopped** (the farmer cut KM 360 off), error; **No internet** is shown in the header |
+| Interrupting | Tapping the mic stops the voice at once. While KM 360 is **thinking**, asking again drops the old answer (it is never shown or said) |
+| Feedback loop | None possible: the mic and the speaker are never on together (the farmer taps to talk) |
+| Speech recognition | Phone recognition (te-IN) with live words; server fallback marks words it cannot make out as `[?]` and never guesses crop, chemical, number or place names |
+| Unclear questions | Spoken questions tell the AI to ask the farmer to repeat an unclear crop, chemical, quantity or place |
+| Pronunciation | `src/services/ai/voice/pronunciation.ts`: units and terms said in Telugu or Hindi (50 kg as 50 కిలోలు, DAP as డీఏపీ, ₹7,500 as 7500 రూపాయలు). The chat text is unchanged |
+| Pace | `TTS_PACE=slow` for a slower voice with pauses; normal by default |
+| Speed | The first sentence is voiced first, while the rest is made. Answers wait for their voice so they arrive together. Clips are cached |
+| Measuring | Every turn is printed as one `[KM 360 voice]` line: mic open, end of speech, words, answer, voice, first sound, total, and whether it was interrupted or failed. The server logs speech-to-text, AI, tools and voice times |
+| Not built | Streaming recognition and streaming voice (needs infrastructure, below); voice barge-in while KM 360 talks (it would need echo cancellation; tapping works); phone-voice fallback without the pronunciation dictionary |
+
+**Benchmark:** `services/agricultural-ai-service/bench/voice` has 100 Telugu sentences: 50 conversational, 20 vocabulary, 10 mixed Telugu-English, 10 noisy and 10 unclear. It runs from GitHub Actions (**KM 360 voice benchmark**) or locally, and reports:
+- word and character error rates;
+- critical words heard;
+- language;
+- whether unclear questions are asked back;
+- the time for each step;
+- a rating sheet for listeners.
+
+**It has not been run yet.** Targets should be set from its first results, and from recordings of real farmers, not synthetic audio.
 
 ## Readiness checklist
 
@@ -66,7 +91,7 @@ CI does not run the AI service test suites; they were run by hand.
 | Telugu natural voice | Verified | Production `/ai/speak` returned Telugu audio. Takes 5–7 s per reply |
 | Language switching | Verified | Unit, widget and headless browser tests |
 | Multi-turn and follow-ups | Verified in tests | Last 6 messages are sent. Not re-checked in production this round |
-| Interrupting speech | Verified in tests | Mic and Stop cancel voice. Late voice clips are dropped |
+| Interrupting speech | Verified in tests | Mic and Stop cancel voice. Late voice clips are dropped. Asking again while thinking drops the old answer |
 | Slow network | Partly verified | Voice wait capped at 8 s, turn budget 21 s. Not tested on a throttled phone |
 | Provider failure | Verified in tests | Gemini, then lite, then Groq, then offline rules. Phone voice when TTS fails |
 | Concurrent users | Not verified | Lambda limit raised to 1000. No load test run |
@@ -77,15 +102,16 @@ CI does not run the AI service test suites; they were run by hand.
 | Security and privacy | Partly verified | Keys server-only, rate and token limits, logs carry no farmer words. No retention policy yet. KM 360 does not save farm memory (nothing calls `updateFarmerMemory`), so no consent step exists yet |
 | Mobile layout | Verified | 360 and 390 pt screens |
 | Performance | Measured | AI reply 2.3–4.4 s (was 11.6 s); voice adds 5–7 s |
-| Production deployment | Not done | Branch is 6 commits ahead, not merged |
+| Telugu voice benchmark | Not run | Suite and runner ready. Needs a paid run, then farmer recordings and listener ratings |
+| Production deployment | Chat redesign deployed (PR #18). Voice engine not yet merged | |
 
 ## Blocking production readiness
 
 1. **Agronomist review of the knowledge notes.** The 6 built-in notes contain chemical doses whose sources (for example "PJTSAU Package of Practices 2026") could not be checked. Streptocycline was removed because India has banned antibiotics on crops.
-2. **Real-device voice test.** Live Telugu recognition needs a test on low-cost Android phones in the field.
+2. **Real-device voice test and benchmark.** Run the voice benchmark, record farmers saying the 100 sentences on low-cost Android phones (with rural-network conditions), have listeners fill in the rating sheet, then set latency and accuracy targets.
 3. **Load test** of `/ai/chat` and `/ai/speak` at expected peak use.
 4. **Voice speed.** Gemini TTS takes 5–7 s. Google Cloud Text-to-Speech has Telugu voices and streams audio, but it needs Google Cloud credentials and a listening comparison with farmers.
 5. **Streaming replies.** API Gateway (HTTP API) and Lambda return the whole reply at once. Streaming needs a Lambda function URL with response streaming, or a WebSocket API.
 6. **Retention policy** for conversations and voice, and a consent step before KM 360 starts saving farm memory.
 7. **Rotate the Gemini keys** that were shared in chat.
-8. **Run the AI service tests in CI.**
+8. **Native-speaker review** of the 100 benchmark sentences and the pronunciation dictionary.

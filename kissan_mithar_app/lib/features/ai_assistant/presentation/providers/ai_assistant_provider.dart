@@ -8,6 +8,8 @@ import '../../domain/models/ai_state.dart';
 import '../../domain/models/ai_message.dart';
 import '../../data/services/voice_providers.dart';
 import '../../data/services/live_ai_orchestrator.dart';
+import '../../data/services/voice_metrics.dart';
+import '../../../../core/network/connection_status.dart';
 import '../../domain/services/voice_service_interface.dart';
 import '../../../../core/localization/app_language.dart';
 
@@ -195,6 +197,18 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.telugu: 'మాట్లాడుతున్నాను… ఆపడానికి నొక్కండి',
     AppLanguage.hindi: 'बोल रहा हूँ… रोकने के लिए दबाइए',
     AppLanguage.kannada: 'ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ… ನಿಲ್ಲಿಸಲು ಒತ್ತಿ',
+  },
+  'statusStopped': {
+    AppLanguage.english: 'Stopped. Tap the mic to talk',
+    AppLanguage.telugu: 'ఆపాను. మాట్లాడటానికి మైక్ నొక్కండి',
+    AppLanguage.hindi: 'रोक दिया। बोलने के लिए माइक दबाइए',
+    AppLanguage.kannada: 'ನಿಲ್ಲಿಸಿದೆ. ಮಾತನಾಡಲು ಮೈಕ್ ಒತ್ತಿ',
+  },
+  'statusOffline': {
+    AppLanguage.english: 'No internet',
+    AppLanguage.telugu: 'ఇంటర్నెట్ లేదు',
+    AppLanguage.hindi: 'इंटरनेट नहीं है',
+    AppLanguage.kannada: 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ',
   },
   'camera': {
     AppLanguage.english: 'Camera',
@@ -774,6 +788,16 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// Bumped whenever the farmer interrupts, so a reply voice that arrives late is not played.
   int _speechTurn = 0;
 
+  /// Bumped for every question, so an answer the farmer no longer wants (they asked again while
+  /// KM 360 was thinking) is dropped.
+  int _replyTurn = 0;
+
+  /// The phone can reach the internet. Without it the mic and sending wait, and nothing typed is lost.
+  bool online = true;
+
+  /// How long each step of a turn takes (mic, words, answer, voice).
+  final VoiceMetrics metrics;
+
   AIAssistantNotifier(
     this._ttsProvider,
     this._recorder,
@@ -784,8 +808,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     bool greet = true,
     LiveSpeech? live,
     Duration voiceWait = const Duration(seconds: 8),
+    VoiceMetrics? metrics,
   }) : _live = live,
        _voiceWait = voiceWait,
+       metrics = metrics ?? VoiceMetrics(),
        _talkLanguage = currentLanguage,
        super(AIAssistantStateData(state: AIAssistantState.idle, messages: [])) {
     _init(greet);
@@ -888,6 +914,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       if (!mounted || turn != _speechTurn) return;
       if (wav == null) {
         // Natural voice unavailable: the phone's own voice says the rest.
+        metrics.sound(phoneVoice: true);
         try {
           await _ttsProvider.speak(
             pieces.sublist(i).join(' '),
@@ -899,6 +926,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         return;
       }
       final played = Completer<void>();
+      metrics.sound();
       await _player.play(
         wav,
         onDone: () {
@@ -931,11 +959,22 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   }
 
   void stopSpeaking() async {
+    final wasSpeaking = state.state == AIAssistantState.aiSpeaking;
+    if (wasSpeaking) metrics.interrupt();
     await _stopVoice();
     await _live?.cancel();
     await _recorder.cancel();
-    if (mounted) state = state.copyWith(state: AIAssistantState.readyToListen);
+    if (mounted) {
+      state = state.copyWith(
+        state: wasSpeaking
+            ? AIAssistantState.interrupted
+            : AIAssistantState.readyToListen,
+      );
+    }
   }
+
+  /// The farmer tried to talk or send while the phone has no internet.
+  void offline() => _notice('offline');
 
   // ---------------------------------------------------------------- listening
 
@@ -951,10 +990,17 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   /// Starts hearing the farmer (they tapped the mic).
   Future<void> startListening() async {
-    if (state.state == AIAssistantState.processing ||
-        state.state == AIAssistantState.understanding)
+    if (state.state == AIAssistantState.understanding ||
+        state.state == AIAssistantState.listening) {
       return;
-    if (state.state == AIAssistantState.listening) return;
+    }
+    if (!online) {
+      offline();
+      return;
+    }
+    // Asking again while KM 360 is still thinking: that answer is no longer wanted.
+    if (state.state == AIAssistantState.processing) _replyTurn++;
+    metrics.begin(byVoice: true);
     await _stopVoice();
     _heard = '';
     _liveEnded = null;
@@ -983,10 +1029,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     }
     if (!mounted) return;
     if (_liveEnded == null && !_recordingOn) {
+      metrics.fail('voiceUnavailable');
       _notice('voiceUnavailable');
       state = state.copyWith(state: AIAssistantState.readyToListen);
       return;
     }
+    metrics.listening();
     state = state.copyWith(
       state: AIAssistantState.listening,
       partialTranscript: _heard.isEmpty ? null : _heard,
@@ -1002,7 +1050,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// recognition ends after they pause.
   void _onWords(Completer<void> turn, String words, bool done) {
     if (turn != _liveEnded || turn.isCompleted || !mounted) return;
-    if (words.trim().isNotEmpty) _heard = words.trim();
+    if (words.trim().isNotEmpty && words.trim() != _heard) {
+      _heard = words.trim();
+      metrics.words();
+    }
     if (done) turn.complete();
     if (state.state != AIAssistantState.listening) return;
     state = state.copyWith(
@@ -1018,6 +1069,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// words the phone heard straight away, otherwise the voice note through the server.
   Future<void> stopListening() async {
     if (state.state != AIAssistantState.listening) return;
+    metrics.speechEnd();
     state = state.copyWith(
       state: AIAssistantState.understanding,
       partialTranscript: _heard.isEmpty ? null : _heard,
@@ -1041,10 +1093,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     if (!mounted) return;
 
     if (_heard.isNotEmpty) {
+      metrics.heard();
       await _send(_heard, byVoice: true);
       return;
     }
     if (audio == null) {
+      metrics.fail('notHeard');
       _notice('notHeard');
       state = state.copyWith(state: AIAssistantState.readyToListen);
       return;
@@ -1057,14 +1111,17 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       );
       if (!mounted) return;
       if (transcript.text.isEmpty) {
+        metrics.fail('notHeard');
         _notice('notHeard');
         state = state.copyWith(state: AIAssistantState.readyToListen);
         return;
       }
+      metrics.heard(byServer: true);
       _follow(transcript.languageCode);
       await _send(transcript.text, byVoice: true);
     } catch (_) {
       if (!mounted) return;
+      metrics.fail('voiceFailed');
       _notice('voiceFailed');
       state = state.copyWith(state: AIAssistantState.readyToListen);
     }
@@ -1078,6 +1135,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     var message = text.trim();
     if (message.isEmpty && photo == null) return;
     if (message.isEmpty) message = aiText('photoMessage', _talkLanguage);
+    metrics.begin(byVoice: false);
+    metrics.heard();
     await _stopVoice();
     await _send(message, photo: photo);
   }
@@ -1123,6 +1182,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       state: AIAssistantState.processing,
       partialTranscript: null,
     );
+    final turn = ++_replyTurn;
+    final measured = metrics.current;
 
     try {
       final reply = await _orchestrator.send(
@@ -1130,15 +1191,18 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         languageCode: _talkLanguage.code,
         sessionId: _sessionId,
         imageBase64: photo != null ? base64Encode(photo) : null,
+        byVoice: byVoice,
       );
       if (reply.sessionId != null) _sessionId = reply.sessionId;
-      if (!mounted) return;
+      // The farmer asked again before this answer came: it is not shown or said.
+      if (!mounted || turn != _replyTurn) return;
+      metrics.reply();
       _follow(reply.languageCode);
       // The answer shows when its voice is ready, so the farmer hears it as it appears instead of
       // several seconds later. A slow voice does not hold the text back for long.
       final voiced = _voice(speechChunks(reply.reply), _talkLanguage);
       await voiced.first.timeout(_voiceWait, onTimeout: () => null);
-      if (!mounted) return;
+      if (!mounted || turn != _replyTurn) return;
       _addMessage(
         AIMessage(text: reply.reply, isUser: false, timestamp: DateTime.now()),
       );
@@ -1155,8 +1219,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         );
       }
       await _say(reply.reply, _talkLanguage, voiced: voiced);
+      if (identical(metrics.current, measured)) metrics.end();
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || turn != _replyTurn) return;
+      metrics.fail('noAnswer');
       _notice('offline');
       state = state.copyWith(state: AIAssistantState.error);
     }
@@ -1299,6 +1365,11 @@ final speechPlayerProvider = Provider<SpeechPlayer>(
 );
 final liveSpeechProvider = Provider<LiveSpeech?>((ref) => DeviceLiveSpeech());
 
+/// The phone can reach the internet (the app's connection check).
+final km360OnlineProvider = Provider<bool>(
+  (ref) => ref.watch(connectionStatusProvider),
+);
+
 /// The languages a farmer can choose for KM 360.
 const km360Languages = [
   AppLanguage.telugu,
@@ -1414,5 +1485,7 @@ final aiAssistantProvider =
         km360LanguageProvider,
         (_, lang) => notifier.updateLanguage(lang),
       );
+      notifier.online = ref.read(km360OnlineProvider);
+      ref.listen<bool>(km360OnlineProvider, (_, on) => notifier.online = on);
       return notifier;
     });

@@ -4,6 +4,7 @@ import { logger } from '../../config/logger.js';
 import { IntentService, LangCode, normalizeLanguage } from './intent.service.js';
 import { DEFAULT_GEMINI_MODEL, isRetryableGeminiError, MIN_CALL_MS } from './providers/gemini.provider.js';
 import { toSpokenText } from './spoken-text.js';
+import { forSpeech } from './voice/pronunciation.js';
 import { AppError } from '../../middleware/errorHandler.js';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -21,9 +22,12 @@ export const AUDIO_MIME_TYPES = [
 
 const WHISPER_LANGUAGES: Record<string, LangCode> = { telugu: 'te', kannada: 'kn', hindi: 'hi', english: 'en', te: 'te', kn: 'kn', hi: 'hi', en: 'en' };
 
-/** How KM 360 should sound to the farmer. */
+/** How KM 360 should sound to the farmer. The pace is set per environment (TTS_PACE). */
 export const VOICE_STYLE =
-  'warm, calm and friendly, like a kind, experienced village agriculture officer talking to a farmer; natural pace, clear and unhurried';
+  'warm, calm and friendly, like a kind, experienced village agriculture officer talking to a farmer; '
+  + (env.TTS_PACE === 'slow'
+    ? 'slow, clear and unhurried, with a short natural pause after each sentence'
+    : 'natural pace, clear and unhurried');
 
 export interface Transcript { text: string; languageCode: LangCode; provider: 'gemini' | 'groq' | 'none' }
 export interface SpokenAudio { audioBase64: string; mimeType: 'audio/wav'; model: string }
@@ -168,6 +172,7 @@ export class SpeechService {
             text: 'This is a voice message from an Indian farmer. It may be in Telugu, Kannada, Hindi or English, or a mix. '
               + 'Write down exactly what they said, in the language they spoke, using that language\'s own script '
               + '(Telugu script for Telugu, Kannada script for Kannada, Devanagari for Hindi). Do not translate, answer or add anything. '
+              + 'If a word cannot be made out, write [?] in its place: never guess a crop, fertilizer or chemical name, a number or a place name. '
               + 'If there is no clear speech, return an empty text. '
               + `${hint ? `Their app is set to ${hint}, but trust the audio. ` : ''}`
               + 'Reply as JSON: {"text": "...", "language": "te" | "kn" | "hi" | "en"}',
@@ -219,7 +224,8 @@ export class SpeechService {
    * Throws when no voice model answers; the app then uses the phone's own voice.
    */
   static async speak(text: string): Promise<SpokenAudio> {
-    const spoken = speakableText(text);
+    // Farming terms and units are said in the sentence's own language ("50 kg" as "50 కిలోలు").
+    const spoken = forSpeech(speakableText(text));
     if (!spoken) throw new AppError('Nothing to say', 400);
     if (!env.GEMINI_API_KEY) throw new AppError('Voice is not configured', 503);
 

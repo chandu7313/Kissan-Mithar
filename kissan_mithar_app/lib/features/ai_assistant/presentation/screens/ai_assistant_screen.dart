@@ -64,6 +64,10 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   }
 
   /// The mic: tap to speak, tap again to send what was said.
+  /// While KM 360 thinks the farmer may ask again: the mic stays on and the old answer is dropped.
+  bool get _canAskAgain =>
+      ref.read(aiAssistantProvider).state == AIAssistantState.processing;
+
   void _toggleMic(bool isListening) {
     final notifier = ref.read(aiAssistantProvider.notifier);
     if (isListening) {
@@ -119,6 +123,11 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     if (text.trim().isEmpty ||
         state == AIAssistantState.processing ||
         state == AIAssistantState.understanding) {
+      return;
+    }
+    // No internet: the words stay in the box to send later.
+    if (!ref.read(km360OnlineProvider)) {
+      ref.read(aiAssistantProvider.notifier).offline();
       return;
     }
     _input.clear();
@@ -234,6 +243,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   Widget build(BuildContext context) {
     final aiState = ref.watch(aiAssistantProvider);
     ref.watch(km360LanguageProvider);
+    ref.watch(km360OnlineProvider);
     // Labels follow the language the farmer is actually talking in.
     final lang = ref.read(aiAssistantProvider.notifier).talkLanguage;
     final isListening = aiState.state == AIAssistantState.listening;
@@ -411,6 +421,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     AIMessage? lastReply,
   ) {
     final dot = switch (state) {
+      _ when !ref.read(km360OnlineProvider) => const Color(0xFF9E9E9E),
       AIAssistantState.listening => Colors.redAccent,
       AIAssistantState.aiSpeaking => AppColors.accentSunGold,
       AIAssistantState.processing ||
@@ -1545,7 +1556,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   /// The big mic in the middle; red with a stop sign, ringed by voice waves, while KM 360 listens.
   Widget _bigMic({required bool isListening, required bool isProcessing}) {
     const red = Color(0xFFE53935);
-    final on = !isProcessing;
+    final on = !isProcessing || _canAskAgain;
     return SizedBox(
       width: 84,
       height: 84,
@@ -1669,7 +1680,9 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
           key: const Key('km360_voice'),
           tooltip: isListening ? 'Stop' : 'Speak',
           color: isListening ? red : AppColors.primary,
-          onPressed: isProcessing ? null : () => _toggleMic(isListening),
+          onPressed: isProcessing && !_canAskAgain
+              ? null
+              : () => _toggleMic(isListening),
           icon: Icon(
             isListening ? Icons.stop_rounded : Icons.mic_rounded,
             size: 26,
@@ -1685,7 +1698,14 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     var color = AppColors.textSecondary;
     IconData? icon;
 
-    if (state == AIAssistantState.listening) {
+    if (!ref.read(km360OnlineProvider)) {
+      key = 'statusOffline';
+      color = const Color(0xFF8A8A8A);
+      icon = Icons.wifi_off_rounded;
+    } else if (state == AIAssistantState.interrupted) {
+      key = 'statusStopped';
+      icon = Icons.pause_circle_outline_rounded;
+    } else if (state == AIAssistantState.listening) {
       key = 'statusListening';
       color = const Color(0xFFE53935);
       icon = Icons.hearing_rounded;

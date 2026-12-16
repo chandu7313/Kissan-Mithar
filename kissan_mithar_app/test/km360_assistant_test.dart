@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kissan_mithar/core/localization/app_language.dart';
+import 'package:kissan_mithar/features/ai_assistant/data/services/voice_metrics.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_message.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_state.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/services/voice_service_interface.dart';
@@ -108,14 +109,24 @@ class FakeLive implements LiveSpeech {
 
 class FakePlayer implements SpeechPlayer {
   final played = <Uint8List>[];
+  bool holdUntilStopped = false; // a long answer: it plays until stopped
+  void Function()? _playing;
   @override
   Future<void> play(Uint8List wav, {required void Function() onDone}) async {
     played.add(wav);
-    onDone();
+    if (holdUntilStopped) {
+      _playing = onDone;
+    } else {
+      onDone();
+    }
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    final done = _playing;
+    _playing = null;
+    done?.call();
+  }
 }
 
 class FakeOrchestrator implements AIOrchestrator {
@@ -128,8 +139,8 @@ class FakeOrchestrator implements AIOrchestrator {
   final spoken = <Map<String, String?>>[];
   FakeOrchestrator(this.script, {this.heard = const [], this.voiceWorks = true, this.voiceFailsFor = const {}});
   @override
-  Future<AIReply> send({required String text, required String languageCode, String? sessionId, String? imageBase64}) async {
-    calls.add({'text': text, 'lang': languageCode, 'session': sessionId, 'image': imageBase64});
+  Future<AIReply> send({required String text, required String languageCode, String? sessionId, String? imageBase64, bool byVoice = false}) async {
+    calls.add({'text': text, 'lang': languageCode, 'session': sessionId, 'image': imageBase64, 'voice': byVoice});
     if (gate != null) await gate!.future;
     final next = script.removeAt(0);
     if (next is AIReply) return next;
@@ -563,6 +574,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -592,6 +604,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -644,6 +657,7 @@ void main() {
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         liveSpeechProvider.overrideWithValue(live),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -691,6 +705,7 @@ void main() {
           photoUploaderProvider.overrideWithValue(FakePhotos()),
           km360LanguageProvider.overrideWithValue(AppLanguage.english),
           liveSpeechProvider.overrideWithValue(null),
+          km360OnlineProvider.overrideWithValue(true),
         ],
         child: MaterialApp.router(routerConfig: router),
       ));
@@ -734,6 +749,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -769,6 +785,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -807,6 +824,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -846,6 +864,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -977,6 +996,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -1010,6 +1030,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -1035,6 +1056,7 @@ void main() {
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         km360LanguageProvider.overrideWithValue(AppLanguage.english),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -1104,6 +1126,7 @@ void main() {
         aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
         liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(true),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -1121,5 +1144,123 @@ void main() {
     expect(find.textContaining('నమస్కారం'), findsNothing);
     expect(player.played.map(utf8.decode).join(' '), contains('नमस्ते'), reason: 'the new welcome is said aloud too');
     expect((await SharedPreferences.getInstance()).getString(Km360LanguageNotifier.prefKey), 'hi');
+  });
+
+  group('KM 360 voice engine', () {
+    test('a spoken question is marked as voice for the server; a typed one is not', () async {
+      final live = FakeLive();
+      final orch = FakeOrchestrator([const AIReply(reply: 'ఏ పంటకు?'), const AIReply(reply: 'సరే.')]);
+      final n = await build(orch, live: live, lang: AppLanguage.telugu);
+      await n.startListening();
+      live.say('నా పంటకు యూరియా ఎంత', done: true);
+      await settle();
+      await n.sendText('పత్తికి');
+      await settle();
+      expect(orch.calls.map((c) => c['voice']).toList(), [true, false]);
+    });
+
+    test('asking again while KM 360 thinks drops the old answer and answers the new question', () async {
+      final live = FakeLive();
+      final orch = FakeOrchestrator([const AIReply(reply: 'OLD answer'), const AIReply(reply: 'NEW answer')]);
+      orch.gate = Completer<void>();
+      final n = await build(orch, live: live, lang: AppLanguage.telugu);
+      unawaited(n.sendText('వరికి ఎరువు'));
+      await settle();
+      expect(n.state.state, AIAssistantState.processing);
+      await n.startListening(); // the mic works while KM 360 thinks
+      expect(n.state.state, AIAssistantState.listening);
+      live.say('కాదు, పత్తికి ఎరువు', done: true);
+      await settle();
+      orch.gate!.complete();
+      await settle();
+      await settle();
+      final replies = n.state.messages.where((m) => !m.isUser && !m.isNotice).map((m) => m.text).toList();
+      expect(replies, isNot(contains('OLD answer')));
+      expect(replies.last, 'NEW answer');
+      expect(n.metrics.recent.first.interrupted, isTrue, reason: 'the dropped turn is counted as interrupted');
+    });
+
+    test('stopping KM 360 while it speaks: the state is "stopped" and the turn is counted as interrupted', () async {
+      final player = FakePlayer()..holdUntilStopped = true;
+      final orch = FakeOrchestrator([const AIReply(reply: 'పత్తికి యూరియా వేయండి.')]);
+      final n = await build(orch, player: player, lang: AppLanguage.telugu);
+      unawaited(n.sendText('పత్తికి ఎరువు?'));
+      await settle();
+      await settle();
+      expect(n.state.state, AIAssistantState.aiSpeaking);
+      n.stopSpeaking();
+      await settle();
+      expect(n.state.state, AIAssistantState.interrupted);
+      expect(n.metrics.recent.last.interrupted, isTrue);
+    });
+
+    test('no internet: the mic does not open and KM 360 says why', () async {
+      final live = FakeLive();
+      final orch = FakeOrchestrator([]);
+      final n = await build(orch, live: live, lang: AppLanguage.telugu);
+      n.online = false;
+      await n.startListening();
+      expect(live.locales, isEmpty);
+      expect(n.state.messages.last.isNotice, isTrue);
+      expect(n.state.messages.last.text, contains('ఇంటర్నెట్'));
+    });
+
+    test('every voice turn is timed: mic, words, answer and first sound, without the words themselves', () async {
+      var t = DateTime(2026, 12, 16, 10);
+      final metrics = VoiceMetrics(clock: () => t = t.add(const Duration(milliseconds: 100)));
+      final live = FakeLive();
+      final orch = FakeOrchestrator([const AIReply(reply: 'రెండు రోజులకు ఒకసారి నీళ్ళు ఇవ్వండి.')]);
+      final n = AIAssistantNotifier(FakeTts(), FakeRecorder(), FakePlayer(), orch, FakePhotos(),
+          currentLanguage: AppLanguage.telugu, live: live, metrics: metrics);
+      await settle();
+      await n.startListening();
+      live.say('మిరపకు నీళ్ళు');
+      live.say('మిరపకు నీళ్ళు ఎప్పుడు', done: true);
+      await settle();
+      await settle();
+      final turn = metrics.recent.single.toJson();
+      for (final k in ['micOpenMs', 'endpointMs', 'transcriptMs', 'answerMs', 'voiceMs', 'firstSoundMs', 'totalMs']) {
+        expect(turn[k], isA<int>(), reason: k);
+      }
+      expect(turn['mode'], 'voice');
+      expect(turn['transcriptBy'], 'phone');
+      expect(turn.containsKey('failure'), isFalse);
+      expect(turn.values.whereType<String>().any((v) => v.contains('మిరప')), isFalse, reason: 'no farmer words in the timings');
+    });
+
+    test('a turn that ends with nothing heard is counted as a failure', () async {
+      final live = FakeLive();
+      final n = await build(FakeOrchestrator([]), live: live);
+      await n.startListening();
+      live.say('', done: true);
+      await settle();
+      expect(n.metrics.recent.single.failure, 'notHeard');
+    });
+  });
+
+  testWidgets('screen: with no internet the header says so, and typed words stay in the box', (tester) async {
+    phoneScreen(tester);
+    final orch = FakeOrchestrator([]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
+        km360OnlineProvider.overrideWithValue(false),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('No internet'), findsOneWidget);
+    await openKeyboard(tester);
+    await tester.enterText(find.byKey(const Key('km360_input')), 'Urea for cotton?');
+    await tester.tap(find.byKey(const Key('km360_send')));
+    await tester.pumpAndSettle();
+    expect(orch.calls, isEmpty);
+    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).controller!.text, 'Urea for cotton?');
   });
 }

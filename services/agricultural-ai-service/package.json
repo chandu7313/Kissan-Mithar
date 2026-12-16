@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
-    "test": "tsx test/agricultural-ai.test.ts",
+    "test": "tsx test/agricultural-ai.test.ts && tsx test/tools.test.ts && tsx test/sessions.test.ts && tsx test/limits.test.ts && tsx test/orchestrator.test.ts && tsx test/weather-audit.test.ts && tsx test/orchard.test.ts && tsx test/km360-chat.test.ts && tsx test/gemini.test.ts && tsx test/voice.test.ts && tsx test/service-actions.test.ts && tsx test/rag.test.ts && tsx test/pronunciation.test.ts && tsx test/voice-bench.test.ts",
     "test:tools": "tsx test/tools.test.ts",
     "test:sessions": "tsx test/sessions.test.ts",
     "test:limits": "tsx test/limits.test.ts",
@@ -20,7 +20,10 @@
     "test:gemini": "tsx test/gemini.test.ts",
     "test:voice": "tsx test/voice.test.ts",
     "test:service-actions": "tsx test/service-actions.test.ts",
-    "test:rag": "tsx test/rag.test.ts"
+    "test:rag": "tsx test/rag.test.ts",
+    "test:pronunciation": "tsx test/pronunciation.test.ts",
+    "test:voice-bench": "tsx test/voice-bench.test.ts",
+    "bench:voice": "tsx bench/voice/run.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",
