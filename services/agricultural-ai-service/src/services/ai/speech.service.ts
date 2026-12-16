@@ -148,7 +148,9 @@ export class SpeechService {
     for (const attempt of attempts) {
       if (left() < MIN_CALL_MS) break;
       try {
-        return await attempt.run();
+        const heard = await attempt.run();
+        logger.info({ stage: 'stt', model: attempt.name, ms: Date.now() - started, chars: heard.text.length, languageCode: heard.languageCode }, '[Speech] Transcribed');
+        return heard;
       } catch (error: any) {
         logger.warn({ model: attempt.name, ...errInfo(error) }, '[Speech] Transcription failed, trying the next');
       }
@@ -172,7 +174,8 @@ export class SpeechService {
           },
         ],
       }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+      // Writing down speech needs no reasoning; thinking only made it slower (often past the time limit).
+      generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } },
     }, { headers: geminiHeaders(), timeout: Math.min(8000, timeLeft) });
 
     const raw = (res.data?.candidates?.[0]?.content?.parts || [])
@@ -229,6 +232,7 @@ export class SpeechService {
     if (kept) {
       voiced.delete(key); // most recently used goes last
       voiced.set(key, kept);
+      logger.info({ stage: 'tts', model: kept.model, ms: 0, chars: spoken.length, cached: true }, '[Speech] Voiced');
       return kept;
     }
 
@@ -255,6 +259,7 @@ export class SpeechService {
         }
         const result: SpokenAudio = { audioBase64: wav.toString('base64'), mimeType: 'audio/wav', model };
         keepVoiced(key, result);
+        logger.info({ stage: 'tts', model, ms: Date.now() - started, chars: spoken.length, cached: false }, '[Speech] Voiced');
         return result;
       } catch (error: any) {
         logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini voice failed');

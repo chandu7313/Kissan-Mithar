@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/models/ai_state.dart';
 import '../../domain/models/ai_message.dart';
 import '../../data/services/voice_providers.dart';
@@ -92,17 +94,35 @@ const Map<String, Map<AppLanguage, String>> _aiText = {
     AppLanguage.kannada: 'ದಯವಿಟ್ಟು ನನ್ನ ಬೆಳೆಯ ಈ ಫೋಟೋ ನೋಡಿ.',
   },
   'typeHint': {
-    AppLanguage.english: 'Type your question…',
-    AppLanguage.telugu: 'మీ ప్రశ్న టైప్ చేయండి…',
-    AppLanguage.hindi: 'अपना सवाल लिखें…',
-    AppLanguage.kannada: 'ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಟೈಪ್ ಮಾಡಿ…',
+    AppLanguage.english: 'Ask anything about farming…',
+    AppLanguage.telugu: 'వ్యవసాయం గురించి ఏదైనా అడగండి…',
+    AppLanguage.hindi: 'खेती के बारे में कुछ भी पूछिए…',
+    AppLanguage.kannada: 'ಕೃಷಿ ಬಗ್ಗೆ ಏನಾದರೂ ಕೇಳಿ…',
   },
   // Screen labels.
   'kmSubtitle': {
-    AppLanguage.english: 'Your farming friend',
-    AppLanguage.telugu: 'మీ వ్యవసాయ మిత్రుడు',
-    AppLanguage.hindi: 'आपका खेती का साथी',
-    AppLanguage.kannada: 'ನಿಮ್ಮ ಕೃಷಿ ಮಿತ್ರ',
+    AppLanguage.english: 'AI Farming Assistant',
+    AppLanguage.telugu: 'AI వ్యవసాయ సహాయకుడు',
+    AppLanguage.hindi: 'AI खेती सहायक',
+    AppLanguage.kannada: 'AI ಕೃಷಿ ಸಹಾಯಕ',
+  },
+  'today': {
+    AppLanguage.english: 'Today',
+    AppLanguage.telugu: 'ఈరోజు',
+    AppLanguage.hindi: 'आज',
+    AppLanguage.kannada: 'ಇಂದು',
+  },
+  'yesterday': {
+    AppLanguage.english: 'Yesterday',
+    AppLanguage.telugu: 'నిన్న',
+    AppLanguage.hindi: 'कल',
+    AppLanguage.kannada: 'ನಿನ್ನೆ',
+  },
+  'analysisResult': {
+    AppLanguage.english: 'Analysis result',
+    AppLanguage.telugu: 'విశ్లేషణ ఫలితం',
+    AppLanguage.hindi: 'जाँच का नतीजा',
+    AppLanguage.kannada: 'ವಿಶ್ಲೇಷಣೆಯ ಫಲಿತಾಂಶ',
   },
   'askAbout': {
     AppLanguage.english: 'Ask me about',
@@ -730,7 +750,17 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   final AIOrchestrator _orchestrator;
   final PhotoUploader _photos;
 
-  /// The app's language setting (used until the farmer says something).
+  /// The phone's own speech recognition, for the farmer's words while they talk. Null: record only.
+  final LiveSpeech? _live;
+
+  /// How long an answer waits for its voice before it is shown anyway.
+  final Duration _voiceWait;
+
+  /// How loud the farmer is while KM 360 listens, 0 to 1, for the voice waves. Kept out of [state]
+  /// so the chat is not rebuilt ten times a second.
+  final ValueNotifier<double> voiceLevel = ValueNotifier(0);
+
+  /// KM 360's starting language (Telugu unless set otherwise). (used until the farmer says something).
   AppLanguage currentLanguage;
 
   /// The language the conversation is actually in: what the farmer last spoke or typed, as detected
@@ -740,9 +770,6 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   /// Server conversation id, so KM 360 remembers earlier answers (e.g. the question before the soil values).
   String? _sessionId;
-
-  /// The farmer is talking (not typing): after KM 360 answers, it listens again, like a phone call.
-  bool _conversationByVoice = false;
 
   /// Bumped whenever the farmer interrupts, so a reply voice that arrives late is not played.
   int _speechTurn = 0;
@@ -755,7 +782,11 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     this._photos, {
     this.currentLanguage = AppLanguage.english,
     bool greet = true,
-  }) : _talkLanguage = currentLanguage,
+    LiveSpeech? live,
+    Duration voiceWait = const Duration(seconds: 8),
+  }) : _live = live,
+       _voiceWait = voiceWait,
+       _talkLanguage = currentLanguage,
        super(AIAssistantStateData(state: AIAssistantState.idle, messages: [])) {
     _init(greet);
   }
@@ -772,12 +803,37 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _addMessage(
       AIMessage(text: greeting, isUser: false, timestamp: DateTime.now()),
     );
-    await _say(greeting, currentLanguage, listenAfter: false);
+    await _say(greeting, currentLanguage);
   }
 
+  /// Follows the farmer into Telugu, Kannada or Hindi. English words do not switch KM 360 to
+  /// English: it keeps answering in its own language unless the farmer sets the app to English.
+  void _follow(String? code) {
+    if (code == null) return;
+    final lang = AppLanguage.fromCode(code);
+    if (lang == AppLanguage.english && currentLanguage != AppLanguage.english)
+      return;
+    _talkLanguage = lang;
+  }
+
+  /// The farmer picked another language for KM 360 (or their saved choice just loaded).
   void updateLanguage(AppLanguage lang) {
+    if (lang == currentLanguage && lang == _talkLanguage) return;
     currentLanguage = lang;
     _talkLanguage = lang;
+    // Nothing said yet but the welcome: welcome them again, in the language they chose.
+    final m = state.messages;
+    if (m.length == 1 && !m.first.isUser && !_busy) {
+      final greeting = aiText('greeting', lang);
+      state = state.copyWith(
+        messages: [
+          AIMessage(text: greeting, isUser: false, timestamp: DateTime.now()),
+        ],
+      );
+      _stopVoice().then((_) {
+        if (mounted) _say(greeting, lang);
+      });
+    }
   }
 
   bool get _busy =>
@@ -787,26 +843,46 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   // ---------------------------------------------------------------- speaking
 
-  bool _listenAfterSpeaking = false;
+  /// Voice clips already made in this conversation, by language and text: "Hear again" and repeated
+  /// sentences play them instead of asking the server (and paying) again. The oldest go first.
+  final Map<String, Uint8List> _voiceCache = {};
+  static const _voiceCacheSize = 40;
+
+  /// Asks for every piece at once: while one plays, the next is being voiced.
+  List<Future<Uint8List?>> _voice(List<String> pieces, AppLanguage lang) => [
+    for (final piece in pieces) _voicePiece(piece, lang),
+  ];
+
+  Future<Uint8List?> _voicePiece(String piece, AppLanguage lang) {
+    final key = '${lang.code}|$piece';
+    final cached = _voiceCache.remove(key);
+    if (cached != null) {
+      _voiceCache[key] = cached; // now the most recently used
+      return Future.value(cached);
+    }
+    return _orchestrator
+        .speak(text: piece, languageCode: lang.code)
+        .then<Uint8List?>((wav) {
+          _voiceCache[key] = wav;
+          if (_voiceCache.length > _voiceCacheSize) {
+            _voiceCache.remove(_voiceCache.keys.first);
+          }
+          return wav;
+        }, onError: (_) => null);
+  }
 
   /// Speaks [text] in KM 360's natural voice (from the server), sentence by sentence so the farmer
   /// hears the start sooner; the phone's own voice says whatever the natural voice could not.
+  /// [voiced] is the voice already being made for it, if any.
   Future<void> _say(
     String text,
     AppLanguage lang, {
-    required bool listenAfter,
+    List<Future<Uint8List?>>? voiced,
   }) async {
     final turn = ++_speechTurn;
-    _listenAfterSpeaking = listenAfter;
     state = state.copyWith(state: AIAssistantState.aiSpeaking);
     final pieces = speechChunks(text);
-    // Every piece is asked for at once: while one plays, the next is being voiced.
-    final voiced = [
-      for (final piece in pieces)
-        _orchestrator
-            .speak(text: piece, languageCode: lang.code)
-            .then<Uint8List?>((wav) => wav, onError: (_) => null),
-    ];
+    voiced ??= _voice(pieces, lang);
     for (var i = 0; i < pieces.length; i++) {
       final wav = await voiced[i];
       if (!mounted || turn != _speechTurn) return;
@@ -837,16 +913,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   void _afterSpeaking() {
     if (!mounted || state.state != AIAssistantState.aiSpeaking) return;
+    // The mic stays off until the farmer taps it.
     state = state.copyWith(state: AIAssistantState.readyToListen);
-    if (_listenAfterSpeaking && _conversationByVoice) {
-      _listenAfterSpeaking = false;
-      startListening(auto: true);
-    }
   }
 
   Future<void> _stopVoice() async {
     _speechTurn++;
-    _listenAfterSpeaking = false;
     await _player.stop();
     await _ttsProvider.stop();
   }
@@ -854,63 +926,130 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// Says one of KM 360's earlier replies again (the farmer tapped "Hear again").
   Future<void> sayAgain(String text) async {
     if (_busy || text.trim().isEmpty) return;
-    _conversationByVoice = false;
     await _stopVoice();
-    await _say(text, _talkLanguage, listenAfter: false);
+    await _say(text, _talkLanguage);
   }
 
   void stopSpeaking() async {
-    _conversationByVoice = false;
     await _stopVoice();
+    await _live?.cancel();
     await _recorder.cancel();
     if (mounted) state = state.copyWith(state: AIAssistantState.readyToListen);
   }
 
   // ---------------------------------------------------------------- listening
 
-  bool _autoListen = false;
+  /// What the phone's speech recognition has heard so far in this turn.
+  String _heard = '';
 
-  /// Starts recording the farmer. [auto] is the re-listen after KM 360 answered a spoken question;
-  /// if the farmer stays quiet then, the conversation simply rests.
-  Future<void> startListening({bool auto = false}) async {
+  /// Completes when the phone's speech recognition has ended (null when it is not running).
+  Completer<void>? _liveEnded;
+
+  /// The voice note recorder is running (it gives the voice level in a browser, and the audio for
+  /// the server when the phone could not make out the words).
+  bool _recordingOn = false;
+
+  /// Starts hearing the farmer (they tapped the mic).
+  Future<void> startListening() async {
     if (state.state == AIAssistantState.processing ||
         state.state == AIAssistantState.understanding)
       return;
     if (state.state == AIAssistantState.listening) return;
     await _stopVoice();
-    final started = await _recorder.start(onAutoStop: () => stopListening());
+    _heard = '';
+    _liveEnded = null;
+    _recordingOn = false;
+    voiceLevel.value = 0;
+    void level(double v) {
+      if (mounted) voiceLevel.value = v;
+    }
+
+    final live = _live;
+    if (live != null) {
+      final ended = Completer<void>();
+      _liveEnded = ended;
+      final started = await live.start(
+        localeId: _speechCode(_talkLanguage),
+        onWords: (words, done) => _onWords(ended, words, done),
+        onLevel: level,
+      );
+      if (!started) _liveEnded = null;
+    }
+    if (_liveEnded == null || !live!.reportsLevel) {
+      _recordingOn = await _recorder.start(
+        onAutoStop: () => stopListening(),
+        onLevel: level,
+      );
+    }
     if (!mounted) return;
-    if (!started) {
-      _conversationByVoice = false;
+    if (_liveEnded == null && !_recordingOn) {
       _notice('voiceUnavailable');
       state = state.copyWith(state: AIAssistantState.readyToListen);
       return;
     }
-    _autoListen = auto;
     state = state.copyWith(
       state: AIAssistantState.listening,
-      partialTranscript: null,
+      partialTranscript: _heard.isEmpty ? null : _heard,
     );
+    // Recognition already ended while the recorder was starting.
+    if (_liveEnded?.isCompleted == true &&
+        (_heard.isNotEmpty || !_recordingOn)) {
+      await stopListening();
+    }
   }
 
-  /// Ends the recording (the farmer tapped, or paused after speaking) and sends what they said.
+  /// Words from the phone's speech recognition: shown as the farmer talks, and answered as soon as
+  /// recognition ends after they pause.
+  void _onWords(Completer<void> turn, String words, bool done) {
+    if (turn != _liveEnded || turn.isCompleted || !mounted) return;
+    if (words.trim().isNotEmpty) _heard = words.trim();
+    if (done) turn.complete();
+    if (state.state != AIAssistantState.listening) return;
+    state = state.copyWith(
+      state: AIAssistantState.listening,
+      partialTranscript: _heard.isEmpty ? null : _heard,
+    );
+    // Recognition that ends with nothing heard (a browser gives up early) leaves the recorder
+    // listening, if it is running.
+    if (done && (_heard.isNotEmpty || !_recordingOn)) stopListening();
+  }
+
+  /// Ends listening (the farmer tapped, or paused after speaking) and sends what they said: the
+  /// words the phone heard straight away, otherwise the voice note through the server.
   Future<void> stopListening() async {
     if (state.state != AIAssistantState.listening) return;
-    final audio = await _recorder.stop();
+    state = state.copyWith(
+      state: AIAssistantState.understanding,
+      partialTranscript: _heard.isEmpty ? null : _heard,
+    );
+    voiceLevel.value = 0;
+    final recorded = _recordingOn
+        ? _recorder.stop()
+        : Future<RecordedAudio?>.value(null);
+    _recordingOn = false;
+    final ended = _liveEnded;
+    if (ended != null && !ended.isCompleted) {
+      await _live?.stop();
+      // The last words come just after stopping; the wait is short so the answer is not held up.
+      await ended.future.timeout(
+        const Duration(milliseconds: 800),
+        onTimeout: () {},
+      );
+    }
+    _liveEnded = null;
+    final audio = await recorded;
     if (!mounted) return;
+
+    if (_heard.isNotEmpty) {
+      await _send(_heard, byVoice: true);
+      return;
+    }
     if (audio == null) {
-      if (_autoListen) {
-        // Nobody spoke after the answer: stop listening quietly.
-        _conversationByVoice = false;
-        state = state.copyWith(state: AIAssistantState.readyToListen);
-      } else {
-        _notice('notHeard');
-        state = state.copyWith(state: AIAssistantState.readyToListen);
-      }
+      _notice('notHeard');
+      state = state.copyWith(state: AIAssistantState.readyToListen);
       return;
     }
 
-    state = state.copyWith(state: AIAssistantState.understanding);
     try {
       final transcript = await _orchestrator.transcribe(
         audio: audio,
@@ -922,13 +1061,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         state = state.copyWith(state: AIAssistantState.readyToListen);
         return;
       }
-      if (transcript.languageCode != null)
-        _talkLanguage = AppLanguage.fromCode(transcript.languageCode!);
-      _conversationByVoice = true;
-      await _send(transcript.text);
+      _follow(transcript.languageCode);
+      await _send(transcript.text, byVoice: true);
     } catch (_) {
       if (!mounted) return;
-      _conversationByVoice = false;
       _notice('voiceFailed');
       state = state.copyWith(state: AIAssistantState.readyToListen);
     }
@@ -942,12 +1078,15 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     var message = text.trim();
     if (message.isEmpty && photo == null) return;
     if (message.isEmpty) message = aiText('photoMessage', _talkLanguage);
-    _conversationByVoice = false;
     await _stopVoice();
     await _send(message, photo: photo);
   }
 
-  Future<void> _send(String text, {Uint8List? photo}) async {
+  Future<void> _send(
+    String text, {
+    Uint8List? photo,
+    bool byVoice = false,
+  }) async {
     if (photo != null) _lastPhoto = photo;
     // "Yes" / "no" to a request card waiting for the farmer is answered here, not by the server.
     final waiting = _waitingRequest;
@@ -955,7 +1094,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       final answer = answerToCard(text);
       if (answer != null) {
         _addMessage(
-          AIMessage(text: text, isUser: true, timestamp: DateTime.now()),
+          AIMessage(
+            text: text,
+            isUser: true,
+            byVoice: byVoice,
+            timestamp: DateTime.now(),
+          ),
         );
         if (answer) {
           await confirmAction(waiting.action!.id);
@@ -970,6 +1114,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         text: text,
         isUser: true,
         hasPhoto: photo != null,
+        photo: photo,
+        byVoice: byVoice,
         timestamp: DateTime.now(),
       ),
     );
@@ -987,8 +1133,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       );
       if (reply.sessionId != null) _sessionId = reply.sessionId;
       if (!mounted) return;
-      if (reply.languageCode != null)
-        _talkLanguage = AppLanguage.fromCode(reply.languageCode!);
+      _follow(reply.languageCode);
+      // The answer shows when its voice is ready, so the farmer hears it as it appears instead of
+      // several seconds later. A slow voice does not hold the text back for long.
+      final voiced = _voice(speechChunks(reply.reply), _talkLanguage);
+      await voiced.first.timeout(_voiceWait, onTimeout: () => null);
+      if (!mounted) return;
       _addMessage(
         AIMessage(text: reply.reply, isUser: false, timestamp: DateTime.now()),
       );
@@ -1004,10 +1154,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
           ),
         );
       }
-      await _say(reply.reply, _talkLanguage, listenAfter: true);
+      await _say(reply.reply, _talkLanguage, voiced: voiced);
     } catch (_) {
       if (!mounted) return;
-      _conversationByVoice = false;
       _notice('offline');
       state = state.copyWith(state: AIAssistantState.error);
     }
@@ -1079,7 +1228,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       _addMessage(
         AIMessage(text: said, isUser: false, timestamp: DateTime.now()),
       );
-      await _say(said, _talkLanguage, listenAfter: false);
+      await _say(said, _talkLanguage);
     } catch (e) {
       if (!mounted) return;
       _setStatus(id, ActionStatus.failed);
@@ -1093,7 +1242,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
           timestamp: DateTime.now(),
         ),
       );
-      await _say(said, _talkLanguage, listenAfter: false);
+      await _say(said, _talkLanguage);
     }
   }
 
@@ -1106,7 +1255,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _addMessage(
       AIMessage(text: said, isUser: false, timestamp: DateTime.now()),
     );
-    await _say(said, _talkLanguage, listenAfter: true);
+    await _say(said, _talkLanguage);
   }
 
   static bool _isSignInError(Object e) {
@@ -1134,7 +1283,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _speechTurn++;
     _player.stop();
     _ttsProvider.stop();
+    _live?.cancel();
     _recorder.cancel();
+    voiceLevel.dispose();
     super.dispose();
   }
 }
@@ -1145,6 +1296,57 @@ final voiceRecorderProvider = Provider<VoiceRecorder>(
 );
 final speechPlayerProvider = Provider<SpeechPlayer>(
   (ref) => DeviceSpeechPlayer(),
+);
+final liveSpeechProvider = Provider<LiveSpeech?>((ref) => DeviceLiveSpeech());
+
+/// The languages a farmer can choose for KM 360.
+const km360Languages = [
+  AppLanguage.telugu,
+  AppLanguage.hindi,
+  AppLanguage.english,
+];
+
+/// KM 360's language: Telugu until the farmer picks another, and their pick is kept on the phone.
+/// It is KM 360's own choice, separate from the app language.
+class Km360LanguageNotifier extends StateNotifier<AppLanguage> {
+  static const prefKey = 'km360_language';
+
+  Km360LanguageNotifier() : super(AppLanguage.telugu) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final code = (await SharedPreferences.getInstance()).getString(prefKey);
+      if (!mounted || code == null) return;
+      final lang = AppLanguage.fromCode(code);
+      if (km360Languages.contains(lang)) state = lang;
+    } catch (_) {
+      // Stays in Telugu.
+    }
+  }
+
+  Future<void> choose(AppLanguage lang) async {
+    state = lang;
+    try {
+      await (await SharedPreferences.getInstance()).setString(
+        prefKey,
+        lang.code,
+      );
+    } catch (_) {
+      // Used for now, just not remembered.
+    }
+  }
+}
+
+final km360LanguageChoiceProvider =
+    StateNotifierProvider<Km360LanguageNotifier, AppLanguage>(
+      (ref) => Km360LanguageNotifier(),
+    );
+
+/// The language KM 360 talks in.
+final km360LanguageProvider = Provider<AppLanguage>(
+  (ref) => ref.watch(km360LanguageChoiceProvider),
 );
 
 /// [text] split into at most three pieces to voice one after another, so KM 360 starts talking
@@ -1204,11 +1406,12 @@ final aiAssistantProvider =
         ref.watch(speechPlayerProvider),
         ref.watch(aiOrchestratorProvider),
         ref.watch(photoUploaderProvider),
-        currentLanguage: ref.read(languageProvider),
+        // Read, not watched: a new language must not throw the conversation away.
+        currentLanguage: ref.read(km360LanguageProvider),
+        live: ref.watch(liveSpeechProvider),
       );
-      // Follow the app language without throwing the conversation away.
       ref.listen<AppLanguage>(
-        languageProvider,
+        km360LanguageProvider,
         (_, lang) => notifier.updateLanguage(lang),
       );
       return notifier;

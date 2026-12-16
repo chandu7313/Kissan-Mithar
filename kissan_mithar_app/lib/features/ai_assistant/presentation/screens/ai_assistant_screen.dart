@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../domain/models/ai_message.dart';
@@ -19,10 +22,12 @@ class AIAssistantScreen extends ConsumerStatefulWidget {
   ConsumerState<AIAssistantScreen> createState() => _AIAssistantScreenState();
 }
 
-// A modern assistant look: a soft canvas, white surfaces, hairline borders, one soft shadow, and a
-// green-to-emerald accent that marks KM 360 itself.
-const _canvas = Color(0xFFF6F8F6);
+// A farm chat: a soft mint field behind the conversation, white KM 360 cards, light-green farmer
+// bubbles, and one green accent for KM 360's own buttons.
+const _canvas = Color(0xFFF1F8F2);
 const _tint = Color(0xFFE7F3EA);
+const _mine = Color(0xFFDDF3DF);
+const _mineLine = Color(0xFFC6E8CA);
 const _line = Color(0xFFE4E9E4);
 const _emerald = Color(0xFF12A06A);
 const _brand = LinearGradient(
@@ -33,6 +38,12 @@ const _brand = LinearGradient(
 const _shadow = [
   BoxShadow(color: Color(0x120B3D1C), blurRadius: 24, offset: Offset(0, 8)),
 ];
+const _softShadow = [
+  BoxShadow(color: Color(0x100B3D1C), blurRadius: 12, offset: Offset(0, 3)),
+];
+
+/// "9:32 AM" under each message.
+final _clock = DateFormat('h:mm a');
 
 class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     with SingleTickerProviderStateMixin {
@@ -41,14 +52,34 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   final ImagePicker _picker = ImagePicker();
   final FocusNode _inputFocus = FocusNode();
 
+  /// Voice first: the camera, the big mic and the keyboard button, until the farmer taps the
+  /// keyboard to type.
+  bool _typing = false;
+
+  void _openKeyboard() {
+    setState(() => _typing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _inputFocus.requestFocus();
+    });
+  }
+
+  /// The mic: tap to speak, tap again to send what was said.
+  void _toggleMic(bool isListening) {
+    final notifier = ref.read(aiAssistantProvider.notifier);
+    if (isListening) {
+      notifier.stopListening();
+      return;
+    }
+    _inputFocus.unfocus();
+    if (_typing) setState(() => _typing = false);
+    notifier.startListening();
+  }
+
   /// Ripples around the mic while listening, and KM 360's face while it speaks.
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
   );
-
-  /// Voice first: only the mic shows until the farmer taps the keyboard button.
-  bool _typing = false;
 
   @override
   void initState() {
@@ -78,17 +109,6 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     } else if (!on && _pulse.isAnimating) {
       _pulse.stop();
       _pulse.value = 0;
-    }
-  }
-
-  void _setTyping(bool typing) {
-    setState(() => _typing = typing);
-    if (typing) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _inputFocus.requestFocus();
-      });
-    } else {
-      _inputFocus.unfocus();
     }
   }
 
@@ -213,18 +233,23 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   @override
   Widget build(BuildContext context) {
     final aiState = ref.watch(aiAssistantProvider);
-    ref.watch(languageProvider);
+    ref.watch(km360LanguageProvider);
     // Labels follow the language the farmer is actually talking in.
     final lang = ref.read(aiAssistantProvider.notifier).talkLanguage;
     final isListening = aiState.state == AIAssistantState.listening;
     final isProcessing =
         aiState.state == AIAssistantState.processing ||
         aiState.state == AIAssistantState.understanding;
-    final isSpeaking = aiState.state == AIAssistantState.aiSpeaking;
-    final onlyGreeting = aiState.messages.length <= 1;
+    final messages = aiState.messages;
+    final onlyGreeting = messages.length <= 1;
+    // What the farmer is saying right now (before it is sent).
+    final heard =
+        (isListening || aiState.state == AIAssistantState.understanding)
+        ? aiState.partialTranscript?.trim() ?? ''
+        : '';
     // The reply being spoken right now: its face moves.
-    final speakingIndex = isSpeaking
-        ? aiState.messages.lastIndexWhere((m) => !m.isUser)
+    final speakingIndex = aiState.state == AIAssistantState.aiSpeaking
+        ? messages.lastIndexWhere((m) => !m.isUser)
         : -1;
 
     // Follow the conversation once it starts; the greeting screen stays at the top.
@@ -238,123 +263,79 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
       aiAssistantProvider.select((s) => s.state),
       (_, state) => _animate(state),
     );
+    // The farmer's words appear at the bottom of the chat as they talk.
+    ref.listen(aiAssistantProvider.select((s) => s.partialTranscript), (
+      before,
+      now,
+    ) {
+      if (now != null && (before == null || _follow)) _scrollToEnd();
+    });
+
+    // The conversation, with a "Today" chip wherever a new day starts.
+    final chat = <Widget>[];
+    DateTime? day;
+    for (final (i, m) in messages.indexed) {
+      // Before the first question the greeting sits in the welcome card instead.
+      if (onlyGreeting && i == 0) continue;
+      final d = DateUtils.dateOnly(m.timestamp);
+      if (d != day) {
+        day = d;
+        chat.add(_dayChip(d, lang));
+      }
+      final prev = i > 0 ? messages[i - 1] : null;
+      chat.add(
+        _bubble(
+          m,
+          lang,
+          live: i == speakingIndex,
+          afterPhoto: prev != null && prev.isUser && prev.hasPhoto,
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: _canvas,
-      appBar: _header(aiState.state, lang),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: NotificationListener<Notification>(
-                onNotification: _onListNote,
-                child: ListView(
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  children: [
-                    // Before the first question the greeting sits in the welcome card,
-                    // so the topic tiles fit on the screen too.
-                    if (onlyGreeting)
-                      _welcomeCard(
-                        lang,
-                        aiState.messages.firstOrNull,
-                        live: speakingIndex == 0,
-                      ),
-                    for (final (i, m) in aiState.messages.indexed)
-                      if (!onlyGreeting || i > 0)
-                        _bubble(m, lang, live: i == speakingIndex),
-                    if (isProcessing) _thinkingBubble(),
-                    if (onlyGreeting && !isProcessing)
-                      _buildShortcutsGrid(lang),
-                  ],
-                ),
-              ),
-            ),
-            _inputPanel(
-              aiState.state,
-              lang,
-              isListening: isListening,
-              isProcessing: isProcessing,
-              isSpeaking: isSpeaking,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------- header
-
-  PreferredSizeWidget _header(AIAssistantState state, AppLanguage lang) {
-    final dot = switch (state) {
-      AIAssistantState.listening => Colors.redAccent,
-      AIAssistantState.aiSpeaking => AppColors.accentSunGold,
-      AIAssistantState.processing ||
-      AIAssistantState.understanding => Colors.orangeAccent,
-      _ => const Color(0xFF34C759),
-    };
-    return AppBar(
-      toolbarHeight: 64,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      backgroundColor: _canvas,
-      surfaceTintColor: Colors.transparent,
-      foregroundColor: AppColors.textPrimary,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
-      leadingWidth: 64,
-      leading: Center(
-        child: Material(
-          color: Colors.white,
-          shape: const CircleBorder(side: BorderSide(color: _line)),
-          child: IconButton(
-            key: const Key('km360_back'),
-            tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-            color: AppColors.textPrimary,
-            onPressed: _goBack,
-          ),
-        ),
-      ),
-      titleSpacing: 2,
-      title: Row(
+      appBar: _header(aiState.state, lang, _lastReply(messages)),
+      body: Stack(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              _face(38),
-              Positioned(
-                right: -1,
-                bottom: -1,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: dot,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _canvas, width: 2),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 10),
-          Expanded(
+          const Positioned.fill(child: _FieldBackdrop()),
+          SafeArea(
+            top: false,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'KM 360',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: NotificationListener<Notification>(
+                    onNotification: _onListNote,
+                    child: ListView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                      children: [
+                        if (onlyGreeting)
+                          _welcomeCard(
+                            lang,
+                            messages.firstOrNull,
+                            live: speakingIndex == 0,
+                          ),
+                        ...chat,
+                        if (heard.isNotEmpty) _liveBubble(heard),
+                        if (isProcessing) _thinkingBubble(),
+                        if (onlyGreeting && !isProcessing && heard.isEmpty)
+                          _buildShortcutsGrid(lang),
+                      ],
+                    ),
                   ),
                 ),
-                _buildStateIndicator(state, lang),
+                _typing
+                    ? _composer(
+                        lang,
+                        isListening: isListening,
+                        isProcessing: isProcessing,
+                      )
+                    : _voiceDock(
+                        lang,
+                        isListening: isListening,
+                        isProcessing: isProcessing,
+                      ),
               ],
             ),
           ),
@@ -362,6 +343,215 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
       ),
     );
   }
+
+  /// KM 360's latest answer (not a notice or a card): what the speaker button says again.
+  AIMessage? _lastReply(List<AIMessage> messages) {
+    for (final m in messages.reversed) {
+      if (!m.isUser && !m.isNotice && m.action == null && m.text.isNotEmpty) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- header
+
+  /// తెలుగు, हिंदी or English: the language KM 360 talks in. Kept for next time.
+  Widget _languageChoice(bool busy) {
+    final chosen = ref.watch(km360LanguageProvider);
+    return PopupMenuButton<AppLanguage>(
+      key: const Key('km360_language'),
+      enabled: !busy,
+      tooltip: 'Language',
+      initialValue: chosen,
+      onSelected: (l) =>
+          ref.read(km360LanguageChoiceProvider.notifier).choose(l),
+      itemBuilder: (_) => [
+        for (final l in km360Languages)
+          PopupMenuItem(
+            key: Key('km360_language_${l.code}'),
+            value: l,
+            child: Text(
+              l.nativeName,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              chosen.nativeName,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: busy ? AppColors.textSecondary : AppColors.primary,
+              ),
+            ),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: busy ? AppColors.textSecondary : AppColors.primary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _header(
+    AIAssistantState state,
+    AppLanguage lang,
+    AIMessage? lastReply,
+  ) {
+    final dot = switch (state) {
+      AIAssistantState.listening => Colors.redAccent,
+      AIAssistantState.aiSpeaking => AppColors.accentSunGold,
+      AIAssistantState.processing ||
+      AIAssistantState.understanding => Colors.orangeAccent,
+      _ => const Color(0xFF34C759),
+    };
+    final speaking = state == AIAssistantState.aiSpeaking;
+    final busy =
+        state == AIAssistantState.listening ||
+        state == AIAssistantState.processing ||
+        state == AIAssistantState.understanding;
+    final notifier = ref.read(aiAssistantProvider.notifier);
+    return AppBar(
+      toolbarHeight: 62,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: AppColors.textPrimary,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      shape: const Border(bottom: BorderSide(color: _line)),
+      leadingWidth: 48,
+      leading: IconButton(
+        key: const Key('km360_back'),
+        tooltip: 'Back',
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 22),
+        color: AppColors.primary,
+        onPressed: _goBack,
+      ),
+      titleSpacing: 0,
+      title: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _face(42, live: speaking),
+              Positioned(
+                right: 1,
+                bottom: 1,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: dot,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'KM 360',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 18.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 5),
+                    Icon(
+                      Icons.verified_rounded,
+                      size: 19,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 1),
+                _buildStateIndicator(state, lang),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        _languageChoice(busy),
+        // Hears KM 360's latest answer again, or stops it while it speaks.
+        IconButton(
+          key: const Key('km360_speaker'),
+          tooltip: speaking ? 'Stop' : 'Hear again',
+          iconSize: 28,
+          color: AppColors.primary,
+          onPressed: speaking
+              ? notifier.stopSpeaking
+              : (busy || lastReply == null)
+              ? null
+              : () => notifier.sayAgain(lastReply.text),
+          icon: Icon(
+            speaking ? Icons.volume_off_rounded : Icons.volume_up_outlined,
+          ),
+        ),
+        const SizedBox(width: 6),
+      ],
+    );
+  }
+
+  /// "Today", "Yesterday", or the date, between the messages of different days.
+  Widget _dayChip(DateTime day, AppLanguage lang) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final label = day == today
+        ? aiText('today', lang)
+        : day == today.subtract(const Duration(days: 1))
+        ? aiText('yesterday', lang)
+        : DateFormat('d MMM yyyy').format(day);
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: _softShadow,
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- welcome
 
   // ---------------------------------------------------------------- welcome
 
@@ -476,22 +666,20 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   // ---------------------------------------------------------------- chat
 
-  /// KM 360's face in a green-to-emerald ring; it gently "breathes" while KM 360 speaks.
+  /// KM 360's robot face on a soft round badge; it gently "breathes" while KM 360 speaks.
   Widget _face(double size, {bool live = false}) {
     final face = Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.06),
-      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: _brand),
-      child: Container(
-        padding: EdgeInsets.all(size * 0.03),
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white,
-        ),
-        child: ClipOval(
-          child: Image.asset('assets/images/ai-bot.png', fit: BoxFit.cover),
-        ),
+      padding: EdgeInsets.all(size * 0.05),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: _tint,
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: _softShadow,
+      ),
+      child: ClipOval(
+        child: Image.asset('assets/images/ai-bot.png', fit: BoxFit.cover),
       ),
     );
     if (!live) return face;
@@ -505,105 +693,274 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     );
   }
 
-  Widget _bubble(AIMessage m, AppLanguage lang, {bool live = false}) {
+  /// The words the app sends with a photo the farmer did not caption; not shown under the photo.
+  static final _photoOnly = {
+    for (final l in AppLanguage.values) aiText('photoMessage', l),
+  };
+
+  Widget _bubble(
+    AIMessage m,
+    AppLanguage lang, {
+    bool live = false,
+    bool afterPhoto = false,
+  }) {
     if (m.action != null) return _actionCard(m);
-    if (m.isUser) {
+    if (m.isUser) return _mineBubble(m);
+    if (m.isNotice) return _noticeBubble(m);
+    return _replyBubble(m, lang, live: live, analysis: afterPhoto);
+  }
+
+  /// "9:32 AM", with read ticks on the farmer's own messages.
+  Widget _stamp(DateTime t, {bool mine = false, bool onPhoto = false}) {
+    final color = onPhoto ? Colors.white : AppColors.textSecondary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_clock.format(t), style: TextStyle(fontSize: 11.5, color: color)),
+        if (mine) ...[
+          const SizedBox(width: 3),
+          Icon(
+            Icons.done_all_rounded,
+            size: 15,
+            color: onPhoto ? Colors.white : AppColors.primary,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The farmer's photo, with the time on it.
+  Widget _photo(AIMessage m) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Stack(
+        children: [
+          Image.memory(
+            m.photo!,
+            width: 250,
+            height: 190,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
+          Positioned(
+            right: 8,
+            bottom: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: _stamp(m.timestamp, mine: true, onPhoto: true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// What the farmer said or typed, on the right in light green; a photo shows as the photo.
+  Widget _mineBubble(AIMessage m) {
+    final caption = m.hasPhoto && _photoOnly.contains(m.text) ? null : m.text;
+    final maxWidth = MediaQuery.sizeOf(context).width * 0.78;
+    if (m.photo != null && caption == null) {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
-          margin: const EdgeInsets.only(top: 8, bottom: 8, left: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          decoration: const BoxDecoration(
-            color: _tint,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
-              bottomLeft: Radius.circular(20),
-              bottomRight: Radius.circular(6),
-            ),
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: _softShadow,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (m.hasPhoto)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 4),
-                  child: Icon(
-                    Icons.photo_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                ),
-              SelectableText(
-                m.text,
-                style: const TextStyle(
-                  fontSize: 15,
-                  height: 1.4,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
+          child: _photo(m),
         ),
       );
     }
-
-    if (m.isNotice) {
-      return Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF6E5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFDDA6)),
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        padding: m.photo != null
+            ? const EdgeInsets.fromLTRB(4, 4, 4, 8)
+            : const EdgeInsets.fromLTRB(14, 10, 12, 8),
+        decoration: const BoxDecoration(
+          color: _mine,
+          border: Border.fromBorderSide(BorderSide(color: _mineLine)),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(6),
+          ),
+          boxShadow: _softShadow,
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.info_rounded, size: 18, color: Color(0xFFE08A00)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SelectableText(
-                m.text,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  height: 1.45,
-                  color: AppColors.textPrimary,
+            if (m.photo != null)
+              _photo(m)
+            else if (m.hasPhoto)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Icon(
+                  Icons.photo_rounded,
+                  color: AppColors.primary,
+                  size: 20,
                 ),
               ),
+            if (m.byVoice)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: _VoiceTag(),
+              ),
+            if (caption != null)
+              Padding(
+                padding: m.photo != null
+                    ? const EdgeInsets.fromLTRB(10, 8, 10, 0)
+                    : EdgeInsets.zero,
+                child: SelectableText(
+                  caption,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    height: 1.45,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: EdgeInsets.only(right: m.photo != null ? 8 : 0),
+              child: _stamp(m.timestamp, mine: true),
             ),
           ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    // KM 360 talks in plain text on the page, like a modern assistant: no bubble.
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+  /// A local notice (no connection, voice unavailable), not an answer.
+  Widget _noticeBubble(AIMessage m) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF6E5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFDDA6)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _face(28, live: live),
+          const Icon(Icons.info_rounded, size: 18, color: Color(0xFFE08A00)),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 3, right: 8),
-                  child: SelectableText(
+            child: SelectableText(
+              m.text,
+              style: const TextStyle(
+                fontSize: 14.5,
+                height: 1.45,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// KM 360's answer: its face, then a white card. An answer to a leaf photo is marked
+  /// "Analysis result".
+  Widget _replyBubble(
+    AIMessage m,
+    AppLanguage lang, {
+    bool live = false,
+    bool analysis = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 6, right: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _face(36, live: live),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 8),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(6),
+                  topRight: Radius.circular(20),
+                  bottomLeft: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                ),
+                border: Border.fromBorderSide(BorderSide(color: _line)),
+                boxShadow: _softShadow,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (analysis) ...[
+                    _analysisChip(lang),
+                    const SizedBox(height: 8),
+                  ],
+                  SelectableText(
                     m.text,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 15.5,
                       height: 1.5,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                _hearAgain(m.text, lang),
-              ],
+                  const SizedBox(height: 8),
+                  // The time on the right; wraps on a narrow card or with large text.
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
+                      children: [_hearAgain(m.text, lang), _stamp(m.timestamp)],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _analysisChip(AppLanguage lang) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
+      decoration: BoxDecoration(
+        color: _tint,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.check_circle_rounded,
+            size: 20,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              aiText('analysisResult', lang),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ],
@@ -613,18 +970,23 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   Widget _thinkingBubble() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          _face(28),
-          const SizedBox(width: 10),
+          _face(36),
+          const SizedBox(width: 8),
           Container(
             key: const Key('km360_thinking'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.all(Radius.circular(20)),
-              boxShadow: _shadow,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(6),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(20),
+                bottomRight: Radius.circular(20),
+              ),
+              boxShadow: _softShadow,
             ),
             child: const _ThinkingDots(),
           ),
@@ -708,7 +1070,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     const pill = StadiumBorder();
     const pillText = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
     return Padding(
-      padding: const EdgeInsets.only(left: 38, top: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: 44, top: 4, bottom: 8),
       child: Container(
         key: Key('km360_action_${a.service}'),
         padding: const EdgeInsets.all(16),
@@ -1008,284 +1370,312 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   // ---------------------------------------------------------------- input
 
-  /// A floating, rounded dock: the mic in the middle, typing and photo beside it.
-  Widget _inputPanel(
-    AIAssistantState state,
+  /// Typing: the camera, the text box with the mic inside it (back to speaking), and Send.
+  Widget _composer(
     AppLanguage lang, {
     required bool isListening,
     required bool isProcessing,
-    required bool isSpeaking,
   }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: _typing
-                ? const EdgeInsets.all(5)
-                : const EdgeInsets.fromLTRB(12, 6, 12, 6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: _line),
-              boxShadow: _shadow,
-            ),
-            child: _typing
-                ? _typingRow(lang, isProcessing: isProcessing)
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _sideButton(
-                        key: const Key('km360_keyboard'),
-                        icon: Icons.keyboard_rounded,
-                        label: aiText('lblType', lang),
-                        tooltip: 'Type',
-                        onPressed: isListening
-                            ? null
-                            : () {
-                                if (isSpeaking) {
-                                  ref
-                                      .read(aiAssistantProvider.notifier)
-                                      .stopSpeaking();
-                                }
-                                _setTyping(true);
-                              },
+          _roundButton(
+            key: const Key('km360_photo'),
+            tooltip: 'Leaf photo',
+            icon: Icons.photo_camera_rounded,
+            onPressed: isProcessing || isListening ? null : _pickPhoto,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.only(left: 14, right: 2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: isListening
+                      ? const Color(0xFFE53935).withValues(alpha: 0.5)
+                      : _line,
+                ),
+                boxShadow: _shadow,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('km360_input'),
+                      controller: _input,
+                      focusNode: _inputFocus,
+                      // Never switched off while KM 360 thinks: that would drop the keyboard.
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 2000,
+                      style: const TextStyle(fontSize: 15.5),
+                      textInputAction: TextInputAction.send,
+                      // Sending keeps the text box ready for the next answer ("weeding", "4 workers…").
+                      onEditingComplete: _send,
+                      decoration: InputDecoration(
+                        hintText: aiText(
+                          isListening ? 'statusListening' : 'typeHint',
+                          lang,
+                        ),
+                        // One line, so the box stays slim on small phones.
+                        hintMaxLines: 1,
+                        hintStyle: TextStyle(
+                          color: isListening
+                              ? const Color(0xFFE53935)
+                              : AppColors.textSecondary,
+                        ),
+                        counterText: '',
+                        isDense: true,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 15,
+                        ),
                       ),
-                      _micButton(
-                        lang,
-                        isListening: isListening,
-                        isProcessing: isProcessing,
-                        isSpeaking: isSpeaking,
-                      ),
-                      _sideButton(
-                        key: const Key('km360_photo'),
-                        icon: Icons.add_a_photo_rounded,
-                        label: aiText('lblPhoto', lang),
-                        tooltip: 'Leaf photo',
-                        onPressed: isProcessing || isListening
-                            ? null
-                            : _pickPhoto,
-                      ),
-                    ],
+                    ),
                   ),
+                  _pillMic(
+                    isListening: isListening,
+                    isProcessing: isProcessing,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _roundButton(
+            key: const Key('km360_send'),
+            tooltip: 'Send',
+            icon: Icons.send_rounded,
+            onPressed: isProcessing ? null : _send,
           ),
         ],
       ),
     );
   }
 
-  /// A round button with its name under it, so farmers who read little still know what it does.
-  Widget _sideButton({
-    required Key key,
-    required IconData icon,
-    required String label,
-    required String tooltip,
-    required VoidCallback? onPressed,
-  }) {
-    return SizedBox(
-      width: 64,
-      child: Column(
-        children: [
-          const SizedBox(height: 8),
-          Material(
-            color: onPressed == null ? _canvas : _tint,
-            shape: const CircleBorder(),
-            child: IconButton(
-              key: key,
-              tooltip: tooltip,
-              iconSize: 22,
-              padding: const EdgeInsets.all(11),
-              onPressed: onPressed,
-              color: AppColors.primary,
-              icon: Icon(icon),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: onPressed == null
-                  ? AppColors.textMuted
-                  : AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _micButton(
+  /// Speaking (the default): the camera on the left, the big mic in the middle, the keyboard on the
+  /// right. While KM 360 listens, voice waves ring the mic and the farmer's words show in the chat.
+  Widget _voiceDock(
     AppLanguage lang, {
     required bool isListening,
     required bool isProcessing,
-    required bool isSpeaking,
   }) {
-    final gradient = isProcessing
-        ? LinearGradient(colors: [Colors.grey.shade400, Colors.grey.shade500])
-        : isListening
-        ? const LinearGradient(
-            colors: [Color(0xFFFF6B5E), Color(0xFFE53935)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : _brand;
-    final glow = isListening ? const Color(0xFFE53935) : _emerald;
-    const size = 60.0;
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: isProcessing
-              ? null
-              : () {
-                  final notifier = ref.read(aiAssistantProvider.notifier);
-                  if (isListening) {
-                    notifier.stopListening();
-                  } else if (isSpeaking) {
-                    notifier.stopSpeaking();
-                  } else {
-                    notifier.startListening();
-                  }
-                },
-          child: SizedBox(
-            width: size + 16,
-            height: size + 16,
-            child: AnimatedBuilder(
-              animation: _pulse,
-              builder: (_, child) {
-                final t = _pulse.value;
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Two ripples, half a beat apart, while KM 360 is listening.
-                    if (isListening)
-                      for (final phase in const [0.0, 0.5])
-                        Builder(
-                          builder: (_) {
-                            final p = (t + phase) % 1.0;
-                            return Container(
-                              width: size + 16 * p,
-                              height: size + 16 * p,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: glow.withValues(alpha: 0.25 * (1 - p)),
-                              ),
-                            );
-                          },
-                        ),
-                    child!,
-                  ],
-                );
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: gradient,
-                  boxShadow: [
-                    if (!isProcessing)
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _roundButton(
+            key: const Key('km360_photo'),
+            tooltip: aiText('lblPhoto', lang),
+            icon: Icons.photo_camera_rounded,
+            size: 50,
+            onPressed: isProcessing || isListening ? null : _pickPhoto,
+          ),
+          const SizedBox(width: 30),
+          _bigMic(isListening: isListening, isProcessing: isProcessing),
+          const SizedBox(width: 30),
+          _roundButton(
+            key: const Key('km360_keyboard'),
+            tooltip: aiText('lblType', lang),
+            icon: Icons.keyboard_rounded,
+            size: 50,
+            onPressed: isListening ? null : _openKeyboard,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The farmer's words while they talk, as their own bubble, until it is sent.
+  Widget _liveBubble(String words) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        key: const Key('km360_heard'),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: _mine.withValues(alpha: 0.6),
+          border: Border.all(color: _mineLine),
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(6),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 3, right: 8),
+              child: Icon(
+                Icons.mic_rounded,
+                size: 17,
+                color: Color(0xFFE53935),
+              ),
+            ),
+            Flexible(
+              child: Text(
+                words,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  height: 1.45,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The big mic in the middle; red with a stop sign, ringed by voice waves, while KM 360 listens.
+  Widget _bigMic({required bool isListening, required bool isProcessing}) {
+    const red = Color(0xFFE53935);
+    final on = !isProcessing;
+    return SizedBox(
+      width: 84,
+      height: 84,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          // Voice waves all around the mic, as loud as the farmer.
+          if (isListening)
+            Positioned.fill(
+              child: _VoiceWaves(
+                key: const Key('km360_waves'),
+                level: ref.read(aiAssistantProvider.notifier).voiceLevel,
+                inner: 37,
+              ),
+            ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 66,
+            height: 66,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: on && !isListening ? _brand : null,
+              color: isListening
+                  ? red
+                  : on
+                  ? null
+                  : const Color(0xFFC9D3CB),
+              boxShadow: on
+                  ? [
                       BoxShadow(
-                        color: glow.withValues(alpha: 0.35),
+                        color: (isListening ? red : _emerald).withValues(
+                          alpha: 0.35,
+                        ),
                         blurRadius: 18,
                         offset: const Offset(0, 6),
                       ),
-                  ],
-                ),
-                child: Icon(
-                  isListening
-                      ? Icons.stop_rounded
-                      : (isSpeaking
-                            ? Icons.volume_off_rounded
-                            : Icons.mic_rounded),
-                  color: Colors.white,
-                  size: 30,
-                ),
+                    ]
+                  : null,
+            ),
+            child: IconButton(
+              key: const Key('km360_voice'),
+              tooltip: isListening ? 'Stop' : 'Speak',
+              onPressed: on ? () => _toggleMic(isListening) : null,
+              icon: Icon(
+                isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                size: 32,
+                color: on ? Colors.white : Colors.white70,
               ),
             ),
           ),
-        ),
-        Text(
-          aiText(isListening || isSpeaking ? 'lblStop' : 'lblSpeak', lang),
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: isListening ? const Color(0xFFE53935) : AppColors.primary,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _typingRow(AppLanguage lang, {required bool isProcessing}) {
-    return Row(
-      children: [
-        IconButton(
+  /// A green round button; grey while it cannot be used.
+  Widget _roundButton({
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    double size = 48,
+  }) {
+    final on = onPressed != null;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: on ? _brand : null,
+        color: on ? null : const Color(0xFFC9D3CB),
+        boxShadow: on
+            ? [
+                BoxShadow(
+                  color: _emerald.withValues(alpha: 0.3),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: IconButton(
+        key: key,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 24, color: on ? Colors.white : Colors.white70),
+      ),
+    );
+  }
+
+  /// The mic inside the text box: tap to speak, tap again to send what was said.
+  Widget _pillMic({required bool isListening, required bool isProcessing}) {
+    const red = Color(0xFFE53935);
+    return SizedBox(
+      width: 46,
+      height: 46,
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (_, child) {
+          final p = _pulse.value;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              // A ripple while KM 360 is listening.
+              if (isListening)
+                Container(
+                  width: 34 + 14 * p,
+                  height: 34 + 14 * p,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: red.withValues(alpha: 0.22 * (1 - p)),
+                  ),
+                ),
+              child!,
+            ],
+          );
+        },
+        child: IconButton(
           key: const Key('km360_voice'),
-          tooltip: 'Speak',
-          onPressed: isProcessing
-              ? null
-              : () {
-                  _setTyping(false);
-                  ref.read(aiAssistantProvider.notifier).startListening();
-                },
-          color: AppColors.primary,
-          icon: const Icon(Icons.mic_rounded, size: 23),
-        ),
-        IconButton(
-          key: const Key('km360_photo'),
-          tooltip: 'Leaf photo',
-          onPressed: isProcessing ? null : _pickPhoto,
-          color: AppColors.primary,
-          icon: const Icon(Icons.add_a_photo_rounded, size: 21),
-        ),
-        Expanded(
-          child: TextField(
-            key: const Key('km360_input'),
-            controller: _input,
-            focusNode: _inputFocus,
-            // Never switched off while KM 360 thinks: that would drop the keyboard.
-            minLines: 1,
-            maxLines: 4,
-            maxLength: 2000,
-            style: const TextStyle(fontSize: 15),
-            textInputAction: TextInputAction.send,
-            // Sending keeps the text box ready for the next answer ("weeding", "4 workers…").
-            onEditingComplete: _send,
-            decoration: InputDecoration(
-              hintText: aiText('typeHint', lang),
-              counterText: '',
-              isDense: true,
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 4,
-                vertical: 12,
-              ),
-            ),
+          tooltip: isListening ? 'Stop' : 'Speak',
+          color: isListening ? red : AppColors.primary,
+          onPressed: isProcessing ? null : () => _toggleMic(isListening),
+          icon: Icon(
+            isListening ? Icons.stop_rounded : Icons.mic_rounded,
+            size: 26,
           ),
         ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: isProcessing ? null : _brand,
-            color: isProcessing ? _line : null,
-          ),
-          child: IconButton(
-            key: const Key('km360_send'),
-            tooltip: 'Send',
-            color: Colors.white,
-            onPressed: isProcessing ? null : _send,
-            icon: const Icon(Icons.arrow_upward_rounded, size: 21),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -1402,4 +1792,200 @@ class _ThinkingDotsState extends State<_ThinkingDots>
       ),
     );
   }
+}
+
+/// Live voice waves around the mic: short bars all round it, longer the louder the farmer speaks,
+/// moving round as new sound comes in.
+class _VoiceWaves extends StatefulWidget {
+  const _VoiceWaves({super.key, required this.level, required this.inner});
+
+  /// 0 (quiet) to 1 (loud), from the recorder or the phone's speech recognition.
+  final ValueListenable<double> level;
+
+  /// Where the bars start, from the middle of the mic.
+  final double inner;
+
+  @override
+  State<_VoiceWaves> createState() => _VoiceWavesState();
+}
+
+class _VoiceWavesState extends State<_VoiceWaves>
+    with SingleTickerProviderStateMixin {
+  static const _count = 36;
+  final _bars = List<double>.filled(_count, 0, growable: true);
+  final _random = math.Random();
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _last = Duration.zero;
+  double _smooth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  void _tick(Duration elapsed) {
+    // A new bar about 14 times a second: smooth to the eye, light on an old phone.
+    if (elapsed - _last < const Duration(milliseconds: 70)) return;
+    _last = elapsed;
+    final now = widget.level.value;
+    _smooth = now > _smooth ? now : _smooth * 0.6 + now * 0.4;
+    setState(() {
+      _bars.removeAt(0);
+      _bars.add(_smooth * (0.55 + 0.45 * _random.nextDouble()));
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _WavesPainter(List.of(_bars), inner: widget.inner));
+}
+
+class _WavesPainter extends CustomPainter {
+  _WavesPainter(this.bars, {required this.inner});
+  final List<double> bars;
+  final double inner;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final paint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3.2;
+    for (var i = 0; i < bars.length; i++) {
+      final angle = -math.pi / 2 + 2 * math.pi * i / bars.length;
+      final dir = Offset(math.cos(angle), math.sin(angle));
+      // A short tick when quiet, up to 16 points when loud.
+      final length = 2 + bars[i] * 14;
+      paint.color = const Color(
+        0xFFE53935,
+      ).withValues(alpha: 0.35 + 0.6 * bars[i].clamp(0.0, 1.0));
+      canvas.drawLine(
+        centre + dir * inner,
+        centre + dir * (inner + length),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavesPainter old) => true;
+}
+
+/// A mic and a small sound wave on a message the farmer spoke.
+class _VoiceTag extends StatelessWidget {
+  const _VoiceTag();
+
+  static const _bars = [
+    6,
+    10,
+    15,
+    9,
+    17,
+    12,
+    7,
+    13,
+    19,
+    11,
+    8,
+    16,
+    10,
+    6,
+    13,
+    17,
+    9,
+    7,
+    14,
+    10,
+    6,
+    9,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.primary,
+          ),
+          child: const Icon(
+            Icons.mic_none_rounded,
+            size: 17,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 8),
+        for (final h in _bars)
+          Container(
+            width: 3,
+            height: h.toDouble(),
+            margin: const EdgeInsets.symmetric(horizontal: 1.2),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A soft mint sky over gentle green fields, behind the conversation.
+class _FieldBackdrop extends StatelessWidget {
+  const _FieldBackdrop();
+
+  @override
+  Widget build(BuildContext context) =>
+      const RepaintBoundary(child: CustomPaint(painter: _FieldPainter()));
+}
+
+class _FieldPainter extends CustomPainter {
+  const _FieldPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF5FAF5), Color(0xFFE8F3E9)],
+        ).createShader(rect),
+    );
+    void hill(double top, double height, Color color, double phase) {
+      final path = Path()..moveTo(0, size.height * top);
+      for (var x = 0.0; x <= size.width + 8; x += 8) {
+        path.lineTo(
+          x,
+          size.height * top -
+              height * math.sin(x / size.width * math.pi * 1.6 + phase),
+        );
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      canvas.drawPath(path, Paint()..color = color);
+    }
+
+    hill(0.60, 26, const Color(0x0D2E7D32), 0.3);
+    hill(0.73, 20, const Color(0x122E7D32), 2.1);
+    hill(0.86, 16, const Color(0x182E7D32), 4.0);
+  }
+
+  @override
+  bool shouldRepaint(_FieldPainter oldDelegate) => false;
 }

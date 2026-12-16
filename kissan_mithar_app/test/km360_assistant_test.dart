@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kissan_mithar/core/localization/app_language.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_message.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_state.dart';
@@ -40,15 +41,17 @@ class FakeRecorder implements VoiceRecorder {
   int starts = 0;
   bool _on = false;
   void Function()? autoStop;
+  void Function(double level)? level;
   FakeRecorder({this.allowed = true, this.next});
   @override
   bool get isRecording => _on;
   @override
-  Future<bool> start({required void Function() onAutoStop}) async {
+  Future<bool> start({required void Function() onAutoStop, void Function(double level)? onLevel}) async {
     if (!allowed) return false;
     starts++;
     _on = true;
     autoStop = onAutoStop;
+    level = onLevel;
     return true;
   }
 
@@ -62,6 +65,45 @@ class FakeRecorder implements VoiceRecorder {
 
   @override
   Future<void> cancel() async => _on = false;
+}
+
+/// The phone's speech recognition, driven by the test: [say] sends words as the farmer talks.
+class FakeLive implements LiveSpeech {
+  final bool available;
+  @override
+  final bool reportsLevel;
+  final locales = <String>[];
+  int stops = 0;
+  void Function(String words, bool done)? _words;
+  void Function(double level)? level;
+  String _last = '';
+  FakeLive({this.available = true, this.reportsLevel = true});
+  bool get on => _words != null;
+  @override
+  Future<bool> start({required String localeId, required void Function(String, bool) onWords, void Function(double)? onLevel}) async {
+    if (!available) return false;
+    locales.add(localeId);
+    _words = onWords;
+    level = onLevel;
+    _last = '';
+    return true;
+  }
+
+  void say(String words, {bool done = false}) {
+    _last = words;
+    final cb = _words;
+    if (done) _words = null;
+    cb?.call(words, done);
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    say(_last, done: true); // the last words come with done, as the real plugin does
+  }
+
+  @override
+  Future<void> cancel() async => _words = null;
 }
 
 class FakePlayer implements SpeechPlayer {
@@ -103,9 +145,11 @@ class FakeOrchestrator implements AIOrchestrator {
     throw next;
   }
 
+  Completer<void>? voiceGate; // when set, the natural voice waits for it (a slow voice)
   @override
   Future<Uint8List> speak({required String text, String? languageCode}) async {
     spoken.add({'text': text, 'lang': languageCode});
+    if (voiceGate != null) await voiceGate!.future;
     if (!voiceWorks || voiceFailsFor.contains(text)) throw Exception('voice busy');
     return Uint8List.fromList(utf8.encode(text)); // the 'audio' says which piece it is
 
@@ -149,8 +193,11 @@ Future<AIAssistantNotifier> build(
   AppLanguage lang = AppLanguage.english,
   FakeTts? tts,
   FakePhotos? photos,
+  FakeLive? live,
+  Duration voiceWait = const Duration(seconds: 8),
 }) async {
-  final n = AIAssistantNotifier(tts ?? FakeTts(), rec ?? FakeRecorder(), player ?? FakePlayer(), orch, photos ?? FakePhotos(), currentLanguage: lang);
+  final n = AIAssistantNotifier(tts ?? FakeTts(), rec ?? FakeRecorder(), player ?? FakePlayer(), orch, photos ?? FakePhotos(),
+      currentLanguage: lang, live: live, voiceWait: voiceWait);
   await Future<void>.delayed(Duration.zero); // let init + greeting finish
   return n;
 }
@@ -178,7 +225,7 @@ Future<void> scrollToText(WidgetTester tester, String text) => tester.scrollUnti
       scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
     );
 
-/// The text box is hidden until the farmer taps the keyboard button next to the mic.
+/// The farmer taps the keyboard button to type.
 Future<void> openKeyboard(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('km360_keyboard')));
   await tester.pumpAndSettle();
@@ -334,7 +381,7 @@ void main() {
     expect(n.state.state, AIAssistantState.error);
   });
 
-  test('voice: the recording is transcribed, sent as the farmer said it, and KM 360 listens again', () async {
+  test('voice: the recording is transcribed, sent as the farmer said it, and the mic stays off after the answer', () async {
     final rec = FakeRecorder(next: voice);
     final orch = FakeOrchestrator(
       [const AIReply(reply: 'ಎರಡು ದಿನಕ್ಕೊಮ್ಮೆ ನೀರು ಕೊಡಿ.', languageCode: 'kn')],
@@ -349,22 +396,132 @@ void main() {
     expect(orch.calls.single['text'], 'ಮೆಣಸಿನಕಾಯಿಗೆ ಯಾವಾಗ ನೀರು ಕೊಡಬೇಕು');
     expect(orch.calls.single['lang'], 'kn', reason: 'a Kannada speaker is answered in Kannada even with the app in Telugu');
     expect(orch.spoken.last['lang'], 'kn');
-    expect(rec.starts, 2, reason: 'after answering a spoken question KM 360 listens again, like a phone call');
-    expect(n.state.state, AIAssistantState.listening);
+    expect(rec.starts, 1, reason: 'KM 360 does not start listening by itself after it answers');
+    expect(n.state.state, AIAssistantState.readyToListen);
   });
 
-  test('voice: when the farmer stays quiet after the answer, the conversation rests', () async {
-    final rec = FakeRecorder(next: voice);
-    final orch = FakeOrchestrator([const AIReply(reply: 'ok')], heard: [const Transcript('hello there friend', languageCode: 'en')]);
-    final n = await build(orch, rec: rec);
+  test('speed: the answer shows when its voice is ready, so text and voice come together', () async {
+    final orch = FakeOrchestrator([const AIReply(reply: 'Give water every two days.')]);
+    final player = FakePlayer();
+    final n = await build(orch, player: player);
+    final greetingClips = player.played.length;
+    orch.voiceGate = Completer<void>();
+    unawaited(n.sendText('When should I water chilli?'));
+    await settle();
+    expect(n.state.messages.any((m) => m.text == 'Give water every two days.'), isFalse, reason: 'held back until its voice is ready');
+    expect(n.state.state, AIAssistantState.processing, reason: 'KM 360 still shows it is thinking');
+    orch.voiceGate!.complete();
+    await settle();
+    expect(n.state.messages.last.text, 'Give water every two days.');
+    expect(player.played.length, greetingClips + 1, reason: 'the voice starts as the text appears');
+  });
+
+  test('speed: a slow voice does not hold the answer back for long', () async {
+    final orch = FakeOrchestrator([const AIReply(reply: 'Give water every two days.')]);
+    final n = await build(orch, voiceWait: const Duration(milliseconds: 30));
+    orch.voiceGate = Completer<void>(); // the voice never comes
+    unawaited(n.sendText('When should I water chilli?'));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(n.state.messages.last.text, 'Give water every two days.');
+  });
+
+  test('credits: "Hear again" replays the voice already made instead of asking the server again', () async {
+    final orch = FakeOrchestrator([const AIReply(reply: 'Give water every two days.')]);
+    final player = FakePlayer();
+    final n = await build(orch, player: player);
+    await n.sendText('When should I water chilli?');
+    await settle();
+    final asked = orch.spoken.length;
+    final played = player.played.length;
+    await n.sayAgain('Give water every two days.');
+    await settle();
+    expect(orch.spoken.length, asked, reason: 'no new voice request');
+    expect(player.played.length, played + 1, reason: 'the same clip is played again');
+  });
+
+  test('language: English words do not switch KM 360 out of Telugu; Kannada does', () async {
+    final orch = FakeOrchestrator(
+      [const AIReply(reply: 'Yes I can.', languageCode: 'en'), const AIReply(reply: 'ಹೌದು', languageCode: 'kn')],
+      heard: [const Transcript('Can you talk in Telugu?', languageCode: 'en')],
+    );
+    final n = await build(orch, rec: FakeRecorder(next: voice), lang: AppLanguage.telugu);
     await n.startListening();
     await n.stopListening();
     await settle();
+    expect(orch.calls.single['lang'], 'te', reason: 'asked for a Telugu answer');
+    expect(n.talkLanguage, AppLanguage.telugu, reason: 'labels and the next question stay in Telugu');
+    await n.sendText('ನನ್ನ ಟೊಮೇಟೊ ಗಿಡದ ಎಲೆಗಳು');
+    await settle();
+    expect(n.talkLanguage, AppLanguage.kannada, reason: 'a Kannada speaker is still followed into Kannada');
+
+    // With the app set to English, English answers stay English.
+    final en = FakeOrchestrator([const AIReply(reply: 'ok', languageCode: 'en')]);
+    final m = await build(en, lang: AppLanguage.english);
+    await m.sendText('How much urea for cotton?');
+    await settle();
+    expect(m.talkLanguage, AppLanguage.english);
+  });
+
+  test('voice: the phone hears the words as they are spoken and KM 360 answers without uploading the audio', () async {
+    final rec = FakeRecorder(next: voice);
+    final live = FakeLive(); // a phone: it gives the voice level itself
+    final orch = FakeOrchestrator([const AIReply(reply: 'నీళ్ళు రెండు రోజులకు ఒకసారి ఇవ్వండి.')]);
+    final n = await build(orch, rec: rec, live: live, lang: AppLanguage.telugu);
+    await n.startListening();
+    expect(rec.starts, 0, reason: 'the phone listens itself; the recorder would fight it for the mic');
+    expect(live.locales.single, 'te-IN');
+    final levels = <double>[];
+    n.voiceLevel.addListener(() => levels.add(n.voiceLevel.value));
+    live.level!(0.7);
+    expect(levels, [0.7], reason: 'the voice level drives the waves');
+    live.say('మిరపకు ఎప్పుడు');
+    expect(n.state.partialTranscript, 'మిరపకు ఎప్పుడు');
     expect(n.state.state, AIAssistantState.listening);
-    await n.stopListening(); // auto-stop with no speech
+    live.say('మిరపకు ఎప్పుడు నీళ్ళు పెట్టాలి', done: true); // the farmer paused
+    await settle();
+    expect(orch.transcribed, isEmpty);
+    expect(orch.calls.single['text'], 'మిరపకు ఎప్పుడు నీళ్ళు పెట్టాలి');
+    expect(n.state.messages.firstWhere((m) => m.isUser).byVoice, isTrue);
+    expect(live.locales.length, 1, reason: 'the mic stays off after the answer until the farmer taps it');
     expect(n.state.state, AIAssistantState.readyToListen);
-    expect(n.state.messages.where((m) => m.isNotice), isEmpty, reason: 'no "could not hear you" nag after a natural pause');
-    expect(rec.starts, 2);
+  });
+
+  test('voice: tapping stop sends the words heard so far', () async {
+    final live = FakeLive();
+    final orch = FakeOrchestrator([const AIReply(reply: 'ok')]);
+    final n = await build(orch, live: live);
+    await n.startListening();
+    live.say('how much urea for paddy');
+    await n.stopListening();
+    await settle();
+    expect(live.stops, 1);
+    expect(orch.calls.single['text'], 'how much urea for paddy');
+  });
+
+  test('voice: when the phone cannot make out the words, the recording goes to the server', () async {
+    final rec = FakeRecorder(next: voice);
+    final live = FakeLive(reportsLevel: false); // a browser: the recorder runs alongside
+    final orch = FakeOrchestrator([const AIReply(reply: 'ok')], heard: [const Transcript('ಮಳೆ ಯಾವಾಗ', languageCode: 'kn')]);
+    final n = await build(orch, rec: rec, live: live);
+    await n.startListening();
+    expect(rec.starts, 1);
+    live.say('', done: true); // the browser gave up early
+    expect(n.state.state, AIAssistantState.listening, reason: 'the recorder is still listening');
+    rec.autoStop!();
+    await settle();
+    expect(orch.transcribed, hasLength(1));
+    expect(orch.calls.single['text'], 'ಮಳೆ ಯಾವಾಗ');
+  });
+
+  test('voice: a phone without speech recognition records instead', () async {
+    final rec = FakeRecorder(next: voice);
+    final orch = FakeOrchestrator([const AIReply(reply: 'ok')], heard: [const Transcript('hello there', languageCode: 'en')]);
+    final n = await build(orch, rec: rec, live: FakeLive(available: false));
+    await n.startListening();
+    expect(rec.starts, 1);
+    await n.stopListening();
+    await settle();
+    expect(orch.calls.single['text'], 'hello there');
   });
 
   test('without the microphone the farmer is asked to allow it or type, and nothing is sent', () async {
@@ -404,6 +561,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -421,7 +580,7 @@ void main() {
     expect(find.text('Crop'), findsNothing);
   });
 
-  testWidgets('screen: voice first - mic with keyboard (left) and photo (right) buttons; the text box only when the farmer wants to type', (tester) async {
+  testWidgets('screen: voice first - camera left, the big mic in the middle, keyboard right', (tester) async {
     phoneScreen(tester);
     final recorder = FakeRecorder();
     await tester.pumpWidget(ProviderScope(
@@ -431,35 +590,89 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('km360_input')), findsNothing);
-    expect(find.byKey(const Key('km360_keyboard')), findsOneWidget);
-    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
-    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
-    final keyboardColor = iconColor(tester, 'km360_keyboard');
-    final micX = tester.getCenter(find.byIcon(Icons.mic_rounded)).dx;
-    expect(tester.getCenter(find.byKey(const Key('km360_keyboard'))).dx, lessThan(micX), reason: 'keyboard button left of the mic');
-    expect(tester.getCenter(find.byKey(const Key('km360_photo'))).dx, greaterThan(micX), reason: 'photo button right of the mic');
-
-    await openKeyboard(tester);
-    expect(find.byKey(const Key('km360_input')), findsOneWidget);
-    expect(find.byKey(const Key('km360_photo')), findsOneWidget);
-    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).focusNode!.hasFocus, isTrue,
-        reason: 'the text box is ready to type in');
+    expect(find.byKey(const Key('km360_input')), findsNothing, reason: 'no text box until the farmer asks to type');
+    double x(String key) => tester.getCenter(find.byKey(Key(key))).dx;
+    final screenMiddle = tester.getSize(find.byType(AIAssistantScreen)).width / 2;
+    expect(x('km360_voice'), closeTo(screenMiddle, 1), reason: 'the mic is in the middle');
+    expect(x('km360_photo'), lessThan(x('km360_voice')), reason: 'camera on the left');
+    expect(x('km360_keyboard'), greaterThan(x('km360_voice')), reason: 'keyboard on the right');
+    expect(tester.getSize(find.byKey(const Key('km360_voice'))).width,
+        greaterThan(tester.getSize(find.byKey(const Key('km360_photo'))).width), reason: 'the mic is the big button');
+    final photoColor = iconColor(tester, 'km360_photo');
 
     await tester.tap(find.byKey(const Key('km360_voice')));
     // The mic ripples while listening, so wait a moment instead of for stillness.
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const Key('km360_input')), findsNothing, reason: 'the small mic goes back to voice');
-    expect(recorder.starts, 1, reason: 'and starts listening in the same tap');
+    expect(recorder.starts, 1, reason: 'the mic starts listening in one tap');
     expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-    expect(tester.widget<IconButton>(find.byKey(const Key('km360_keyboard'))).onPressed, isNull);
-    expect(iconColor(tester, 'km360_keyboard'), isNot(keyboardColor),
-        reason: 'the keyboard button looks disabled while KM 360 listens');
-    expect(iconColor(tester, 'km360_photo'), isNot(keyboardColor), reason: 'so does the photo button');
+    expect(find.byKey(const Key('km360_waves')), findsOneWidget, reason: 'voice waves while listening');
+    expect(find.text('Listening… speak now'), findsWidgets);
+    expect(tester.widget<IconButton>(find.byKey(const Key('km360_photo'))).onPressed, isNull);
+    expect(iconColor(tester, 'km360_photo'), isNot(photoColor), reason: 'the camera looks disabled while KM 360 listens');
+    await tester.tap(find.byKey(const Key('km360_voice'))); // stop: nothing was said
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('km360_waves')), findsNothing);
+
+    await openKeyboard(tester);
+    expect(tester.widget<TextField>(find.byKey(const Key('km360_input'))).focusNode!.hasFocus, isTrue,
+        reason: 'the keyboard button opens the text box, ready to type in');
+    expect(find.byKey(const Key('km360_send')), findsOneWidget);
+    // The mic in the text box goes back to speaking.
+    await tester.tap(find.byKey(const Key('km360_voice')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(recorder.starts, 2);
+    expect(find.byKey(const Key('km360_input')), findsNothing);
+    expect(find.byKey(const Key('km360_waves')), findsOneWidget);
+  });
+
+  testWidgets('screen: the farmer\'s words and voice waves show while they talk, and are answered at once', (tester) async {
+    phoneScreen(tester);
+    final live = FakeLive(reportsLevel: false); // like a browser: the recorder gives the waves
+    final recorder = FakeRecorder();
+    final orch = FakeOrchestrator([const AIReply(reply: 'పత్తికి యూరియా వేయండి.')]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(recorder),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+        liveSpeechProvider.overrideWithValue(live),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('AI వ్యవసాయ సహాయకుడు'), findsOneWidget, reason: 'KM 360 starts in Telugu');
+
+    await tester.tap(find.byKey(const Key('km360_voice')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(live.locales.single, 'te-IN', reason: 'it listens for Telugu');
+    expect(recorder.starts, 1, reason: 'a browser gives no voice level, so the recorder runs alongside');
+    recorder.level!(0.8);
+    live.say('పత్తికి ఏ');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.descendant(of: find.byType(ListView), matching: find.text('పత్తికి ఏ')), findsOneWidget,
+        reason: 'words appear in the chat as the farmer talks');
+    expect(tester.getCenter(find.byKey(const Key('km360_waves'))), tester.getCenter(find.byKey(const Key('km360_voice'))),
+        reason: 'the voice waves ring the mic');
+    live.say('పత్తికి ఏ ఎరువు వేయాలి');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('పత్తికి ఏ ఎరువు వేయాలి'), findsOneWidget);
+
+    recorder.autoStop!(); // the farmer paused
+    await tester.pumpAndSettle();
+    expect(orch.transcribed, isEmpty, reason: 'no upload and server transcription: the words were already heard');
+    expect(orch.calls.single['text'], 'పత్తికి ఏ ఎరువు వేయాలి');
+    expect(recorder.starts, 1, reason: 'the mic stays off after the answer');
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    expect(find.byKey(const Key('km360_waves')), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is SelectableText && w.data == 'పత్తికి యూరియా వేయండి.'), findsOneWidget);
   });
 
   testWidgets('screen: Back goes home even when KM 360 was opened directly (link or browser refresh)', (tester) async {
@@ -476,6 +689,8 @@ void main() {
           speechPlayerProvider.overrideWithValue(FakePlayer()),
           aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
           photoUploaderProvider.overrideWithValue(FakePhotos()),
+          km360LanguageProvider.overrideWithValue(AppLanguage.english),
+          liveSpeechProvider.overrideWithValue(null),
         ],
         child: MaterialApp.router(routerConfig: router),
       ));
@@ -517,6 +732,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(player),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -550,6 +767,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -586,6 +805,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -623,6 +844,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -752,6 +975,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -783,6 +1008,8 @@ void main() {
         speechPlayerProvider.overrideWithValue(FakePlayer()),
         aiOrchestratorProvider.overrideWithValue(orch),
         photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
       ],
       child: const MaterialApp(home: AIAssistantScreen()),
     ));
@@ -794,5 +1021,105 @@ void main() {
     expect(find.text('Farm machinery'), findsOneWidget);
     expect(find.byKey(const Key('km360_action_open')), findsOneWidget);
     expect(find.byKey(const Key('km360_action_confirm')), findsNothing);
+  });
+
+  testWidgets('screen: a leaf photo shows as the photo, and the answer is marked "Analysis result"', (tester) async {
+    phoneScreen(tester);
+    final orch = FakeOrchestrator([const AIReply(reply: 'This looks like nitrogen deficiency.')]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(FakePlayer()),
+        aiOrchestratorProvider.overrideWithValue(orch),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+        km360LanguageProvider.overrideWithValue(AppLanguage.english),
+        liveSpeechProvider.overrideWithValue(null),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    // A 1x1 PNG, as if picked from the camera.
+    final leaf = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    final container = ProviderScope.containerOf(tester.element(find.byType(AIAssistantScreen)));
+    await tester.runAsync(() => container.read(aiAssistantProvider.notifier).sendText('', photo: leaf));
+    await tester.pumpAndSettle();
+
+    expect(container.read(aiAssistantProvider).messages[1].photo, leaf, reason: 'the chat keeps the photo to show it');
+    expect(find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage), findsOneWidget);
+    expect(find.text('Please check this photo of my crop.'), findsNothing, reason: 'no filler caption under the photo');
+    expect(find.text('Analysis result'), findsOneWidget);
+    expect(find.text('This looks like nitrogen deficiency.'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 2000)); // back to the top
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsOneWidget);
+  });
+
+  group('KM 360 language choice', () {
+    test('starts in Telugu, and a saved choice comes back next time', () async {
+      SharedPreferences.setMockInitialValues({});
+      final first = Km360LanguageNotifier();
+      await settle();
+      expect(first.state, AppLanguage.telugu);
+      await first.choose(AppLanguage.hindi);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(Km360LanguageNotifier.prefKey), 'hi');
+
+      final next = Km360LanguageNotifier();
+      await settle();
+      expect(next.state, AppLanguage.hindi);
+    });
+
+    test('a saved language KM 360 does not offer (Kannada) keeps Telugu', () async {
+      SharedPreferences.setMockInitialValues({Km360LanguageNotifier.prefKey: 'kn'});
+      final n = Km360LanguageNotifier();
+      await settle();
+      expect(n.state, AppLanguage.telugu);
+    });
+
+    test('a new language mid-conversation keeps the conversation and is used for the next question', () async {
+      final orch = FakeOrchestrator([const AIReply(reply: 'పత్తికి యూరియా వేయండి.'), const AIReply(reply: 'कपास में यूरिया डालिए।')]);
+      final n = await build(orch, lang: AppLanguage.telugu);
+      await n.sendText('పత్తికి ఎరువు?');
+      await settle();
+      final before = n.state.messages.length;
+      n.updateLanguage(AppLanguage.hindi);
+      expect(n.state.messages.length, before);
+      await n.sendText('aur dhaan ke liye?');
+      await settle();
+      expect(orch.calls.last['lang'], 'hi');
+    });
+  });
+
+  testWidgets('screen: the farmer picks हिंदी in the header; the welcome changes and the choice is kept', (tester) async {
+    phoneScreen(tester);
+    SharedPreferences.setMockInitialValues({});
+    final player = FakePlayer();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(player),
+        aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+        liveSpeechProvider.overrideWithValue(null),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('km360_language')), matching: find.text('తెలుగు')), findsOneWidget);
+    expect(find.textContaining('నమస్కారం'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('km360_language')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('km360_language_hi')));
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: find.byKey(const Key('km360_language')), matching: find.text('हिंदी')), findsOneWidget);
+    expect(find.textContaining('नमस्ते'), findsWidgets);
+    expect(find.textContaining('నమస్కారం'), findsNothing);
+    expect(player.played.map(utf8.decode).join(' '), contains('नमस्ते'), reason: 'the new welcome is said aloud too');
+    expect((await SharedPreferences.getInstance()).getString(Km360LanguageNotifier.prefKey), 'hi');
   });
 }

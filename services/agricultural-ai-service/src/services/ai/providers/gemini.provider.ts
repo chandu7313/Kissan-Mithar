@@ -84,8 +84,10 @@ export class GeminiProvider implements LLMProvider {
       contents,
       generationConfig: {
         temperature: 0.4, // Low enough for accurate advice, high enough to sound like a person
-        // Newer Flash models can spend part of this on internal reasoning before the visible reply.
-        maxOutputTokens: 2048,
+        // Without a limit Flash "thinks" before every reply: measured 11.6 s and 600 hidden (billed)
+        // tokens for a short Telugu answer, against 3.7 s and none at "low", with the same answer.
+        thinkingConfig: { thinkingLevel: 'low' },
+        maxOutputTokens: 1024,
       },
     };
 
