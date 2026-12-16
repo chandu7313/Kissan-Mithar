@@ -52,7 +52,7 @@ All of these were run on this branch.
 |---|---|
 | App, KM 360 (`test/km360_assistant_test.dart`) | 52 passed |
 | App, full suite | 166 passed; 15 old failures outside KM 360 (home, notifications, profile, weather, widget_test). Not touched by this work |
-| AI service, `npm test` (all 14 suites) | 439 passed, 0 failed |
+| AI service, `npm test` (all 15 suites) | 485 passed, 0 failed |
 | `flutter analyze`, `tsc --noEmit` | Clean (old style notes only) |
 
 `npm test` now runs every AI service suite, so CI runs them on each change.
@@ -80,7 +80,30 @@ All of these were run on this branch.
 - the time for each step;
 - a rating sheet for listeners.
 
-**It has not been run yet.** Targets should be set from its first results, and from recordings of real farmers, not synthetic audio.
+**First run** (10 conversational sentences, voiced by KM 360 itself, not farmers):
+
+| Measure | Result |
+|---|---|
+| Word / character error rate | 0.30 / 0.08. Most word errors are Telangana words written in standard Telugu |
+| Critical words heard | 90% |
+| Heard and answered in Telugu | 100% |
+| Median time: voice, speech to text, chat | 2.5 s, 2.2 s, 3.1 s |
+
+- **Missed critical word:** the only one was "రెండెకరాల", the spoken form of "రెండు ఎకరాల". It now counts as heard.
+- **Invented amount:** one answer (conv-02) gave an amount the notes do not have; see below.
+- **Targets:** set them from a full run and from recordings of real farmers.
+
+## Amounts only from the notes
+
+In conv-02 KM 360 told the farmer "25 kilos of urea per acre" for paddy. The paddy note gives no urea amount; its 25 kg is phosphate (P2O5). The prompt already forbade invented doses, so a check in code now backs it up (`src/services/ai/grounded-amounts.ts`):
+
+- **What it reads:** every amount in a reply, in Telugu, Hindi or English, in digits or words ("ఇరవై ఐదు కిలోలు"), and the product it is for.
+- **What passes:** an amount of a fertilizer or chemical must be written for that same product in the verified notes, a tool result or the farmer's own words.
+  - The same amount in another unit counts ("అర కిలో" for 500 g).
+  - A worked-out amount does not: nitrogen turned into urea, a total split per acre, or a per-litre dose multiplied per tank.
+- **What is not checked:** water, tanks, seed, yield, prices and rain chances.
+- **When a reply fails:** the AI is asked once to say it without that amount. That adds about 2–4 s, and only to those replies. If it still fails, those sentences become "no checked amount; ask your agriculture officer or KVK".
+- **Logs:** each turn records what happened (`amountsFix`).
 
 ## Readiness checklist
 
@@ -97,13 +120,14 @@ All of these were run on this branch.
 | Concurrent users | Not verified | Lambda limit raised to 1000. No load test run |
 | Image upload | Verified in tests | The disease model itself is an unvalidated prototype |
 | Knowledge retrieval | Verified in tests | Only 6 notes. Doses not yet reviewed by an agronomist |
+| Amounts only from notes or tools | Verified in tests | Prompt rule and a code check. The first benchmark run's invented urea amount is now caught |
 | Service execution | Verified in tests | Real requests were not submitted on purpose |
 | Auth and conversation ownership | Verified in tests | Other farmers' sessions return 404. Guests get no saved history |
 | Security and privacy | Partly verified | Keys server-only, rate and token limits, logs carry no farmer words. No retention policy yet. KM 360 does not save farm memory (nothing calls `updateFarmerMemory`), so no consent step exists yet |
 | Mobile layout | Verified | 360 and 390 pt screens |
 | Performance | Measured | AI reply 2.3–4.4 s (was 11.6 s); voice adds 5–7 s |
-| Telugu voice benchmark | Not run | Suite and runner ready. Needs a paid run, then farmer recordings and listener ratings |
-| Production deployment | Chat redesign deployed (PR #18). Voice engine not yet merged | |
+| Telugu voice benchmark | First run | 10 of 100 sentences, synthetic audio. Needs a full run, farmer recordings and listener ratings |
+| Production deployment | Chat redesign (PR #18) and voice engine (PR #19) deployed. Amounts check not yet merged | Production chat and voice checked after each deploy |
 
 ## Blocking production readiness
 

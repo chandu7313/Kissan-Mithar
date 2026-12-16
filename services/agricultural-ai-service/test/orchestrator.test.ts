@@ -284,6 +284,50 @@ async function main() {
     'asking for the missing day before making the card is honest and kept', askDay.reply);
   (OrchestratorService as any).groqProvider = originalGroq;
 
+  // ---- amounts that no note, tool result or farmer's word backs ----
+  const { NO_CHECKED_AMOUNT } = await import('../src/services/ai/grounded-amounts.js');
+  patch(prisma.knowledgeChunk, 'findMany', async () => []); // no verified documents: the built-in notes
+  (OrchestratorService as any).groqProvider = { name: 'Groq', isAvailable: () => false };
+  useLlm(true);
+  const askTe = (text: string) =>
+    OrchestratorService.processMessage({ farmerId: 'guest', message: text, languageCode: 'te', channel: 'APP', inputMode: 'voice' } as any);
+  const ureaQuestion = 'వరి నాటు వేసి 20 రోజులైంది. యూరియా ఎప్పుడు జల్లాలో?';
+  // Benchmark conv-02: the paddy note gives 25 kg of P2O5, never an amount of urea.
+  const invented = 'వరి నాటి 20 నుంచి 25 రోజుల మధ్య పిలకలు తొడిగే దశలో ఎకరానికి 25 కిలోల యూరియా వేసుకోవాలి. పొలంలో నీరు తీసేసి, తగినంత తేమ ఉన్నప్పుడు మాత్రమే యూరియా చల్లండి.';
+
+  let callsBefore = calls.length;
+  script = [
+    { content: invented, tokensUsed: 100 },
+    { content: 'నాటిన 20 నుంచి 25 రోజులకు పిలకల దశలో యూరియా వేయండి. ఎంత వేయాలో నేల పరీక్ష చూసి వ్యవసాయ అధికారి చెబుతారు.', tokensUsed: 50 },
+  ];
+  const rewritten = await askTe(ureaQuestion);
+  assert(/DAP 50 kg\/acre/.test(calls[callsBefore].system || ''), 'the paddy fertilizer note is in the prompt', calls[callsBefore].system?.slice(-300));
+  assert(/no turning nitrogen into urea/.test(calls[callsBefore].system || ''), 'the prompt forbids working out amounts');
+  assert(calls.length === callsBefore + 2 && calls.at(-1)!.tools === undefined,
+    'a reply with an amount the note does not give is written again once, without tools', calls.length - callsBefore);
+  const fixRequest: string = calls.at(-1)!.messages.at(-1).content;
+  assert(fixRequest.includes('[Your draft reply]') && fixRequest.includes('25 కిలోల (urea)') && fixRequest.includes('in Telugu'),
+    'the AI is shown its draft and told which amount to leave out', fixRequest.slice(-500));
+  assert(rewritten.reply.startsWith('నాటిన 20 నుంచి 25') && !rewritten.reply.includes('కిలోల'), 'the farmer gets the reply without the amount', rewritten.reply);
+
+  callsBefore = calls.length;
+  script = [{ content: invented }, { content: 'ఎకరానికి 30 కిలోల యూరియా వేయండి. పొలంలో తేమ ఉండాలి.' }];
+  const cut = await askTe(ureaQuestion);
+  assert(calls.length === callsBefore + 2 && cut.reply.startsWith(NO_CHECKED_AMOUNT.te) && !cut.reply.includes('కిలోల') && cut.reply.includes('తేమ'),
+    'when the rewrite gives another unbacked amount, that sentence is cut and the farmer is sent to the officer', cut.reply);
+
+  script = [{ content: invented }]; // no AI answers the rewrite
+  const noRewrite = await askTe(ureaQuestion);
+  assert(noRewrite.reply.startsWith(NO_CHECKED_AMOUNT.te) && noRewrite.reply.includes('తేమ') && !noRewrite.reply.includes('25 కిలోల'),
+    'when no AI can write it again, the amount is cut from the first reply', noRewrite.reply);
+
+  callsBefore = calls.length;
+  script = [{ content: 'మిర్చిలో తామర పురుగుకు లీటరు నీటికి రెండు మిల్లీలీటర్ల ఫిప్రోనిల్ ఐదు శాతం మందు కలిపి పిచికారీ చేయండి.' }];
+  const backed = await askTe('మిర్చి పంటకు తామర పురుగు ఎక్కువ అయింది. ఏ మందు కొట్టాలి?');
+  assert(calls.length === callsBefore + 1 && backed.reply.includes('రెండు మిల్లీలీటర్ల ఫిప్రోనిల్'),
+    'a dose the chilli note gives goes out as it is, with no extra AI call', backed.reply);
+  (OrchestratorService as any).groqProvider = originalGroq;
+
   console.log(`\n📊 Orchestrator tests: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }
