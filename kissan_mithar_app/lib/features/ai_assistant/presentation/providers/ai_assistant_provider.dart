@@ -785,6 +785,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// Server conversation id, so KM 360 remembers earlier answers (e.g. the question before the soil values).
   String? _sessionId;
 
+  /// What the conversation is about (crop, stage, request details), as the server last gave it.
+  /// Sent back only while there is no saved conversation (a guest); otherwise the server keeps it.
+  Map<String, dynamic>? _conversationState;
+
   /// Bumped whenever the farmer interrupts, so a reply voice that arrives late is not played.
   int _speechTurn = 0;
 
@@ -1192,8 +1196,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         sessionId: _sessionId,
         imageBase64: photo != null ? base64Encode(photo) : null,
         byVoice: byVoice,
+        state: _sessionId == null ? _conversationState : null,
       );
       if (reply.sessionId != null) _sessionId = reply.sessionId;
+      if (reply.state != null) _conversationState = reply.state;
       // The farmer asked again before this answer came: it is not shown or said.
       if (!mounted || turn != _replyTurn) return;
       metrics.reply();

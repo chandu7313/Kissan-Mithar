@@ -8,7 +8,7 @@ export interface RAGSearchResult {
   similarity: number;
 }
 
-type Topic = 'pest' | 'fertilizer' | 'scheme';
+export type Topic = 'pest' | 'fertilizer' | 'scheme';
 
 /** Words farmers use for each crop: English, Telugu (in its script and in English letters) and Hindi. */
 const CROP_WORDS: Record<string, string[]> = {
@@ -115,9 +115,11 @@ PMFBY (Pradhan Mantri Fasal Bima Yojana): Uniform premium of only 2% for all Kha
   /**
    * Knowledge about [query]: from the verified documents in the database when it has any, otherwise
    * from the built-in notes. At most 2. Understands Telugu, Hindi and English questions.
+   * [cropHint] is the crop of the conversation (or the farmer's main crop) when the question names
+   * none; [topicHint] the topic the typed understanding step found, for questions without topic words.
    */
-  static async queryKnowledge(query: string, cropHint?: string): Promise<RAGSearchResult[]> {
-    const topics = topicsIn(query);
+  static async queryKnowledge(query: string, cropHint?: string, topicHint: Topic[] = []): Promise<RAGSearchResult[]> {
+    const topics = [...new Set([...topicsIn(query), ...topicHint])];
     if (topics.length === 0) return [];
     const named = cropsIn(query);
     const crops = named.length ? named : cropsIn(cropHint || '');

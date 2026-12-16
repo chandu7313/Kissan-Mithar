@@ -29,6 +29,12 @@ async function main() {
     sessions.set(row.id, row);
     return row;
   });
+  patch(prisma.conversationSession, 'update', async ({ where, data }: any) => {
+    const row = sessions.get(where.id);
+    if (!row) throw new Error('no such session');
+    Object.assign(row, data);
+    return row;
+  });
   patch(prisma.chatMessage, 'create', async ({ data }: any) => {
     const row = { id: `m${messages.length + 1}`, createdAt: new Date(messages.length), ...data };
     messages.push(row);
@@ -252,8 +258,9 @@ async function main() {
       return next;
     },
   };
+  // A logged-in farmer: only they can have request cards prepared (a guest is asked to log in).
   const ask = (message: string, languageCode = 'en') =>
-    OrchestratorService.processMessage({ farmerId: 'guest', message, languageCode, channel: 'APP' } as any);
+    OrchestratorService.processMessage({ farmerId: 'card-farmer', message, languageCode, channel: 'APP' } as any);
 
   script = [{ content: 'मैंने कल सुबह विशेषज्ञ से कॉल की तैयारी कर दी है। कृपया कार्ड देखकर पुष्टि कर दीजिए।' }];
   claimGroqScript = [

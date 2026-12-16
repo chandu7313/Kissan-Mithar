@@ -115,6 +115,27 @@ export class GeminiProvider implements LLMProvider {
     }
   }
 
+  /**
+   * One structured-output call: [schema] (JSON schema, lower-case types) shapes the answer, which is
+   * returned parsed but not yet validated. No fallback model and no retry: callers have their own.
+   */
+  async generateJson(opts: { model: string; system: string; prompt: string; schema: any; timeoutMs: number }): Promise<{ json: unknown; tokensUsed: number }> {
+    if (!this.isAvailable()) throw new Error('Gemini API key is not configured');
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
+      systemInstruction: { parts: [{ text: opts.system }] },
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: 'application/json',
+        responseSchema: toGeminiSchema(opts.schema),
+        thinkingConfig: { thinkingLevel: 'minimal' },
+        maxOutputTokens: 400,
+      },
+    };
+    const result = await this.callModel(opts.model, body, opts.timeoutMs);
+    return { json: JSON.parse(result.content), tokensUsed: result.tokensUsed || 0 };
+  }
+
   private async callModel(model: string, body: any, timeout: number): Promise<LLMResponse> {
     // The key goes in a header, never the URL (URLs end up in logs). AI Studio's newer "AQ." keys
     // require the header; older "AIza" keys accept it too.

@@ -33,6 +33,8 @@ export const env = {
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   // Tried once when the main model is busy (429/5xx) or slow. Set to an empty string to disable.
   GEMINI_FALLBACK_MODEL: process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash-lite',
+  // KM 360's quick first step: what the farmer's message is about, as checked JSON. Empty disables it.
+  GEMINI_INTENT_MODEL: process.env.GEMINI_INTENT_MODEL ?? 'gemini-3.5-flash-lite',
   // KM 360's voice (text-to-speech). The language is detected from the text by the model.
   GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts',
   GEMINI_TTS_FALLBACK_MODEL: process.env.GEMINI_TTS_FALLBACK_MODEL ?? 'gemini-3.8-flash-lite-tts',

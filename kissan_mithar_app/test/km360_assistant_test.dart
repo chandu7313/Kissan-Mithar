@@ -139,8 +139,8 @@ class FakeOrchestrator implements AIOrchestrator {
   final spoken = <Map<String, String?>>[];
   FakeOrchestrator(this.script, {this.heard = const [], this.voiceWorks = true, this.voiceFailsFor = const {}});
   @override
-  Future<AIReply> send({required String text, required String languageCode, String? sessionId, String? imageBase64, bool byVoice = false}) async {
-    calls.add({'text': text, 'lang': languageCode, 'session': sessionId, 'image': imageBase64, 'voice': byVoice});
+  Future<AIReply> send({required String text, required String languageCode, String? sessionId, String? imageBase64, bool byVoice = false, Map<String, dynamic>? state}) async {
+    calls.add({'text': text, 'lang': languageCode, 'session': sessionId, 'image': imageBase64, 'voice': byVoice, 'state': state});
     if (gate != null) await gate!.future;
     final next = script.removeAt(0);
     if (next is AIReply) return next;
@@ -371,6 +371,34 @@ void main() {
     await n.sendText('N 90 P 42 K 43 pH 6.5 temperature 21 humidity 82 rainfall 203');
     expect(orch.calls[0]['session'], isNull);
     expect(orch.calls[1]['session'], 'sess-1');
+  });
+
+  test('a guest has no saved conversation, so the crop and stage are sent back each turn', () async {
+    const st = {'activeCrop': 'Cotton', 'stage': 'flowering', 'updatedAt': '2026-12-16T06:00:00.000Z'};
+    final orch = FakeOrchestrator([
+      const AIReply(reply: 'మీ పత్తి ఏ దశలో ఉంది?', state: {'activeCrop': 'Cotton', 'updatedAt': '2026-12-16T05:59:00.000Z'}),
+      const AIReply(reply: 'సరే.', state: st),
+      const AIReply(reply: 'పూత దశలో…', state: st),
+    ]);
+    final n = await build(orch);
+    await n.sendText('నా పత్తి పంట గురించి చెప్పు');
+    await n.sendText('ఇప్పుడు పూలు వస్తున్నాయి');
+    await n.sendText('ఇప్పుడు ఏ ఎరువు వేయాలి?');
+    expect(orch.calls[0]['state'], isNull);
+    expect((orch.calls[1]['state'] as Map)['activeCrop'], 'Cotton');
+    expect(orch.calls[2]['state'], st);
+  });
+
+  test('a saved conversation keeps its state on the server: the app sends none', () async {
+    final orch = FakeOrchestrator([
+      const AIReply(reply: 'ఏ దశ?', sessionId: 'sess-1', state: {'activeCrop': 'Cotton'}),
+      const AIReply(reply: 'సరే.', sessionId: 'sess-1'),
+    ]);
+    final n = await build(orch);
+    await n.sendText('నా పత్తి పంట గురించి చెప్పు');
+    await n.sendText('ఇప్పుడు పూలు వస్తున్నాయి');
+    expect(orch.calls[1]['session'], 'sess-1');
+    expect(orch.calls[1]['state'], isNull);
   });
 
   test('a photo is sent as base64 with a default message when nothing was typed', () async {
