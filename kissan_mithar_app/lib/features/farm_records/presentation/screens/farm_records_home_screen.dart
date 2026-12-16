@@ -20,6 +20,10 @@ class FarmRecordsHomeScreen extends ConsumerWidget {
     final book = state.book;
     final totals = FarmTotals.of(book.records);
     final recent = [...book.records]..sort((a, b) => b.date.compareTo(a.date));
+    // Sales whose money has not fully come, oldest (most worrying) first.
+    final dues = book.records.where((r) => r.due > 0).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final isNew = book.fields.isEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -37,13 +41,26 @@ class FarmRecordsHomeScreen extends ConsumerWidget {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
+                // A new farmer sees one clear first step, not four zeros.
+                if (isNew) ...[
+                  _FirstStep(t: t),
+                  const SizedBox(height: 16),
+                ],
                 _MicHero(t: t),
                 const SizedBox(height: 16),
-                _BigNumbers(t: t, totals: totals),
-                const SizedBox(height: 20),
-                _MenuGrid(t: t, hasFields: book.fields.isNotEmpty),
-                const SizedBox(height: 20),
-                _FieldStrip(t: t, book: book),
+                for (final r in dues.take(3)) ...[
+                  _DueCard(record: r),
+                  const SizedBox(height: 12),
+                ],
+                if (!isNew) ...[
+                  _BigNumbers(t: t, totals: totals),
+                  const SizedBox(height: 20),
+                ],
+                _MenuGrid(t: t, hasFields: !isNew),
+                if (!isNew) ...[
+                  const SizedBox(height: 20),
+                  _FieldStrip(t: t, book: book),
+                ],
                 const SizedBox(height: 20),
                 Row(
                   children: [
@@ -207,7 +224,7 @@ class _MenuGrid extends StatelessWidget {
     final items = <(String, String?, String, String, Color)>[
       ('🌾', 'assets/images/fr_my_farm.png', t('myFarm'), '/farm-records/farm', const Color(0xFF2E7D32)),
       ('💸', null, t('expense'), '/farm-records/add/expense', const Color(0xFFD84315)),
-      ('🧑‍🌾', 'assets/images/fr_work.png', t('activity'), '/farm-records/add/activity', const Color(0xFF00897B)),
+      ('👩‍🌾', 'assets/images/fr_work.png', t('activity'), '/farm-records/add/activity', const Color(0xFF00897B)),
       ('🧺', 'assets/images/fr_harvest_bags.png', t('harvest'), '/farm-records/add/harvest', const Color(0xFF6D4C41)),
       ('💰', 'assets/images/fr_sale_money.png', t('sale'), '/farm-records/add/sale', const Color(0xFF1565C0)),
       ('🐛', 'assets/images/fr_pest_bottle.png', t('problem'), '/farm-records/add/problem', const Color(0xFF8E24AA)),
@@ -475,6 +492,92 @@ class _EmptyHint extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Shown only until the first field is added.
+class _FirstStep extends StatelessWidget {
+  final FrText t;
+  const _FirstStep({required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF8E1),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        key: const ValueKey('fr-first-step'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => context.push('/farm-records/field/new'),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFF9A825), width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF9A825),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Text('1',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(t('firstStep'),
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.w900)),
+                  ),
+                  SpeakButton(text: '${t('firstStep')}. ${t('firstStepHint')}'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(t('firstStepHint'),
+                  style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.35,
+                      color: AppColors.textSecondary)),
+              const SizedBox(height: 14),
+              BigActionButton(
+                label: t('addField'),
+                icon: Icons.add_rounded,
+                onPressed: () => context.push('/farm-records/field/new'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Money a buyer still owes, with one-tap "money came" buttons.
+class _DueCard extends StatelessWidget {
+  final FarmRecord record;
+  const _DueCard({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DueBanner(record: record),
+        const SizedBox(height: 8),
+        ReceiveButtons(record: record),
+      ],
     );
   }
 }

@@ -21,6 +21,9 @@ enum ExpenseCategory {
   transport,
   landPrep,
   harvesting,
+  landRent,
+  loanInterest,
+  watchman,
   other,
 }
 
@@ -255,6 +258,10 @@ class FarmRecord {
 
   final String? buyerName;
   final PaymentStatus? paymentStatus;
+
+  /// For a sale whose money is still due: how much has come in so far
+  /// (an advance or part payment). Ignored once the sale is paid in full.
+  final double? receivedAmount;
   final Grade? grade;
 
   final String? note;
@@ -281,6 +288,7 @@ class FarmRecord {
     this.wagePerDay,
     this.buyerName,
     this.paymentStatus,
+    this.receivedAmount,
     this.grade,
     this.note,
     this.photoPath,
@@ -310,6 +318,17 @@ class FarmRecord {
     return 0;
   }
 
+  /// Sale money actually in the farmer's hand.
+  double get received {
+    if (kind != RecordKind.sale) return 0;
+    if (paymentStatus != PaymentStatus.pending) return income;
+    final got = receivedAmount ?? 0;
+    return got > income ? income : got;
+  }
+
+  /// Sale money the buyer still owes.
+  double get due => income - received;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'kind': kind.name,
@@ -328,6 +347,7 @@ class FarmRecord {
         if (wagePerDay != null) 'wagePerDay': wagePerDay,
         if (buyerName != null) 'buyerName': buyerName,
         if (paymentStatus != null) 'paymentStatus': paymentStatus!.name,
+        if (receivedAmount != null) 'receivedAmount': receivedAmount,
         if (grade != null) 'grade': grade!.name,
         if (note != null) 'note': note,
         if (photoPath != null) 'photoPath': photoPath,
@@ -356,6 +376,7 @@ class FarmRecord {
         buyerName: json['buyerName'] as String?,
         paymentStatus:
             _enumByNameOrNull(PaymentStatus.values, json['paymentStatus']),
+        receivedAmount: _toDouble(json['receivedAmount']),
         grade: _enumByNameOrNull(Grade.values, json['grade']),
         note: json['note'] as String?,
         photoPath: json['photoPath'] as String?,
@@ -367,6 +388,9 @@ class FarmRecord {
 class FarmTotals {
   final double investment;
   final double income;
+
+  /// Sale money actually received (income minus what buyers still owe).
+  final double received;
   final double harvestedQuintals;
   final double soldQuintals;
   final double pendingPayments;
@@ -375,16 +399,19 @@ class FarmTotals {
   const FarmTotals({
     this.investment = 0,
     this.income = 0,
+    this.received = 0,
     this.harvestedQuintals = 0,
     this.soldQuintals = 0,
     this.pendingPayments = 0,
     this.byCategory = const {},
   });
 
-  double get profit => income - investment;
+  /// Money left in hand: only what was actually received, minus all spending.
+  /// Money a buyer still owes is never counted as profit.
+  double get profit => received - investment;
 
-  /// Nothing sold yet — profit/loss is not meaningful mid-season.
-  bool get hasIncome => income > 0;
+  /// No money has come in yet — profit/loss is not meaningful mid-season.
+  bool get hasIncome => received > 0;
 
   /// Quintals produced. If the farmer skipped the harvest entry and only
   /// recorded a sale, what was sold is at least what was produced.
@@ -408,11 +435,12 @@ class FarmTotals {
   }
 
   static FarmTotals of(Iterable<FarmRecord> records) {
-    double investment = 0, income = 0, harvested = 0, sold = 0, pending = 0;
+    double investment = 0, income = 0, received = 0, harvested = 0, sold = 0, pending = 0;
     final byCategory = <ExpenseCategory, double>{};
     for (final r in records) {
       investment += r.spend;
       income += r.income;
+      received += r.received;
       if (r.spend > 0) {
         final cat = r.expenseCategory ?? _categoryForActivity(r);
         byCategory[cat] = (byCategory[cat] ?? 0) + r.spend;
@@ -422,12 +450,13 @@ class FarmTotals {
       }
       if (r.kind == RecordKind.sale) {
         if (r.quantity != null) sold += toQuintals(r.quantity!, r.unit);
-        if (r.paymentStatus == PaymentStatus.pending) pending += r.income;
+        pending += r.due;
       }
     }
     return FarmTotals(
       investment: investment,
       income: income,
+      received: received,
       harvestedQuintals: harvested,
       soldQuintals: sold,
       pendingPayments: pending,

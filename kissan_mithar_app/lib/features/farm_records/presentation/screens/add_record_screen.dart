@@ -22,11 +22,15 @@ class AddRecordScreen extends ConsumerStatefulWidget {
   final String? fieldId;
   final FarmRecord? prefill;
 
+  /// Correcting a saved entry: [prefill] is that entry and Save replaces it.
+  final bool editing;
+
   const AddRecordScreen({
     super.key,
     required this.kind,
     this.fieldId,
     this.prefill,
+    this.editing = false,
   });
 
   @override
@@ -76,6 +80,9 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
       _payment = p.paymentStatus;
       _buyer.text = p.buyerName ?? '';
       _voiceText = p.voiceText;
+      _grade = p.grade;
+      _photoPath = p.photoPath;
+      if (widget.editing) _date = p.date;
     }
     // With exactly one field there is nothing to choose.
     final fields = ref.read(farmRecordsProvider).book.fields;
@@ -209,13 +216,37 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
     if (d != null) setState(() => _date = d);
   }
 
+  /// Something worth keeping has been entered. Stops empty ₹0 entries.
+  bool get _canSave {
+    switch (kind) {
+      case RecordKind.expense:
+        return (_amountValue ?? 0) > 0;
+      case RecordKind.activity:
+        return _activity != null;
+      case RecordKind.problem:
+        return _problem != null;
+      case RecordKind.harvest:
+      case RecordKind.sale:
+        return (double.tryParse(_quantity) ?? 0) > 0;
+    }
+  }
+
+  /// What still has to be filled in before Save works.
+  String _missingHint(FrText t) => switch (kind) {
+        RecordKind.expense => t('enterAmountFirst'),
+        RecordKind.activity => t('qWhatWork'),
+        RecordKind.problem => t('qWhatProblem'),
+        RecordKind.harvest || RecordKind.sale => t('qHowMuchCrop'),
+      };
+
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || !_canSave) return;
     setState(() => _saving = true);
     final t = ref.read(frTextProvider);
     final isLabour = kind == RecordKind.expense && _expense == ExpenseCategory.labour;
+    final old = widget.editing ? widget.prefill : null;
     final record = FarmRecord(
-      id: newId('rec'),
+      id: old?.id ?? newId('rec'),
       kind: kind,
       date: _date,
       fieldId: _fieldId,
@@ -231,11 +262,18 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
       wagePerDay: isLabour && _workers > 0 ? _wage : null,
       buyerName: _buyer.text.trim().isEmpty ? null : _buyer.text.trim(),
       paymentStatus: kind == RecordKind.sale ? (_payment ?? PaymentStatus.paid) : null,
+      receivedAmount: _payment == PaymentStatus.pending ? old?.receivedAmount : null,
       grade: _grade,
+      note: old?.note,
       photoPath: _photoPath,
       voiceText: _voiceText,
     );
-    await ref.read(farmRecordsProvider.notifier).addRecord(record);
+    final notifier = ref.read(farmRecordsProvider.notifier);
+    if (old != null) {
+      await notifier.updateRecord(record);
+    } else {
+      await notifier.addRecord(record);
+    }
     frSpeak(ref, t('saySaved'));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -245,7 +283,11 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
-    context.pop(true);
+    if (context.canPop()) {
+      context.pop(true);
+    } else {
+      context.go('/farm-records');
+    }
   }
 
   @override
@@ -319,10 +361,15 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18)),
                       ),
-                      onPressed: _saving ? null : _save,
+                      onPressed: _saving || !_canSave ? null : _save,
                       icon: const Icon(Icons.check_rounded, size: 28),
-                      label: Text(t('save'),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(t('save'),
+                            maxLines: 1,
+                            style: const TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.w800)),
+                      ),
                     ),
                   ),
                 ),
@@ -339,9 +386,9 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
                 Expanded(
                   child: BigActionButton(
                     key: const ValueKey('fr-save'),
-                    label: t('save'),
-                    icon: Icons.check_rounded,
-                    onPressed: _saving ? null : _save,
+                    label: _canSave ? t('save') : _missingHint(t),
+                    icon: _canSave ? Icons.check_rounded : Icons.edit_rounded,
+                    onPressed: _saving || !_canSave ? null : _save,
                   ),
                 ),
             ],
@@ -408,6 +455,7 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
               label: t('workers'),
               emoji: '👩‍🌾',
               value: _workers,
+              presets: const [5, 10, 15, 20],
               onChanged: (v) => setState(() => _workers = v),
             ),
             const SizedBox(height: 10),
@@ -424,6 +472,7 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
               emoji: '💵',
               value: _wage,
               step: 50,
+              presets: const [300, 400, 500, 600],
               format: (v) => rupees(v),
               onChanged: (v) => setState(() => _wage = v),
             ),

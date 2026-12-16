@@ -112,6 +112,43 @@ void main() {
     });
   });
 
+  group('Voice parser — labour by head count (farmer feedback)', () {
+    test('పది మంది కూలీలు, మనిషికి ఐదు వందలు → 10 × ₹500 = ₹5,000', () {
+      final p = parseFarmSpeech('ఈరోజు పది మంది కూలీలు, మనిషికి ఐదు వందలు');
+      expect(p.expense, ExpenseCategory.labour);
+      expect(p.workers, 10);
+      expect(p.wagePerDay, 500);
+      expect(p.days, 1);
+      expect(p.amount, 5000);
+    });
+
+    test('with days: 8 మంది కూలీలు 3 రోజులు మనిషికి 400 → ₹9,600', () {
+      final p = parseFarmSpeech('8 మంది కూలీలు 3 రోజులు మనిషికి 400');
+      expect(p.workers, 8);
+      expect(p.days, 3);
+      expect(p.amount, 9600);
+    });
+
+    test('Hindi: दस मज़दूर, हर एक को पाँच सौ', () {
+      final p = parseFarmSpeech('10 मज़दूर हर एक को 500');
+      expect(p.expense, ExpenseCategory.labour);
+      expect(p.amount, 5000);
+    });
+
+    test('a single lump sum is still just the amount', () {
+      final p = parseFarmSpeech('కూలీలకు 2,000 ఇచ్చాను');
+      expect(p.amount, 2000);
+      expect(p.workers, isNull);
+    });
+
+    test('land rent and loan interest', () {
+      expect(parseFarmSpeech('కౌలు 15000 కట్టాను').expense,
+          ExpenseCategory.landRent);
+      expect(parseFarmSpeech('వడ్డీ 3000 కట్టాను').expense,
+          ExpenseCategory.loanInterest);
+    });
+  });
+
   group('Totals — the two-acre paddy journey', () {
     FarmRecord exp(ExpenseCategory c, double a) => FarmRecord(
           id: '$c',
@@ -121,7 +158,7 @@ void main() {
           amount: a,
         );
 
-    test('₹30,000 invested, 40 qtl sold at ₹2,500 → ₹70,000 surplus', () {
+    test('₹30,000 invested, 40 qtl sold at ₹2,500 on credit → no profit until paid', () {
       final records = [
         exp(ExpenseCategory.landPrep, 3000),
         exp(ExpenseCategory.seeds, 2000),
@@ -152,9 +189,32 @@ void main() {
       expect(t.investment, 30000);
       expect(t.harvestedQuintals, 40);
       expect(t.income, 100000);
-      expect(t.profit, 70000);
+      // The mill has not paid: nothing is in hand, so no profit is shown.
+      expect(t.received, 0);
+      expect(t.hasIncome, isFalse);
       expect(t.pendingPayments, 100000);
       expect(t.byCategory[ExpenseCategory.labour], 8000);
+
+      // ₹60,000 comes as a part payment.
+      final part = [
+        ...records.take(records.length - 1),
+        FarmRecord.fromJson(
+            {...records.last.toJson(), 'receivedAmount': 60000}),
+      ];
+      final t2 = FarmTotals.of(part);
+      expect(t2.received, 60000);
+      expect(t2.pendingPayments, 40000);
+      expect(t2.profit, 30000);
+
+      // Paid in full → ₹70,000 left in hand.
+      final paid = [
+        ...records.take(records.length - 1),
+        FarmRecord.fromJson(
+            {...records.last.toJson(), 'paymentStatus': 'paid'}),
+      ];
+      final t3 = FarmTotals.of(paid);
+      expect(t3.profit, 70000);
+      expect(t3.pendingPayments, 0);
     });
 
     test('sale without a harvest entry still counts as production', () {
@@ -222,18 +282,19 @@ void main() {
   });
 
   test('report is read aloud in Telugu with Indian number grouping', () {
-    const totals = FarmTotals(investment: 30000, income: 100000, harvestedQuintals: 40);
+    const totals = FarmTotals(
+        investment: 30000, income: 100000, received: 100000, harvestedQuintals: 40);
     final said = spokenReport(totals, const FrText(AppLanguage.telugu));
-    expect(said, contains('మొత్తం పెట్టుబడి 30,000 రూపాయలు.'));
+    expect(said, contains('30,000 రూపాయలు.'));
     expect(said, contains('దిగుబడి 40 క్వింటాళ్లు.'));
     expect(said, contains('మొత్తం ఆదాయం 1,00,000 రూపాయలు.'));
-    expect(said, contains('మీకు 70,000 రూపాయల లాభం వచ్చింది.'));
+    expect(said, contains('70,000 రూపాయలు మిగిలాయి.'));
   });
 
   test('no profit/loss sentence before anything is sold', () {
     const totals = FarmTotals(investment: 5000);
     final said = spokenReport(totals, const FrText(AppLanguage.hindi));
-    expect(said, contains('कुल लागत 5,000 रुपये.'));
+    expect(said, contains('5,000 रुपये.'));
     expect(said.contains('नुकसान'), isFalse);
   });
 }

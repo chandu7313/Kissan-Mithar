@@ -15,6 +15,8 @@ String spokenReport(FarmTotals totals, FrText t) {
     if (totals.productionQuintals > 0)
       t('sayProduction', [qty(totals.productionQuintals)]),
     t('sayIncome', [plainAmount(totals.income)]),
+    if (totals.pendingPayments > 0)
+      t('sayPending', [plainAmount(totals.pendingPayments)]),
     if (totals.hasIncome)
       totals.profit >= 0
           ? t('sayProfit', [plainAmount(totals.profit)])
