@@ -395,6 +395,29 @@ void main() {
     expect(n.state.state, AIAssistantState.readyToListen);
   });
 
+  test('language: English words do not switch KM 360 out of Telugu; Kannada does', () async {
+    final orch = FakeOrchestrator(
+      [const AIReply(reply: 'Yes I can.', languageCode: 'en'), const AIReply(reply: 'ಹೌದು', languageCode: 'kn')],
+      heard: [const Transcript('Can you talk in Telugu?', languageCode: 'en')],
+    );
+    final n = await build(orch, rec: FakeRecorder(next: voice), lang: AppLanguage.telugu);
+    await n.startListening();
+    await n.stopListening();
+    await settle();
+    expect(orch.calls.single['lang'], 'te', reason: 'asked for a Telugu answer');
+    expect(n.talkLanguage, AppLanguage.telugu, reason: 'labels and the next question stay in Telugu');
+    await n.sendText('ನನ್ನ ಟೊಮೇಟೊ ಗಿಡದ ಎಲೆಗಳು');
+    await settle();
+    expect(n.talkLanguage, AppLanguage.kannada, reason: 'a Kannada speaker is still followed into Kannada');
+
+    // With the app set to English, English answers stay English.
+    final en = FakeOrchestrator([const AIReply(reply: 'ok', languageCode: 'en')]);
+    final m = await build(en, lang: AppLanguage.english);
+    await m.sendText('How much urea for cotton?');
+    await settle();
+    expect(m.talkLanguage, AppLanguage.english);
+  });
+
   test('voice: the phone hears the words as they are spoken and KM 360 answers without uploading the audio', () async {
     final rec = FakeRecorder(next: voice);
     final live = FakeLive(); // a phone: it gives the voice level itself
@@ -590,7 +613,10 @@ void main() {
     recorder.level!(0.8);
     live.say('పత్తికి ఏ');
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('పత్తికి ఏ'), findsOneWidget, reason: 'words appear as the farmer talks');
+    expect(find.descendant(of: find.byType(ListView), matching: find.text('పత్తికి ఏ')), findsOneWidget,
+        reason: 'words appear in the chat as the farmer talks');
+    expect(tester.getCenter(find.byKey(const Key('km360_waves'))), tester.getCenter(find.byKey(const Key('km360_voice'))),
+        reason: 'the voice waves ring the mic');
     live.say('పత్తికి ఏ ఎరువు వేయాలి');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('పత్తికి ఏ ఎరువు వేయాలి'), findsOneWidget);

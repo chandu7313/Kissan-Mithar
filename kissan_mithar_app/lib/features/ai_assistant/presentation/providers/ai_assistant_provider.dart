@@ -800,6 +800,15 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     await _say(greeting, currentLanguage);
   }
 
+  /// Follows the farmer into Telugu, Kannada or Hindi. English words do not switch KM 360 to
+  /// English: it keeps answering in its own language unless the farmer sets the app to English.
+  void _follow(String? code) {
+    if (code == null) return;
+    final lang = AppLanguage.fromCode(code);
+    if (lang == AppLanguage.english && currentLanguage != AppLanguage.english) return;
+    _talkLanguage = lang;
+  }
+
   void updateLanguage(AppLanguage lang) {
     currentLanguage = lang;
     _talkLanguage = lang;
@@ -1005,8 +1014,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
         state = state.copyWith(state: AIAssistantState.readyToListen);
         return;
       }
-      if (transcript.languageCode != null)
-        _talkLanguage = AppLanguage.fromCode(transcript.languageCode!);
+      _follow(transcript.languageCode);
       await _send(transcript.text, byVoice: true);
     } catch (_) {
       if (!mounted) return;
@@ -1074,8 +1082,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       );
       if (reply.sessionId != null) _sessionId = reply.sessionId;
       if (!mounted) return;
-      if (reply.languageCode != null)
-        _talkLanguage = AppLanguage.fromCode(reply.languageCode!);
+      _follow(reply.languageCode);
       _addMessage(
         AIMessage(text: reply.reply, isUser: false, timestamp: DateTime.now()),
       );

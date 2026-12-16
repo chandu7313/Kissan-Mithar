@@ -51,9 +51,11 @@ export class IntentService {
   }
 
   /**
-   * Which language to answer in. The farmer's own words decide (a Telugu question gets a Telugu
-   * answer even if the app is set to English). Only when the message gives no clue (empty, a photo,
-   * "ok", a number) does the app's language setting decide. `sure` is false in that case.
+   * Which language to answer in. Telugu, Kannada or Hindi words decide (a Telugu question gets a
+   * Telugu answer even if the app is set to English). An English sentence is answered in KM 360's
+   * language (Telugu unless the farmer chose English), as many farmers type or speak English to it.
+   * When the message gives no clue (empty, a photo, "ok", a number) that language decides too, and
+   * `sure` is false.
    */
   static resolveReplyLanguage(text: string, appLanguage?: string | null): { code: LangCode; sure: boolean } {
     const fallback = normalizeLanguage(appLanguage) || 'en';
@@ -76,8 +78,8 @@ export class IntentService {
     if (hits[0][1] > 0 && hits[0][1] > hits[1][1]) return { code: hits[0][0], sure: true };
     if (hits[0][1] > 0) return { code: hits.some(([l, n]) => l === fallback && n === hits[0][1]) ? fallback : hits[0][0], sure: false };
 
-    // 3. A real English sentence.
-    if (words.length >= 3) return { code: 'en', sure: true };
+    // 3. A real English sentence: answered in KM 360's language.
+    if (words.length >= 3) return { code: fallback, sure: true };
     return { code: words.length > 0 && fallback === 'en' ? 'en' : fallback, sure: false };
   }
 

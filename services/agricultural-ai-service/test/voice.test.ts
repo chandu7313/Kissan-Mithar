@@ -37,7 +37,9 @@ async function main() {
     ['naa vari panta ki eppudu neellu pettali', 'en', 'te', true],
     ['nanna bele ge yaavaga gobbara haakabeku', 'en', 'kn', true],
     ['mere khet me kya dawai dalni hai', 'te', 'hi', true],
-    ['There is a problem with chemical spray on my cotton', 'te', 'en', true],
+    ['There is a problem with chemical spray on my cotton', 'te', 'te', true], // KM 360 in Telugu answers in Telugu
+    ['There is a problem with chemical spray on my cotton', 'en', 'en', true],
+    ['Can you talk in Telugu?', 'te', 'te', true],
     ['ok', 'kn', 'kn', false],
     ['', 'hi', 'hi', false],
     ['500', undefined, 'en', false],
