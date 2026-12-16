@@ -20,8 +20,9 @@ class FarmRecordsHomeScreen extends ConsumerWidget {
     final book = state.book;
     final totals = FarmTotals.of(book.records);
     final recent = [...book.records]..sort((a, b) => b.date.compareTo(a.date));
-    // Sales whose money has not fully come, oldest (most worrying) first.
-    final dues = book.records.where((r) => r.due > 0).toList()
+    // Money not settled either way — buyers who still owe the farmer, shops
+    // the farmer still owes — oldest (most worrying) first.
+    final dues = book.records.where((r) => r.outstanding > 0).toList()
       ..sort((a, b) => a.date.compareTo(b.date));
     final isNew = book.fields.isEmpty;
 
@@ -54,6 +55,14 @@ class FarmRecordsHomeScreen extends ConsumerWidget {
                 ],
                 if (!isNew) ...[
                   _BigNumbers(t: t, totals: totals),
+                  if (totals.pendingPayments > 0 || totals.owed > 0) ...[
+                    const SizedBox(height: 10),
+                    MoneyToSettle(
+                      t: t,
+                      toReceive: totals.pendingPayments,
+                      toPay: totals.owed,
+                    ),
+                  ],
                   const SizedBox(height: 20),
                 ],
                 _MenuGrid(t: t, hasFields: !isNew),
@@ -564,7 +573,8 @@ class _FirstStep extends StatelessWidget {
   }
 }
 
-/// Money a buyer still owes, with one-tap "money came" buttons.
+/// Money a buyer still owes (or the farmer owes a shop), with one-tap
+/// "settled" buttons.
 class _DueCard extends StatelessWidget {
   final FarmRecord record;
   const _DueCard({required this.record});

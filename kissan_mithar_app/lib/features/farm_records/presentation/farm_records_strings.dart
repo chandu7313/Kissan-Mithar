@@ -79,6 +79,9 @@ const Map<String, List<String>> _t = {
   'crop_onion': ['Onion', 'ఉల్లి', 'प्याज़', 'ಈರುಳ್ಳಿ'],
   'crop_wheat': ['Wheat', 'గోధుమ', 'गेहूं', 'ಗೋಧಿ'],
   'crop_sugarcane': ['Sugarcane', 'చెరకు', 'गन्ना', 'ಕಬ್ಬು'],
+  'crop_soybean': ['Soybean', 'సోయాబీన్', 'सोयाबीन', 'ಸೋಯಾಬೀನ್'],
+  'crop_mustard': ['Mustard', 'ఆవాలు', 'सरसों', 'ಸಾಸಿವೆ'],
+  'crop_gram': ['Gram (chana)', 'శనగ', 'चना', 'ಕಡಲೆ'],
   'crop_vegetables': ['Vegetables', 'కూరగాయలు', 'सब्ज़ियां', 'ತರಕಾರಿ'],
   'crop_mango': ['Mango', 'మామిడి', 'आम', 'ಮಾವು'],
   'crop_banana': ['Banana', 'అరటి', 'केला', 'ಬಾಳೆ'],
@@ -240,6 +243,43 @@ const Map<String, List<String>> _t = {
   'receivedSoFar': ['Received {0}', '{0} వచ్చింది', '{0} मिला', '{0} ಬಂತು'],
   'stillDue': ['Still to come', 'ఇంకా రావాలి', 'अभी आना है', 'ಇನ್ನೂ ಬರಬೇಕು'],
 
+  // --- Money you owe (bought on credit) ---
+  'qPaidNow': ['Did you pay?', 'డబ్బు ఇచ్చేశారా?', 'पैसे दे दिए?', 'ಹಣ ಕೊಟ್ಟಾಯಿತೇ?'],
+  'paidNow': ['Paid now', 'ఇప్పుడే ఇచ్చాను', 'अभी दे दिए', 'ಈಗಲೇ ಕೊಟ್ಟೆ'],
+  'payLater': ['Pay later (credit)', 'తర్వాత ఇస్తా (అరువు)', 'बाद में (उधार)', 'ನಂತರ ಕೊಡುವೆ (ಉದ್ರಿ)'],
+  'qShop': ['Which shop?', 'ఏ షాపు?', 'कौन सी दुकान?', 'ಯಾವ ಅಂಗಡಿ?'],
+  'newName': ['New name', 'కొత్త పేరు', 'नया नाम', 'ಹೊಸ ಹೆಸರು'],
+  'someShop': ['the shop', 'షాపు', 'दुकान', 'ಅಂಗಡಿ'],
+  'youOweTo': ['You owe {0}', '{0} కి ఇవ్వాలి', '{0} को देना बाकी', '{0} ಗೆ ಕೊಡಬೇಕು'],
+  'toReceive': ['To receive', 'రావాలి', 'मिलना है', 'ಬರಬೇಕು'],
+  'youOwe': ['You owe', 'ఇవ్వాలి', 'देना है', 'ಕೊಡಬೇಕು'],
+  'paidAll': ['Paid in full', 'మొత్తం ఇచ్చేశా', 'पूरा दे दिया', 'ಪೂರ್ತಿ ಕೊಟ್ಟೆ'],
+  'paidPart': ['Paid some', 'కొంత ఇచ్చా', 'कुछ दिया', 'ಸ್ವಲ್ಪ ಕೊಟ್ಟೆ'],
+  'qHowMuchPaid': ['How much did you pay?', 'ఎంత ఇచ్చారు?', 'कितना दिया?', 'ಎಷ್ಟು ಕೊಟ್ಟಿರಿ?'],
+  'paidSoFar': ['Paid {0}', '{0} ఇచ్చారు', '{0} दिए', '{0} ಕೊಟ್ಟಿದ್ದೀರಿ'],
+  'stillToPay': ['Still to pay', 'ఇంకా ఇవ్వాలి', 'अभी देना है', 'ಇನ್ನೂ ಕೊಡಬೇಕು'],
+  'daysSince': ['{0} days', '{0} రోజులు', '{0} दिन', '{0} ದಿನ'],
+
+  // --- Shared expenses ---
+  'wholeFarm': ['Whole farm', 'మొత్తం పొలం', 'पूरा खेत', 'ಇಡೀ ಹೊಲ'],
+  'manyFields': ['Some fields', 'కొన్ని పొలాలు', 'कुछ खेत', 'ಕೆಲವು ಹೊಲಗಳು'],
+  'pickFields': [
+    'Tap each field, then “Next”',
+    'ప్రతి పొలం నొక్కి, “తర్వాత” నొక్కండి',
+    'हर खेत दबाएं, फिर “आगे” दबाएं',
+    'ಪ್ರತಿ ಹೊಲ ಒತ್ತಿ, ನಂತರ “ಮುಂದೆ” ಒತ್ತಿ',
+  ],
+  'splitByAcres': ['Shared by acres', 'ఎకరాల ప్రకారం పంచాం', 'एकड़ के हिसाब से बाँटा', 'ಎಕರೆ ಪ್ರಕಾರ ಹಂಚಿದೆ'],
+  'fieldsCount': ['{0} fields', '{0} పొలాలు', '{0} खेत', '{0} ಹೊಲಗಳು'],
+
+  // --- Whole-lot sale (orchard contract) ---
+  'qHowSold': ['How did you sell?', 'ఎలా అమ్మారు?', 'कैसे बेचा?', 'ಹೇಗೆ ಮಾರಿದಿರಿ?'],
+  'byWeight': ['By weight', 'తూకం ప్రకారం', 'तौल से', 'ತೂಕದ ಪ್ರಕಾರ'],
+  'lumpSale': ['Whole lot / contract', 'గుత్తకు / మొత్తంగా', 'ठेके पर / पूरा', 'ಗುತ್ತಿಗೆಗೆ / ಪೂರ್ತಿ'],
+  'lumpSaleShort': ['Whole-lot sale', 'గుత్త అమ్మకం', 'ठेके पर बिक्री', 'ಗುತ್ತಿಗೆ ಮಾರಾಟ'],
+  'qDealMoney': ['Money for the whole deal', 'మొత్తం బేరం ఎంత?', 'पूरा सौदा कितने का?', 'ಒಟ್ಟು ವ್ಯವಹಾರ ಎಷ್ಟು?'],
+  'qAdvance': ['Advance received', 'అడ్వాన్స్ ఎంత వచ్చింది?', 'बयाना कितना मिला?', 'ಮುಂಗಡ ಎಷ್ಟು ಬಂತು?'],
+
   // --- First visit ---
   'firstStep': ['First, add your field', 'ముందు మీ పొలం చేర్చండి', 'पहले अपना खेत जोड़ें', 'ಮೊದಲು ನಿಮ್ಮ ಹೊಲ ಸೇರಿಸಿ'],
   'firstStepHint': [
@@ -286,6 +326,12 @@ const Map<String, List<String>> _t = {
     'మీకు {0} రూపాయల నష్టం వచ్చింది.',
     'आपको {0} रुपये का नुकसान हुआ.',
     'ನಿಮಗೆ {0} ರೂಪಾಯಿ ನಷ್ಟವಾಗಿದೆ.',
+  ],
+  'sayOwe': [
+    'You still owe shops {0} rupees.',
+    'షాపులకు ఇంకా {0} రూపాయలు ఇవ్వాలి.',
+    'दुकानों को अभी {0} रुपये देने हैं.',
+    'ಅಂಗಡಿಗಳಿಗೆ ಇನ್ನೂ {0} ರೂಪಾಯಿ ಕೊಡಬೇಕು.',
   ],
   'saySaved': ['Saved.', 'సేవ్ అయింది.', 'सेव हो गया.', 'ಉಳಿಸಲಾಗಿದೆ.'],
 };
@@ -478,6 +524,7 @@ String kindEmoji(RecordKind k) {
 
 /// Picture for a saved record (most specific first).
 String recordEmoji(FarmRecord r) {
+  if (r.kind == RecordKind.sale && r.lumpSum) return '🤝';
   if (r.expenseCategory != null) return expenseEmoji(r.expenseCategory!);
   if (r.activityType != null) return activityEmoji(r.activityType!);
   if (r.problemType != null) return problemEmoji(r.problemType!);
@@ -486,6 +533,7 @@ String recordEmoji(FarmRecord r) {
 
 /// Short label for a saved record.
 String recordLabel(FarmRecord r, FrText t) {
+  if (r.kind == RecordKind.sale && r.lumpSum) return t('lumpSaleShort');
   if (r.expenseCategory != null) return t.expense(r.expenseCategory!);
   if (r.activityType != null) return t.activity(r.activityType!);
   if (r.problemType != null) return t.problem(r.problemType!);

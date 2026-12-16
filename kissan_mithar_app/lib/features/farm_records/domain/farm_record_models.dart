@@ -92,6 +92,9 @@ const List<CropInfo> kCrops = [
   CropInfo('onion', '🧅'),
   CropInfo('wheat', '🌿'),
   CropInfo('sugarcane', '🎋'),
+  CropInfo('soybean', '🍃'),
+  CropInfo('mustard', '🌼'),
+  CropInfo('gram', '🌰'),
   CropInfo('vegetables', '🥬'),
   CropInfo('mango', '🥭', isOrchard: true),
   CropInfo('banana', '🍌', isOrchard: true),
@@ -227,6 +230,35 @@ class CropSeason {
       );
 }
 
+/// One field's part of an expense shared across fields ("whole farm" or a
+/// few fields). The acres and crop season are frozen when the expense is
+/// saved, so later changes to a field do not rewrite old accounts.
+class CostShare {
+  final String fieldId;
+  final String? seasonId;
+  final double acres;
+
+  const CostShare({required this.fieldId, this.seasonId, required this.acres});
+
+  CostShare withSeason(String? id) =>
+      CostShare(fieldId: fieldId, seasonId: id, acres: acres);
+
+  Map<String, dynamic> toJson() => {
+        'fieldId': fieldId,
+        if (seasonId != null) 'seasonId': seasonId,
+        'acres': acres,
+      };
+
+  static CostShare? fromJson(Object? json) {
+    if (json is! Map || json['fieldId'] is! String) return null;
+    return CostShare(
+      fieldId: json['fieldId'] as String,
+      seasonId: json['seasonId'] as String?,
+      acres: _toDouble(json['acres']) ?? 0,
+    );
+  }
+}
+
 /// A single entry in the record book. Only [kind] is required — the farmer
 /// can save without filling every field.
 class FarmRecord {
@@ -264,6 +296,20 @@ class FarmRecord {
   final double? receivedAmount;
   final Grade? grade;
 
+  /// Expense bought on credit ("pay later"): the shop that is owed.
+  final String? shopName;
+
+  /// For an expense still owed to a shop: how much has been paid so far.
+  final double? paidAmount;
+
+  /// A sale of the whole lot for one price (e.g. a mango orchard to a
+  /// trader on contract) — there is no quantity.
+  final bool lumpSum;
+
+  /// When an expense is shared by several fields: each field's part, split
+  /// by acres. Empty for an ordinary one-field record.
+  final List<CostShare> shares;
+
   final String? note;
   final String? photoPath;
 
@@ -290,6 +336,10 @@ class FarmRecord {
     this.paymentStatus,
     this.receivedAmount,
     this.grade,
+    this.shopName,
+    this.paidAmount,
+    this.lumpSum = false,
+    this.shares = const [],
     this.note,
     this.photoPath,
     this.voiceText,
@@ -329,6 +379,50 @@ class FarmRecord {
   /// Sale money the buyer still owes.
   double get due => income - received;
 
+  /// An expense bought on credit that is not fully paid yet.
+  bool get onCredit =>
+      kind == RecordKind.expense && paymentStatus == PaymentStatus.pending;
+
+  /// Expense money actually paid out so far.
+  double get paid {
+    if (!onCredit) return spend;
+    final got = paidAmount ?? 0;
+    return got > spend ? spend : got;
+  }
+
+  /// Money the farmer still owes the shop for this expense.
+  double get owed => spend - paid;
+
+  /// Money still to settle on this record, either way: what a buyer owes
+  /// the farmer (sale) or what the farmer owes a shop (expense).
+  double get outstanding => kind == RecordKind.sale ? due : owed;
+
+  bool get isShared => shares.isNotEmpty;
+
+  double get _shareAcres => shares.fold(0.0, (sum, s) => sum + s.acres);
+
+  /// This field's fraction of a shared expense (by acres). If acres are
+  /// missing the cost is split equally.
+  double shareFraction(CostShare share) {
+    final total = _shareAcres;
+    if (total <= 0) return 1 / shares.length;
+    return share.acres / total;
+  }
+
+  /// The part of a shared expense that belongs to one field and season, as
+  /// an ordinary one-field record with the money scaled down.
+  FarmRecord portion(CostShare share) {
+    final f = shareFraction(share);
+    final json = toJson()
+      ..remove('shares')
+      ..['fieldId'] = share.fieldId;
+    json.remove('seasonId');
+    if (share.seasonId != null) json['seasonId'] = share.seasonId;
+    if (amount != null) json['amount'] = amount! * f;
+    if (paidAmount != null) json['paidAmount'] = paidAmount! * f;
+    return FarmRecord.fromJson(json);
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'kind': kind.name,
@@ -349,6 +443,10 @@ class FarmRecord {
         if (paymentStatus != null) 'paymentStatus': paymentStatus!.name,
         if (receivedAmount != null) 'receivedAmount': receivedAmount,
         if (grade != null) 'grade': grade!.name,
+        if (shopName != null) 'shopName': shopName,
+        if (paidAmount != null) 'paidAmount': paidAmount,
+        if (lumpSum) 'lumpSum': true,
+        if (shares.isNotEmpty) 'shares': shares.map((s) => s.toJson()).toList(),
         if (note != null) 'note': note,
         if (photoPath != null) 'photoPath': photoPath,
         if (voiceText != null) 'voiceText': voiceText,
@@ -378,6 +476,13 @@ class FarmRecord {
             _enumByNameOrNull(PaymentStatus.values, json['paymentStatus']),
         receivedAmount: _toDouble(json['receivedAmount']),
         grade: _enumByNameOrNull(Grade.values, json['grade']),
+        shopName: json['shopName'] as String?,
+        paidAmount: _toDouble(json['paidAmount']),
+        lumpSum: json['lumpSum'] == true,
+        shares: ((json['shares'] as List?) ?? const [])
+            .map(CostShare.fromJson)
+            .whereType<CostShare>()
+            .toList(),
         note: json['note'] as String?,
         photoPath: json['photoPath'] as String?,
         voiceText: json['voiceText'] as String?,
@@ -394,6 +499,11 @@ class FarmTotals {
   final double harvestedQuintals;
   final double soldQuintals;
   final double pendingPayments;
+
+  /// Money the farmer still owes shops for things bought on credit. It is
+  /// already counted in [investment] (the cost is real); this only says how
+  /// much of it has not been paid yet.
+  final double owed;
   final Map<ExpenseCategory, double> byCategory;
 
   const FarmTotals({
@@ -403,6 +513,7 @@ class FarmTotals {
     this.harvestedQuintals = 0,
     this.soldQuintals = 0,
     this.pendingPayments = 0,
+    this.owed = 0,
     this.byCategory = const {},
   });
 
@@ -435,10 +546,12 @@ class FarmTotals {
   }
 
   static FarmTotals of(Iterable<FarmRecord> records) {
-    double investment = 0, income = 0, received = 0, harvested = 0, sold = 0, pending = 0;
+    double investment = 0, income = 0, received = 0, harvested = 0, sold = 0;
+    double pending = 0, owed = 0;
     final byCategory = <ExpenseCategory, double>{};
     for (final r in records) {
       investment += r.spend;
+      owed += r.owed;
       income += r.income;
       received += r.received;
       if (r.spend > 0) {
@@ -460,6 +573,7 @@ class FarmTotals {
       harvestedQuintals: harvested,
       soldQuintals: sold,
       pendingPayments: pending,
+      owed: owed,
       byCategory: byCategory,
     );
   }
@@ -504,6 +618,44 @@ class FarmBook {
   }
 
   double get totalAcres => fields.fold(0, (sum, f) => sum + f.acres);
+
+  /// Records that count towards one crop season. A shared expense appears as
+  /// that field's acre share, so the season's totals are fair.
+  List<FarmRecord> recordsForSeason(String? seasonId) {
+    final out = <FarmRecord>[];
+    for (final r in records) {
+      if (!r.isShared) {
+        if (r.seasonId == seasonId) out.add(r);
+        continue;
+      }
+      for (final s in r.shares) {
+        if (s.seasonId == seasonId) out.add(r.portion(s));
+      }
+    }
+    return out;
+  }
+
+  /// The saved records (whole, not split) that touch one crop season — for
+  /// listing, so tapping one opens the real entry.
+  List<FarmRecord> recordsTouchingSeason(String? seasonId) => [
+        for (final r in records)
+          if (r.isShared
+              ? r.shares.any((s) => s.seasonId == seasonId)
+              : r.seasonId == seasonId)
+            r,
+      ];
+
+  /// Shop and buyer names used before, most recent first, so the farmer can
+  /// pick instead of typing.
+  List<String> knownNames({required bool shops}) {
+    final sorted = [...records]..sort((a, b) => b.date.compareTo(a.date));
+    final seen = <String>{};
+    for (final r in sorted) {
+      final n = (shops ? r.shopName : r.buyerName)?.trim();
+      if (n != null && n.isNotEmpty) seen.add(n);
+    }
+    return seen.toList();
+  }
 
   Map<String, dynamic> toJson() => {
         'version': 1,

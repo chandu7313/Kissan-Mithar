@@ -73,7 +73,7 @@ class FieldCard extends ConsumerWidget {
     final t = ref.watch(frTextProvider);
     final s = field.currentSeason;
     final crop = cropById(s?.cropId ?? 'other');
-    final records = book.records.where((r) => r.seasonId == s?.id);
+    final records = book.recordsForSeason(s?.id);
     final totals = FarmTotals.of(records);
 
     return Padding(
@@ -190,9 +190,11 @@ class FieldDetailScreen extends ConsumerWidget {
 
     final current = field.currentSeason;
     final crop = cropById(current?.cropId ?? 'other');
-    final seasonRecords = book.records.where((r) => r.seasonId == current?.id).toList()
+    // Listed whole (tap opens the real entry); totals use each shared
+    // expense's acre share only.
+    final seasonRecords = book.recordsTouchingSeason(current?.id)
       ..sort((a, b) => b.date.compareTo(a.date));
-    final totals = FarmTotals.of(seasonRecords);
+    final totals = FarmTotals.of(book.recordsForSeason(current?.id));
     final title = '${t('field')} ${field.number.toString().padLeft(2, '0')}';
 
     return Scaffold(
@@ -340,7 +342,8 @@ class FieldDetailScreen extends ConsumerWidget {
                   style: const TextStyle(fontSize: 17, color: AppColors.textSecondary)),
             )
           else
-            for (final r in seasonRecords) RecordTile(record: r, book: book),
+            for (final r in seasonRecords)
+              RecordTile(record: r, book: book, seasonId: current?.id),
           if (field.seasons.length > 1) ...[
             const SizedBox(height: 18),
             Text('🗂️  ${t('past')}',
@@ -363,7 +366,7 @@ class _PastSeasonRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(frTextProvider);
-    final totals = FarmTotals.of(book.records.where((r) => r.seasonId == season.id));
+    final totals = FarmTotals.of(book.recordsForSeason(season.id));
     final isLoss = totals.profit < 0;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),

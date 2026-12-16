@@ -13,7 +13,11 @@ import '../widgets/fr_widgets.dart';
 import '../widgets/local_image_io.dart'
     if (dart.library.html) '../widgets/local_image_web.dart';
 
-enum _Step { field, category, labour, amount, quantity, price, finish }
+enum _Step { field, saleType, category, labour, amount, quantity, price, finish }
+
+/// Field-step tiles that are not a single field.
+const _wholeFarm = '__whole_farm';
+const _someFields = '__some_fields';
 
 /// One screen for every kind of record. It walks the farmer through a few
 /// picture steps; "Save" is available at any point so nothing is mandatory.
@@ -57,7 +61,21 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
   DateTime _date = DateTime.now();
   String? _photoPath;
   final _buyer = TextEditingController();
+  final _shop = TextEditingController();
   String? _voiceText;
+
+  /// Fields sharing this expense (2+ = shared by acres). Empty = one field.
+  final Set<String> _splitIds = {};
+
+  /// The farmer chose "Some fields" and is tapping fields one by one.
+  bool _multiPick = false;
+
+  /// Sale: true = whole lot for one price (orchard contract), false = by
+  /// weight, null = not chosen yet (treated as by weight).
+  bool? _lump;
+
+  /// Sale on credit: advance / money already received.
+  String _advance = '';
 
   RecordKind get kind => widget.kind;
 
@@ -79,6 +97,16 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
       if (p.wagePerDay != null) _wage = p.wagePerDay!;
       _payment = p.paymentStatus;
       _buyer.text = p.buyerName ?? '';
+      _shop.text = p.shopName ?? '';
+      if (p.receivedAmount != null) _advance = qty(p.receivedAmount!);
+      if (p.kind == RecordKind.sale) {
+        _lump = p.lumpSum || (p.quantity == null && p.amount != null);
+      }
+      if (p.isShared) {
+        _splitIds.addAll(p.shares.map((s) => s.fieldId));
+        final all = ref.read(farmRecordsProvider).book.fields.map((f) => f.id);
+        _multiPick = !all.every(_splitIds.contains);
+      }
       _voiceText = p.voiceText;
       _grade = p.grade;
       _photoPath = p.photoPath;
@@ -93,6 +121,7 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
   @override
   void dispose() {
     _buyer.dispose();
+    _shop.dispose();
     super.dispose();
   }
 
@@ -101,12 +130,13 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
         ref.read(farmRecordsProvider).book.fields.length > 1;
     return [
       if (showField) _Step.field,
+      if (kind == RecordKind.sale) _Step.saleType,
       switch (kind) {
         RecordKind.expense => _Step.category,
         RecordKind.activity => _Step.category,
         RecordKind.problem => _Step.category,
         RecordKind.harvest => _Step.quantity,
-        RecordKind.sale => _Step.quantity,
+        RecordKind.sale => _isLump ? _Step.amount : _Step.quantity,
       },
       if (kind == RecordKind.expense && _expense == ExpenseCategory.labour) _Step.labour,
       if (kind == RecordKind.expense ||
@@ -114,7 +144,7 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
           kind == RecordKind.problem)
         if (!(kind == RecordKind.expense && _expense == ExpenseCategory.labour))
           _Step.amount,
-      if (kind == RecordKind.sale) _Step.price,
+      if (kind == RecordKind.sale && !_isLump) _Step.price,
       _Step.finish,
     ];
   }
@@ -127,7 +157,9 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
   String _question(FrText t) {
     switch (_step) {
       case _Step.field:
-        return t('qWhichField');
+        return _multiPick ? t('pickFields') : t('qWhichField');
+      case _Step.saleType:
+        return t('qHowSold');
       case _Step.category:
         return switch (kind) {
           RecordKind.activity => t('qWhatWork'),
@@ -137,17 +169,18 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
       case _Step.labour:
         return t('exp_labour');
       case _Step.amount:
-        return t('qHowMuchMoney');
+        return kind == RecordKind.sale ? t('qDealMoney') : t('qHowMuchMoney');
       case _Step.quantity:
         return t('qHowMuchCrop');
       case _Step.price:
         return t('qPrice');
       case _Step.finish:
-        return kind == RecordKind.sale
-            ? t('qPayment')
-            : kind == RecordKind.harvest
-                ? t('qQuality')
-                : t('billPhoto');
+        return switch (kind) {
+          RecordKind.sale => t('qPayment'),
+          RecordKind.harvest => t('qQuality'),
+          RecordKind.expense => t('qPaidNow'),
+          _ => t('billPhoto'),
+        };
     }
   }
 
@@ -176,6 +209,56 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
   }
 
   double get _labourTotal => _workers * _days * _wage;
+
+  bool get _isLump => kind == RecordKind.sale && _lump == true;
+
+  /// Shared by 2+ fields (only expenses can be shared).
+  bool get _isShared => kind == RecordKind.expense && _splitIds.length >= 2;
+
+  /// Field-step tile currently highlighted.
+  String? _fieldTileSelected(FarmBook book) {
+    if (_splitIds.isEmpty) return _fieldId;
+    final all = book.fields.every((f) => _splitIds.contains(f.id));
+    return all && !_multiPick ? _wholeFarm : _someFields;
+  }
+
+  void _onFieldTile(String id, FarmBook book) {
+    if (id == _wholeFarm) {
+      _pickAndAdvance(() {
+        _multiPick = false;
+        _fieldId = null;
+        _splitIds
+          ..clear()
+          ..addAll(book.fields.map((f) => f.id));
+      });
+    } else if (id == _someFields) {
+      setState(() {
+        _multiPick = true;
+        _fieldId = null;
+        _splitIds.clear();
+      });
+      _speakQuestion();
+    } else {
+      _pickAndAdvance(() {
+        _splitIds.clear();
+        _fieldId = id;
+      });
+    }
+  }
+
+  /// Each sharing field's part, by acres. Keeps the acres saved before for
+  /// a field when correcting an entry.
+  List<CostShare> _shares(FarmBook book) {
+    final old = widget.editing ? widget.prefill?.shares ?? const <CostShare>[] : const <CostShare>[];
+    return [
+      for (final f in book.fields)
+        if (_splitIds.contains(f.id))
+          CostShare(
+            fieldId: f.id,
+            acres: old.where((s) => s.fieldId == f.id).firstOrNull?.acres ?? f.acres,
+          ),
+    ];
+  }
 
   double? get _amountValue {
     if (kind == RecordKind.expense && _expense == ExpenseCategory.labour) {
@@ -226,8 +309,11 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
       case RecordKind.problem:
         return _problem != null;
       case RecordKind.harvest:
-      case RecordKind.sale:
         return (double.tryParse(_quantity) ?? 0) > 0;
+      case RecordKind.sale:
+        return _isLump
+            ? (double.tryParse(_amount) ?? 0) > 0
+            : (double.tryParse(_quantity) ?? 0) > 0;
     }
   }
 
@@ -236,6 +322,7 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
         RecordKind.expense => t('enterAmountFirst'),
         RecordKind.activity => t('qWhatWork'),
         RecordKind.problem => t('qWhatProblem'),
+        RecordKind.sale when _isLump => t('enterAmountFirst'),
         RecordKind.harvest || RecordKind.sale => t('qHowMuchCrop'),
       };
 
@@ -245,24 +332,40 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
     final t = ref.read(frTextProvider);
     final isLabour = kind == RecordKind.expense && _expense == ExpenseCategory.labour;
     final old = widget.editing ? widget.prefill : null;
+    final book = ref.read(farmRecordsProvider).book;
+    final isSale = kind == RecordKind.sale;
+    final isExpense = kind == RecordKind.expense;
+    final pending = _payment == PaymentStatus.pending;
+    final advance = double.tryParse(_advance) ?? 0;
+    final shop = _shop.text.trim();
     final record = FarmRecord(
       id: old?.id ?? newId('rec'),
       kind: kind,
       date: _date,
-      fieldId: _fieldId,
+      fieldId: _isShared
+          ? null
+          : (isExpense && _splitIds.length == 1 ? _splitIds.first : _fieldId),
+      shares: _isShared ? _shares(book) : const [],
       expenseCategory: kind == RecordKind.expense ? (_expense ?? ExpenseCategory.other) : null,
       activityType: kind == RecordKind.activity ? _activity : null,
       problemType: kind == RecordKind.problem ? _problem : null,
-      amount: kind == RecordKind.sale ? _saleTotal : _amountValue,
-      quantity: double.tryParse(_quantity),
-      unit: (kind == RecordKind.sale || kind == RecordKind.harvest) ? _unit : null,
-      pricePerUnit: kind == RecordKind.sale ? double.tryParse(_price) : null,
+      amount: isSale
+          ? (_isLump ? double.tryParse(_amount) : _saleTotal)
+          : _amountValue,
+      quantity: _isLump ? null : double.tryParse(_quantity),
+      unit: (isSale && !_isLump) || kind == RecordKind.harvest ? _unit : null,
+      pricePerUnit: isSale && !_isLump ? double.tryParse(_price) : null,
+      lumpSum: _isLump,
       workers: isLabour && _workers > 0 ? _workers.round() : null,
       days: isLabour && _workers > 0 ? _days.round() : null,
       wagePerDay: isLabour && _workers > 0 ? _wage : null,
       buyerName: _buyer.text.trim().isEmpty ? null : _buyer.text.trim(),
-      paymentStatus: kind == RecordKind.sale ? (_payment ?? PaymentStatus.paid) : null,
-      receivedAmount: _payment == PaymentStatus.pending ? old?.receivedAmount : null,
+      paymentStatus: isSale
+          ? (_payment ?? PaymentStatus.paid)
+          : (isExpense && pending ? PaymentStatus.pending : null),
+      receivedAmount: isSale && pending && advance > 0 ? advance : null,
+      shopName: isExpense && pending && shop.isNotEmpty ? shop : null,
+      paidAmount: isExpense && pending ? old?.paidAmount : null,
       grade: _grade,
       note: old?.note,
       photoPath: _photoPath,
@@ -308,20 +411,29 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
             t: t,
             book: book,
             fieldId: _fieldId,
+            sharedLabel: _splitIds.length >= 2 && kind == RecordKind.expense
+                ? (book.fields.every((f) => _splitIds.contains(f.id))
+                    ? '🏡 ${t('wholeFarm')}'
+                    : '🔀 ${t('fieldsCount', [_splitIds.length])}')
+                : null,
             emoji: _expense != null
                 ? expenseEmoji(_expense!)
                 : _activity != null
                     ? activityEmoji(_activity!)
                     : _problem != null
                         ? problemEmoji(_problem!)
-                        : null,
+                        : _isLump
+                            ? '🤝'
+                            : null,
             label: _expense != null
                 ? t.expense(_expense!)
                 : _activity != null
                     ? t.activity(_activity!)
                     : _problem != null
                         ? t.problem(_problem!)
-                        : null,
+                        : _isLump
+                            ? t('lumpSale')
+                            : null,
           ),
           QuestionHeader(_question(t)),
           _buildStep(t, book),
@@ -401,20 +513,71 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
   Widget _buildStep(FrText t, FarmBook book) {
     switch (_step) {
       case _Step.field:
+        final fieldTiles = [
+          for (final f in book.fields)
+            PictureChoice(
+              f.id,
+              cropById(f.currentSeason?.cropId ?? 'other').emoji,
+              '${t('field')} ${f.number.toString().padLeft(2, '0')}\n'
+                  '${t.crop(f.currentSeason?.cropId ?? 'other')}',
+            ),
+        ];
+        // Only expenses (rent, watchman, a tractor for all fields) are shared.
+        if (kind != RecordKind.expense) {
+          return PictureGrid<String>(
+            columns: 2,
+            emojiSize: 44,
+            choices: fieldTiles,
+            selected: _fieldId,
+            onSelected: (id) => _pickAndAdvance(() => _fieldId = id),
+          );
+        }
+        if (_multiPick) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PictureGrid<String>(
+                columns: 2,
+                emojiSize: 44,
+                choices: fieldTiles,
+                isSelected: _splitIds.contains,
+                onSelected: (id) => setState(() {
+                  if (!_splitIds.remove(id)) _splitIds.add(id);
+                }),
+              ),
+              const SizedBox(height: 12),
+              _SplitPreview(
+                t: t,
+                book: book,
+                fieldIds: _splitIds,
+                amount: _amountValue,
+              ),
+            ],
+          );
+        }
         return PictureGrid<String>(
           columns: 2,
           emojiSize: 44,
           choices: [
-            for (final f in book.fields)
-              PictureChoice(
-                f.id,
-                cropById(f.currentSeason?.cropId ?? 'other').emoji,
-                '${t('field')} ${f.number.toString().padLeft(2, '0')}\n'
-                    '${t.crop(f.currentSeason?.cropId ?? 'other')}',
-              ),
+            PictureChoice(_wholeFarm, '🏡',
+                '${t('wholeFarm')}\n${qty(book.totalAcres)} ${t('acres')}'),
+            ...fieldTiles,
+            PictureChoice(_someFields, '🔀', t('manyFields')),
           ],
-          selected: _fieldId,
-          onSelected: (id) => _pickAndAdvance(() => _fieldId = id),
+          selected: _fieldTileSelected(book),
+          onSelected: (id) => _onFieldTile(id, book),
+        );
+
+      case _Step.saleType:
+        return PictureGrid<bool>(
+          columns: 2,
+          emojiSize: 48,
+          choices: [
+            PictureChoice(false, '⚖️', t('byWeight')),
+            PictureChoice(true, '🤝', t('lumpSale')),
+          ],
+          selected: _lump,
+          onSelected: (v) => _pickAndAdvance(() => _lump = v),
         );
 
       case _Step.category:
@@ -485,7 +648,7 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
         return BigNumberPad(
           value: _amount,
           prefix: '₹ ',
-          quickAdds: const [500, 1000, 5000],
+          quickAdds: _isLump ? const [10000, 50000, 100000] : const [500, 1000, 5000],
           onChanged: (v) => setState(() => _amount = v),
         );
 
@@ -531,6 +694,39 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (kind == RecordKind.expense) ...[
+              if (_isShared && (_amountValue ?? 0) > 0) ...[
+                _SplitPreview(
+                  t: t,
+                  book: book,
+                  fieldIds: _splitIds,
+                  amount: _amountValue,
+                ),
+                const SizedBox(height: 16),
+              ],
+              PictureGrid<PaymentStatus>(
+                columns: 2,
+                emojiSize: 44,
+                choices: [
+                  PictureChoice(PaymentStatus.paid, '✅', t('paidNow')),
+                  PictureChoice(PaymentStatus.pending, '📒', t('payLater')),
+                ],
+                selected: _payment,
+                onSelected: (p) => setState(() => _payment = p),
+              ),
+              if (_payment == PaymentStatus.pending) ...[
+                const SizedBox(height: 16),
+                _NamePicker(
+                  t: t,
+                  controller: _shop,
+                  emoji: '🏪',
+                  question: t('qShop'),
+                  names: book.knownNames(shops: true),
+                  onChanged: () => setState(() {}),
+                ),
+              ],
+              const SizedBox(height: 16),
+            ],
             if (kind == RecordKind.sale) ...[
               PictureGrid<PaymentStatus>(
                 columns: 2,
@@ -542,20 +738,24 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
                 selected: _payment,
                 onSelected: (p) => setState(() => _payment = p),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _buyer,
-                style: const TextStyle(fontSize: 20),
-                decoration: InputDecoration(
-                  prefixIcon: const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text('🧑‍💼', style: TextStyle(fontSize: 24)),
-                  ),
-                  hintText: t('qBuyer'),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              if (_payment == PaymentStatus.pending) ...[
+                const SizedBox(height: 16),
+                QuestionHeader(t('qAdvance')),
+                BigNumberPad(
+                  value: _advance,
+                  prefix: '₹ ',
+                  quickAdds: const [10000, 25000, 50000],
+                  onChanged: (v) => setState(() => _advance = v),
                 ),
+              ],
+              const SizedBox(height: 16),
+              _NamePicker(
+                t: t,
+                controller: _buyer,
+                emoji: '🧑‍💼',
+                question: t('qBuyer'),
+                names: book.knownNames(shops: false),
+                onChanged: () => setState(() {}),
               ),
               const SizedBox(height: 16),
             ],
@@ -636,6 +836,7 @@ class _ChosenSoFar extends StatelessWidget {
   final String? fieldId;
   final String? emoji;
   final String? label;
+  final String? sharedLabel;
 
   const _ChosenSoFar({
     required this.t,
@@ -643,12 +844,15 @@ class _ChosenSoFar extends StatelessWidget {
     required this.fieldId,
     this.emoji,
     this.label,
+    this.sharedLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final f = book.fieldById(fieldId);
-    if (f == null && emoji == null) return const SizedBox.shrink();
+    if (f == null && emoji == null && sharedLabel == null) {
+      return const SizedBox.shrink();
+    }
     final cropId = f?.currentSeason?.cropId ?? 'other';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -660,6 +864,9 @@ class _ChosenSoFar extends StatelessWidget {
         spacing: 14,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          if (sharedLabel != null)
+            Text(sharedLabel!,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           if (f != null)
             Text(
               '${cropById(cropId).emoji} ${t('field')} ${f.number.toString().padLeft(2, '0')} · ${t.crop(cropId)}',
@@ -790,6 +997,142 @@ class _BigTileButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Field 01 · 2 acres → ₹4,000" for each field sharing an expense.
+class _SplitPreview extends StatelessWidget {
+  final FrText t;
+  final FarmBook book;
+  final Set<String> fieldIds;
+  final double? amount;
+  const _SplitPreview({
+    required this.t,
+    required this.book,
+    required this.fieldIds,
+    required this.amount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fields = book.fields.where((f) => fieldIds.contains(f.id)).toList();
+    if (fields.length < 2) return const SizedBox.shrink();
+    final acres = fields.fold(0.0, (sum, f) => sum + f.acres);
+    return Container(
+      key: const ValueKey('fr-split-preview'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('🔀 ${t('splitByAcres')}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          for (final f in fields)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Text(cropById(f.currentSeason?.cropId ?? 'other').emoji,
+                      style: const TextStyle(fontSize: 22)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${t('field')} ${f.number.toString().padLeft(2, '0')} · '
+                      '${qty(f.acres)} ${t('acres')}',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if ((amount ?? 0) > 0)
+                    Text(
+                      rupees(acres <= 0
+                          ? amount! / fields.length
+                          : amount! * f.acres / acres),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pick a shop or buyer used before with one tap; type only a new name.
+class _NamePicker extends StatelessWidget {
+  final FrText t;
+  final TextEditingController controller;
+  final String emoji;
+  final String question;
+  final List<String> names;
+  final VoidCallback onChanged;
+  const _NamePicker({
+    required this.t,
+    required this.controller,
+    required this.emoji,
+    required this.question,
+    required this.names,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final current = controller.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$emoji $question',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        if (names.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final n in names.take(6))
+                ChoiceChip(
+                  key: ValueKey('fr-name-$n'),
+                  showCheckmark: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  selectedColor: const Color(0xFFE8F5E9),
+                  side: BorderSide(
+                    color: n == current ? AppColors.primaryGreen : AppColors.border,
+                    width: n == current ? 2 : 1,
+                  ),
+                  label: Text(n,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  selected: n == current,
+                  onSelected: (_) {
+                    controller.text = n == current ? '' : n;
+                    onChanged();
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        TextField(
+          controller: controller,
+          onChanged: (_) => onChanged(),
+          style: const TextStyle(fontSize: 20),
+          decoration: InputDecoration(
+            prefixIcon: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(emoji, style: const TextStyle(fontSize: 24)),
+            ),
+            hintText: names.isEmpty ? question : t('newName'),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        ),
+      ],
     );
   }
 }

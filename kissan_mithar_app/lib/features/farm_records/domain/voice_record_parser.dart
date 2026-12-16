@@ -20,6 +20,15 @@ class ParsedVoice {
   final int? days;
   final double? wagePerDay;
 
+  /// Bought on credit — "అరువు", "उधार": the money is still owed.
+  final bool payLater;
+
+  /// A sale of the whole lot for one price, with no quantity.
+  final bool lumpSum;
+
+  /// Advance already received on a sale ("అడ్వాన్స్ 50 వేలు").
+  final double? advance;
+
   const ParsedVoice({
     required this.text,
     this.kind,
@@ -34,6 +43,9 @@ class ParsedVoice {
     this.workers,
     this.days,
     this.wagePerDay,
+    this.payLater = false,
+    this.lumpSum = false,
+    this.advance,
   });
 
   bool get understood => kind != null;
@@ -95,6 +107,13 @@ const _dayWords = ['రోజు', 'దినా', 'दिन', 'ದಿನ', 'da
 const _rent = ['కౌలు', 'కౌల', 'लगान', 'ठेका', 'ಗುತ್ತಿಗೆ', 'rent', 'lease'];
 const _interest = ['వడ్డీ', 'ब्याज', 'ಬಡ್ಡಿ', 'interest'];
 
+// Bought on credit, to pay later.
+const _credit = ['అరువు', 'అరవు', 'ఉద్దెర', 'ఉద్దర', 'उधार', 'उधारी', 'ಉದ್ರಿ', 'ಸಾಲದಲ್ಲಿ',
+  'credit', 'udhaar', 'udhar'];
+// Advance on a sale.
+const _advance = ['అడ్వాన్స', 'అడ్వాన్సు', 'బయానా', 'बयाना', 'एडवांस', 'अग्रिम', 'ಮುಂಗಡ',
+  'ಅಡ್ವಾನ್ಸ', 'advance'];
+
 const _rupee = ['రూపాయ', 'రూ', 'रुपय', 'रुपए', 'रुपये', 'रु', 'ರೂಪಾಯ', 'ರೂ', 'rupee', 'rs', '₹'];
 
 const Map<QuantityUnit, List<String>> _units = {
@@ -110,11 +129,16 @@ const Map<String, List<String>> _crops = {
   'cotton': ['పత్తి', 'कपास', 'ಹತ್ತಿ', 'cotton'],
   'maize': ['మొక్కజొన్న', 'मक्का', 'ಮೆಕ್ಕೆಜೋಳ', 'maize', 'corn'],
   'groundnut': ['వేరుశన', 'పల్లీ', 'मूंगफली', 'ಶೇಂಗಾ', 'ಕಡಲೆಕಾಯಿ', 'groundnut', 'peanut'],
-  'redgram': ['కంది', 'అరహర', 'अरहर', 'तुअर', 'ತೊಗರಿ', 'redgram', 'tur'],
+  'redgram': ['కంది', 'అరహర', 'अरहर', 'तुअर', 'ತೊಗರಿ', 'redgram', 'tur', 'toor', 'arhar'],
   'tomato': ['టమాట', 'టమోట', 'टमाटर', 'ಟೊಮೆಟೊ', 'ಟೊಮ್ಯಾಟೊ', 'tomato'],
   'onion': ['ఉల్లి', 'प्याज', 'ಈರುಳ್ಳಿ', 'onion'],
   'wheat': ['గోధుమ', 'गेहूं', 'गेहूँ', 'ಗೋಧಿ', 'wheat'],
   'sugarcane': ['చెరకు', 'చెరుకు', 'गन्ना', 'ಕಬ್ಬು', 'sugarcane'],
+  'soybean': ['సోయా', 'सोया', 'ಸೋಯಾ', 'soy'],
+  // Not "ఆవ" alone: that also starts "ఆవు" (cow).
+  'mustard': ['ఆవాల', 'ఆవాలు', 'सरसों', 'सरसो', 'ಸಾಸಿವೆ', 'mustard'],
+  // After groundnut, whose Kannada "ಕಡಲೆಕಾಯಿ" also starts with "ಕಡಲೆ".
+  'gram': ['శనగ', 'సెనగ', 'चना', 'चने', 'ಕಡಲೆ', 'gram', 'chana', 'chickpea'],
   'mango': ['మామిడి', 'आम', 'ಮಾವು', 'ಮಾವಿನ', 'mango'],
   'banana': ['అరటి', 'केला', 'केले', 'ಬಾಳೆ', 'banana'],
   'coconut': ['కొబ్బరి', 'नारियल', 'ತೆಂಗ', 'coconut'],
@@ -274,6 +298,9 @@ List<String> _tokenize(String text) {
   // Drop full stops that are not decimal points, and other punctuation.
   s = s.replaceAll(RegExp(r'(?<!\d)\.|\.(?!\d)'), ' ');
   s = s.replaceAll(RegExp(r'[,!?।;:"“”()\-/]'), ' ');
+  // Two-word crop names said apart.
+  s = s.replaceAll(RegExp(r'\b(red|tur|toor)\s+(gram|dal)\b'), 'redgram');
+  s = s.replaceAll(RegExp(r'\bbengal\s+gram\b'), 'gram');
   return s.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
 }
 
@@ -297,7 +324,17 @@ ParsedVoice parseFarmSpeech(String text) {
       break;
     }
   }
-  final moneyNums = nums.where((n) => n.unit == null).toList();
+  // "అడ్వాన్స్ 50 వేలు", "50 हज़ार बयाना": the number right next to an
+  // advance word is the advance, not the deal price.
+  bool isAdvanceWord(int k) =>
+      k >= 0 && k < tokens.length && _advance.any(tokens[k].startsWith);
+  // "advance 50,000" wins over "2 lakh, advance …", where the advance word
+  // only follows the deal price.
+  final advNum = nums
+          .where((n) => n.unit == null && isAdvanceWord(n.start - 1))
+          .firstOrNull ??
+      nums.where((n) => n.unit == null && isAdvanceWord(n.next)).firstOrNull;
+  final moneyNums = nums.where((n) => n.unit == null && n != advNum).toList();
   // Prefer a number explicitly marked as rupees.
   moneyNums.sort((a, b) => (b.isMoney ? 1 : 0) - (a.isMoney ? 1 : 0));
   final money = moneyNums.isEmpty ? null : moneyNums.first.value;
@@ -324,7 +361,7 @@ ParsedVoice parseFarmSpeech(String text) {
     }
     return false;
   }
-  final plain = nums.where((n) => n.unit == null).toList();
+  final plain = nums.where((n) => n.unit == null && n != advNum).toList();
   final headNum = plain.where((n) => followedBy(n, _people)).firstOrNull;
   final dayNum = plain
       .where((n) => n != headNum && followedBy(n, _dayWords))
@@ -440,8 +477,12 @@ ParsedVoice parseFarmSpeech(String text) {
     expense = ExpenseCategory.other;
   }
 
+  final isSale = kind == RecordKind.sale;
   return ParsedVoice(
     text: text,
+    payLater: kind == RecordKind.expense && has(_credit),
+    lumpSum: isSale && qtyNum == null && amount != null,
+    advance: isSale ? advNum?.value : null,
     kind: kind,
     expense: expense,
     activity: activity,

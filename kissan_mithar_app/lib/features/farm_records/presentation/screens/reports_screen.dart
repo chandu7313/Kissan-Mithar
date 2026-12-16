@@ -17,6 +17,7 @@ String spokenReport(FarmTotals totals, FrText t) {
     t('sayIncome', [plainAmount(totals.income)]),
     if (totals.pendingPayments > 0)
       t('sayPending', [plainAmount(totals.pendingPayments)]),
+    if (totals.owed > 0) t('sayOwe', [plainAmount(totals.owed)]),
     if (totals.hasIncome)
       totals.profit >= 0
           ? t('sayProfit', [plainAmount(totals.profit)])
@@ -50,7 +51,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     final records = _seasonId == null
         ? book.records
-        : book.records.where((r) => r.seasonId == _seasonId);
+        : book.recordsForSeason(_seasonId);
     final totals = FarmTotals.of(records);
     final spoken = spokenReport(totals, t);
 
@@ -129,29 +130,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             color: const Color(0xFF1565C0),
             onPressed: () => frSpeak(ref, spoken),
           ),
-          if (totals.pendingPayments > 0) ...[
+          if (totals.pendingPayments > 0 || totals.owed > 0) ...[
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF3E0),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  const Text('⏳', style: TextStyle(fontSize: 30)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(t('pendingMoney'),
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  ),
-                  Text(rupees(totals.pendingPayments),
-                      style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFE65100))),
-                ],
-              ),
+            MoneyToSettle(
+              t: t,
+              toReceive: totals.pendingPayments,
+              toPay: totals.owed,
             ),
           ],
           if (categories.isNotEmpty) ...[
@@ -176,7 +160,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               _CropRow(
                 field: f,
                 season: s,
-                totals: FarmTotals.of(book.records.where((r) => r.seasonId == s.id)),
+                totals: FarmTotals.of(book.recordsForSeason(s.id)),
               ),
           ],
         ],

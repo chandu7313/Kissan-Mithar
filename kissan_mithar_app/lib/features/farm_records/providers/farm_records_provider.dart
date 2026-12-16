@@ -130,22 +130,64 @@ class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
   }
 
   Future<void> deleteField(String fieldId) async {
+    final records = <FarmRecord>[];
+    for (final r in book.records) {
+      if (r.fieldId == fieldId) continue;
+      if (r.shares.any((s) => s.fieldId == fieldId)) {
+        // A shared expense loses only this field's part.
+        final keep = r.shares.where((s) => s.fieldId != fieldId).toList();
+        if (keep.isEmpty) continue;
+        final fraction = keep.fold(0.0, (sum, s) => sum + r.shareFraction(s));
+        final json = r.toJson()
+          ..['shares'] = keep.map((s) => s.toJson()).toList();
+        if (r.amount != null) json['amount'] = r.amount! * fraction;
+        if (r.paidAmount != null) json['paidAmount'] = r.paidAmount! * fraction;
+        records.add(FarmRecord.fromJson(json));
+        continue;
+      }
+      records.add(r);
+    }
     await _commit(FarmBook(
       fields: book.fields.where((f) => f.id != fieldId).toList(),
-      records: book.records.where((r) => r.fieldId != fieldId).toList(),
+      records: records,
     ));
+  }
+
+  /// Ties a record to crop seasons: a one-field record to that field's
+  /// current crop; each part of a shared expense to its field's current
+  /// crop. When correcting an entry, parts for the same field keep their
+  /// old season.
+  FarmRecord _withSeasons(FarmRecord r, {FarmRecord? old}) {
+    if (r.isShared) {
+      final shares = [
+        for (final s in r.shares)
+          s.seasonId != null
+              ? s
+              : s.withSeason(old?.shares
+                      .where((o) => o.fieldId == s.fieldId)
+                      .firstOrNull
+                      ?.seasonId ??
+                  (old != null && old.fieldId == s.fieldId ? old.seasonId : null) ??
+                  book.fieldById(s.fieldId)?.currentSeason?.id),
+      ];
+      final json = r.toJson()
+        ..remove('fieldId')
+        ..remove('seasonId')
+        ..['shares'] = shares.map((s) => s.toJson()).toList();
+      return FarmRecord.fromJson(json);
+    }
+    if (r.fieldId == null) return r;
+    final keepSeason = old != null && old.fieldId == r.fieldId && old.seasonId != null;
+    final seasonId = keepSeason
+        ? old.seasonId
+        : (r.seasonId ?? book.fieldById(r.fieldId)?.currentSeason?.id);
+    return FarmRecord.fromJson({...r.toJson(), 'seasonId': ?seasonId});
   }
 
   /// Saves a record. If it names a field but no season, it is attached to
   /// that field's current crop season automatically.
   Future<FarmRecord> addRecord(FarmRecord record) async {
-    var r = record;
-    if (r.fieldId != null && r.seasonId == null) {
-      final season = book.fieldById(r.fieldId)?.currentSeason;
-      if (season != null) {
-        r = FarmRecord.fromJson({...r.toJson(), 'seasonId': season.id});
-      }
-    }
+    final r = _withSeasons(record);
     await _commit(FarmBook(
       fields: book.fields,
       records: [...book.records, r],
@@ -160,10 +202,28 @@ class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
     ));
   }
 
+  /// All money settled: the buyer paid us in full, or we paid the shop.
   Future<void> markPaid(String recordId) async {
     await _replaceRecord(recordId, (json) {
       json['paymentStatus'] = PaymentStatus.paid.name;
       json.remove('receivedAmount');
+      json.remove('paidAmount');
+    });
+  }
+
+  /// Records a part payment to the shop for something bought on credit.
+  /// Once all of it is paid, the expense counts as paid.
+  Future<void> payShop(String recordId, double amount) async {
+    if (amount <= 0) return;
+    await _replaceRecord(recordId, (json) {
+      final r = FarmRecord.fromJson(json);
+      final got = (r.paidAmount ?? 0) + amount;
+      if (got >= r.spend) {
+        json['paymentStatus'] = PaymentStatus.paid.name;
+        json.remove('paidAmount');
+      } else {
+        json['paidAmount'] = got;
+      }
     });
   }
 
@@ -185,15 +245,8 @@ class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
 
   /// Replaces a record after the farmer corrects it. Keeps its id.
   Future<void> updateRecord(FarmRecord updated) async {
-    var r = updated;
-    if (r.fieldId != null) {
-      final old = book.records.where((x) => x.id == r.id).firstOrNull;
-      final keepSeason = old != null && old.fieldId == r.fieldId;
-      final seasonId = keepSeason
-          ? old.seasonId
-          : book.fieldById(r.fieldId)?.currentSeason?.id;
-      r = FarmRecord.fromJson({...r.toJson(), 'seasonId': ?seasonId});
-    }
+    final old = book.records.where((x) => x.id == updated.id).firstOrNull;
+    final r = _withSeasons(updated, old: old);
     await _commit(FarmBook(
       fields: book.fields,
       records: [for (final x in book.records) x.id == r.id ? r : x],
