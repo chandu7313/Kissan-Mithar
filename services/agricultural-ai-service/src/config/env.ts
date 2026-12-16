@@ -37,6 +37,8 @@ export const env = {
   GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts',
   GEMINI_TTS_FALLBACK_MODEL: process.env.GEMINI_TTS_FALLBACK_MODEL ?? 'gemini-3.8-flash-lite-tts',
   GEMINI_TTS_VOICE: process.env.GEMINI_TTS_VOICE || 'Sulafat',
+  // How fast KM 360 talks: 'slow' (clear, with pauses; for first-time users) or 'normal'.
+  TTS_PACE: process.env.TTS_PACE === 'slow' ? 'slow' : 'normal',
   // Backup AI when Gemini is busy (OpenAI-compatible API), and its speech-to-text model.
   GROQ_API_KEY: process.env.GROQ_API_KEY || '',
   GROQ_MODEL: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',

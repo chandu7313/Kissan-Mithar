@@ -159,6 +159,7 @@ abstract class AIOrchestrator {
     required String languageCode,
     String? sessionId,
     String? imageBase64,
+    bool byVoice = false,
   });
 
   /// Farmer's voice note to text; the server detects the language. Throws when it cannot listen.

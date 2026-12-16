@@ -91,6 +91,8 @@ export interface ChatRequestDto {
   /** Leaf photo sent with the message (base64 JPEG/PNG); goes straight to the disease model. */
   imageBase64?: string;
   channel?: 'APP' | 'WEB';
+  /** The farmer spoke this message (speech recognition wrote it down) or typed it. */
+  inputMode?: 'voice' | 'text';
 }
 
 export interface ChatResponseDto {

@@ -23,6 +23,7 @@ class LiveAIOrchestrator implements AIOrchestrator {
     required String languageCode,
     String? sessionId,
     String? imageBase64,
+    bool byVoice = false,
   }) async {
     final response = await _client.post(
       '/ai/chat',
@@ -31,6 +32,7 @@ class LiveAIOrchestrator implements AIOrchestrator {
         'languageCode': languageCode,
         'sessionId': ?sessionId,
         'imageBase64': ?imageBase64,
+        'inputMode': byVoice ? 'voice' : 'text',
       },
     );
 

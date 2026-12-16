@@ -20,7 +20,8 @@
     "test:gemini": "tsx test/gemini.test.ts",
     "test:voice": "tsx test/voice.test.ts",
     "test:service-actions": "tsx test/service-actions.test.ts",
-    "test:rag": "tsx test/rag.test.ts"
+    "test:rag": "tsx test/rag.test.ts",
+    "test:pronunciation": "tsx test/pronunciation.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",

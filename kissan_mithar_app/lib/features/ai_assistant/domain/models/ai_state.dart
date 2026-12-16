@@ -1,6 +1,9 @@
 enum AIAssistantState {
   idle,
   aiSpeaking,
+
+  /// The farmer stopped KM 360 while it was speaking.
+  interrupted,
   readyToListen,
   listening,
   recording,
@@ -12,5 +15,5 @@ enum AIAssistantState {
   success,
   retry,
   expertEscalation,
-  error
+  error,
 }
