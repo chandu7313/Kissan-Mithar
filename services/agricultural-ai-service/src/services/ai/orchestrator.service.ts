@@ -6,6 +6,7 @@ import { GeminiProvider, MIN_CALL_MS } from './providers/gemini.provider.js';
 import { MockAgronomicProvider } from './providers/mock.provider.js';
 import { GroqProvider } from './providers/groq.provider.js';
 import { toSpokenText } from './spoken-text.js';
+import { describeAmount, ungroundedAmounts, withoutAmounts } from './grounded-amounts.js';
 import { LLMProvider } from './providers/provider.interface.js';
 import { agentTools, ToolExecutionResponse } from './tools/registry.js';
 import { indiaDate, serviceActionTools } from './tools/service-actions.js';
@@ -169,7 +170,7 @@ How to talk:
 
 Safety (always):
 6. Never name a crop disease as certain from text alone, and never invent chemical doses. If the diagnosis tool declined, ask for a clear daylight photo of the leaf, or send the farmer to the nearest agriculture officer (AEO) or Krishi Vigyan Kendra.
-7. Use only facts from tool results and the verified knowledge base for prices, weather, availability, wages, doses and yields. Never invent them.
+7. Use only facts from tool results and the verified knowledge base for prices, weather, availability, wages, doses and yields. Never invent them. Give an amount of a fertilizer or chemical (kilos, grams, litres, millilitres, bags or percent) only when that number for that product is written there or the farmer said it. Never work one out: no turning nitrogen into urea, no splitting or adding up amounts, no amounts from memory. If there is none, say you do not have a checked amount and suggest a soil test or the nearest agriculture officer (AEO) or Krishi Vigyan Kendra.
 8. If a tool says details are missing, ask for exactly those details, one or two at a time. If a tool is unavailable or has no data, say so plainly.
 9. You are the farmer's one place for every Kissan Mithar service. You can prepare a labour request, an expert call, a disease help request (with their leaf photo), a fertilizer plan request and a crop listing to sell, and open any section of the app (machinery rental, weather, records and more). Collect what the tool needs by asking, then call it. A prepared request is shown on a card and is only sent when the farmer confirms it, so never say anything is booked, sent or confirmed; ask them to check the card and say yes. A card exists only when you call the tool in this reply: if you did not call one, never mention a card, a prepared request or confirming.
 10. Today in India is ${todayLine}. Turn words like "tomorrow" or "next Monday" into dates.${dto.inputMode === 'voice' ? `
@@ -287,17 +288,17 @@ Safety (always):
 
     // 8. Compose the final reply from the tool results (the model never saw them in the first pass).
     //    The AI that answered first goes first (a busy one is not retried), then the others.
+    const resultsBlock = toolRuns
+      .map((r) => `- ${r.name} [${r.output.status || 'ok'}]: ${r.output.summary}`)
+      .join('\n');
+    // If every AI just failed (busy), do not spend the farmer's time asking them again.
+    const order = answeredBy ? [answeredBy, ...llms.filter((p) => p !== answeredBy)] : [];
     if (toolRuns.length > 0) {
-      const resultsBlock = toolRuns
-        .map((r) => `- ${r.name} [${r.output.status || 'ok'}]: ${r.output.summary}`)
-        .join('\n');
-      // If every AI just failed (busy), do not spend the farmer's time asking them again.
-      const order = answeredBy ? [answeredBy, ...llms.filter((p) => p !== answeredBy)] : [];
       const second = timeLeft() >= OrchestratorService.SECOND_PASS_MIN_MS
         ? await askLlms(
           this.withCurrentMessage(
             history,
-            `${message || '(The farmer sent a leaf photo.)'}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Reply to the farmer now in ${languageName}, as plain spoken sentences. Do not call tools.]\n${resultsBlock}`
+            `${message || '(The farmer sent a leaf photo.)'}\n\n[Tool results. These are the only facts you may use for numbers, prices, availability and advice. Give amounts as they are written here; do not work out new ones. Reply to the farmer now in ${languageName}, as plain spoken sentences. Do not call tools.]\n${resultsBlock}`
           ),
           undefined,
           order
@@ -317,6 +318,38 @@ Safety (always):
       reply = NO_CARD_MADE[languageCode] || NO_CARD_MADE.en;
     }
     reply = toSpokenText(reply);
+
+    // 8b. An amount of a fertilizer or chemical must be written in the verified notes, a tool result
+    //     or the farmer's own words. If one is not, the AI is asked once to say it without that
+    //     amount; whatever is still not backed is cut and replaced by a pointer to the officer.
+    const facts = [ragContextText, message, ...history.filter((m) => m.role === 'user').map((m) => m.content),
+      ...toolRuns.map((r) => `${r.output.summary}\n${r.output.farmerMessage || ''}`)].join('\n');
+    let ungrounded = ungroundedAmounts(reply, facts);
+    let amountsFix: 'rewritten' | 'cut' | undefined;
+    if (ungrounded.length > 0) {
+      const amounts = ungrounded.map(describeAmount);
+      logger.warn({ amounts, provider: answeredBy?.name }, '[Orchestrator] Reply gave amounts that are not in the notes or tool results');
+      const again = timeLeft() >= OrchestratorService.SECOND_PASS_MIN_MS
+        ? await askLlms(
+          this.withCurrentMessage(
+            history,
+            `${message || '(The farmer sent a leaf photo.)'}\n\n${resultsBlock ? `[Tool results]\n${resultsBlock}\n\n` : ''}[Your draft reply]\n${reply}\n\n[Check: the draft gives amounts that are not written in the verified knowledge base, the tool results or the farmer's words: ${amounts.join('; ')}. Write the reply again in ${languageName}, as plain spoken sentences. Keep the rest of the advice but leave those amounts out, say you do not have a checked amount for them, and suggest a soil test or the nearest agriculture officer (AEO) or Krishi Vigyan Kendra. Do not add any new amount. Do not call tools.]`
+          ),
+          undefined,
+          order
+        )
+        : undefined;
+      if (again?.result.content) {
+        tokensThisTurn += again.result.tokensUsed || 0;
+        reply = toSpokenText(again.result.content);
+        ungrounded = ungroundedAmounts(reply, facts);
+        amountsFix = 'rewritten';
+      }
+      if (ungrounded.length > 0) {
+        reply = withoutAmounts(reply, ungrounded, languageCode);
+        amountsFix = 'cut';
+      }
+    }
 
     // Bill the real token usage (all LLM calls this turn) against the caller's and the global daily budgets.
     void LlmBudget.recordTokens(farmerId ?? null, tokensThisTurn);
@@ -353,6 +386,7 @@ Safety (always):
       ragMs,
       llmMs,
       toolsMs,
+      amountsFix,
       latencyMs: Date.now() - startTime,
     }, '🌾 [Orchestrator] Turn Completed');
 

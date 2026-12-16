@@ -58,6 +58,9 @@ async function main() {
   assert(cases.every((c) => c.entities.every((e: string) => entityFound(e, c.text))), 'sentences: every critical word appears in its own sentence',
     cases.filter((c) => !c.entities.every((e: string) => entityFound(e, c.text))).map((c) => c.id));
   assert(cases.filter((c) => c.sameSpeechAs).every((c) => cases.some((o) => o.id === c.sameSpeechAs && o.text === c.text)), 'sentences: noisy cases reuse a clean sentence');
+  const conv05 = cases.find((c) => c.id === 'conv-05');
+  assert(conv05.entities.every((e: string) => entityFound(e, 'నాకు రెండెకరాల పొలం ఉంది, ఈ యాసంగిల ఏ పంట వేస్తే మంచిది?')),
+    'sentences: "రెండెకరాల", the spoken form of "రెండు ఎకరాల", counts as both critical words (first benchmark run, conv-05)');
   assert(cases.filter((c) => c.category !== 'mixed').every((c) => scriptLanguage(c.text) === 'te') && cases.filter((c) => c.category === 'mixed').every((c) => /[a-z]/i.test(c.text)),
     'sentences: Telugu script, and the mixed ones carry English words');
 
