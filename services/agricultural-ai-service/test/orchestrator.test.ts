@@ -282,6 +282,38 @@ async function main() {
   const askDay = await ask('I need 4 workers for weeding');
   assert(/From which day/.test(askDay.reply) && askDay.actions.length === 0,
     'asking for the missing day before making the card is honest and kept', askDay.reply);
+  // ---- Replies written in the farmer's script, nothing else ----
+  const { scriptProblem } = await import('../src/services/ai/orchestrator.service.js');
+  assert(scriptProblem('నమస్తే అన్నయ్య, వరికి నీళ్ళు పెట్టండి.', 'te') === '' && scriptProblem('DAP ఎరువు ఎకరానికి 50 కిలోలు వేయండి, Wi-Fi ఉంటే వీడియో చూడండి.', 'te') === ''
+    && scriptProblem('Water the paddy early in the morning.', 'en') === '' && scriptProblem('गेहूं में DAP डालें।', 'hi') === '',
+    'a reply in its own script, with a few English words, is fine');
+  assert(scriptProblem('నnamaste annaya. nelalo th ஈரam chusi neellu pettali. ippudu ഏ dase lo undi?', 'te') === 'letters from another script',
+    'the live romanized-Telugu reply with Tamil and Malayalam letters is caught');
+  assert(scriptProblem('Your paddy needs water ਪਾਣੀ', 'en') === 'letters from another script', 'Punjabi letters in an English reply are caught');
+  assert(scriptProblem('వరికి ನೀರು పెట్టండి', 'te') === 'letters from another of our scripts', 'Kannada letters in a Telugu reply are caught');
+  assert(scriptProblem('namaste annaya, vari pantaki neellu pettandi', 'te') === 'written in English letters', 'Telugu written in English letters is caught');
+
+  script = [{ content: 'నnamaste annaya. vari pantaki th ஈரam chusi neellu pettali.' }];
+  claimGroqScript = [{ content: 'నమస్తే అన్నా. వరి పంటకు నేల తేమ చూసి నీళ్ళు పెట్టండి.' }];
+  const garbled = await ask('నమస్కారం, వరి సాగు గురించి చెప్పండి', 'te');
+  assert(garbled.reply.startsWith('నమస్తే అన్నా') && !/[\u0B80-\u0BFF]/.test(garbled.reply),
+    'a garbled first reply is not passed on: the next AI answers in Telugu script', garbled.reply);
+
+  script = [
+    { content: '', toolCalls: [{ name: 'open_app_section', arguments: { section: 'WEATHER' } }] },
+    { content: 'vathavaranam chudataniki ஓபன் button nokkandi' },
+  ];
+  claimGroqScript = [{ content: 'వాతావరణం చూడటానికి కింద ఉన్న ఓపెన్ బటన్ నొక్కండి.' }];
+  const composed = await ask('వాతావరణం విభాగం తెరవండి', 'te');
+  assert(composed.reply.startsWith('వాతావరణం చూడటానికి') && composed.actions.length === 1,
+    'a garbled reply after a tool is rewritten by the next AI, and the Open button stays', { reply: composed.reply, actions: composed.actions });
+
+  script = [{ content: 'నమస్తే ஈரம் అన్నా, వరికి నీళ్ళు పెట్టండి.' }];
+  claimGroqScript = [{ content: 'నమస్తే ஈரம் అన్నా, వరికి నీళ్ళు పెట్టండి.' }];
+  const lastResort = await ask('నమస్కారం, వరి సాగు గురించి చెప్పండి', 'te');
+  assert(!/[\u0B80-\u0BFF]/.test(lastResort.reply) && lastResort.reply.includes('వరికి నీళ్ళు పెట్టండి'),
+    'when every AI mixes in letters no farmer here reads, those letters are removed', lastResort.reply);
+
   (OrchestratorService as any).groqProvider = originalGroq;
 
   console.log(`\n📊 Orchestrator tests: ${passed} passed, ${failed} failed`);
