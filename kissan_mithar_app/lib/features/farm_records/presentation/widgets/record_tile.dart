@@ -22,6 +22,17 @@ String describeRecord(FarmRecord r, FarmBook book, FrText t) {
   final money = r.kind == RecordKind.sale ? r.income : r.spend;
   if (money > 0) parts.add('${plainAmount(money)} ₹');
   if (r.buyerName != null && r.buyerName!.isNotEmpty) parts.add(r.buyerName!);
+  if (r.kind == RecordKind.sale && r.due > 0) {
+    parts.add('${t('stillDue')} ${plainAmount(r.due)} ₹');
+  }
+  if (r.onCredit) {
+    final shop = (r.shopName ?? '').isEmpty ? t('someShop') : r.shopName!;
+    parts.add(t('youOweTo', [shop]));
+    parts.add('${plainAmount(r.owed)} ₹');
+  }
+  if (r.isShared) {
+    parts.add('${sharedLabel(r, book, t)}, ${t('splitByAcres')}');
+  }
   final f = book.fieldById(r.fieldId);
   if (f != null) {
     final crop = f.currentSeason?.cropId;
@@ -30,21 +41,44 @@ String describeRecord(FarmRecord r, FarmBook book, FrText t) {
   return parts.join('. ');
 }
 
+/// "Whole farm" or "3 fields" for an expense shared by fields.
+String sharedLabel(FarmRecord r, FarmBook book, FrText t) {
+  final ids = r.shares.map((s) => s.fieldId).toSet();
+  final whole = book.fields.length > 1 && book.fields.every((f) => ids.contains(f.id));
+  return whole ? t('wholeFarm') : t('fieldsCount', [ids.length]);
+}
+
 class RecordTile extends ConsumerWidget {
   final FarmRecord record;
   final FarmBook book;
-  const RecordTile({super.key, required this.record, required this.book});
+
+  /// On one crop's page: show a shared expense as that crop's share only.
+  final String? seasonId;
+  const RecordTile({
+    super.key,
+    required this.record,
+    required this.book,
+    this.seasonId,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(frTextProvider);
-    final r = record;
-    final field = book.fieldById(r.fieldId);
+    final part = seasonId == null
+        ? null
+        : record.shares.where((s) => s.seasonId == seasonId).firstOrNull;
+    // The money shown: this field's share of a shared expense, or all of it.
+    final r = part == null ? record : record.portion(part);
+    final field = part == null ? book.fieldById(r.fieldId) : null;
     final isIncome = r.kind == RecordKind.sale;
     final money = isIncome ? r.income : r.spend;
     final sub = <String>[
       DateFormat('d MMM').format(r.date),
       if (field != null) '${t('field')} ${field.number.toString().padLeft(2, '0')}',
+      if (record.isShared)
+        '${record.shares.length == book.fields.length ? '🏡' : '🔀'} ${sharedLabel(record, book, t)}'
+            '${part == null ? '' : ' · ${rupees(record.spend)}'}',
+      if (r.lumpSum) '🤝',
       if (r.quantity != null) '${qty(r.quantity!)} ${t.unit(r.unit ?? QuantityUnit.quintal)}',
     ].join(' · ');
 
@@ -103,6 +137,23 @@ class RecordTile extends ConsumerWidget {
                               : r.due > 0
                                   ? _dueColor
                                   : AppColors.primaryGreen,
+                        ),
+                      ),
+                    if (r.owed > 0)
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFCDD2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '📒 ${t('youOwe')} ${rupees(r.owed)}',
+                          style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: _oweColor),
                         ),
                       ),
                     if (r.due > 0)
@@ -182,7 +233,7 @@ class RecordTile extends ConsumerWidget {
                 Center(child: billImage(record.photoPath!, size: 180)),
               ],
               const SizedBox(height: 16),
-              if (record.due > 0) ...[
+              if (record.outstanding > 0) ...[
                 DueBanner(record: record),
                 const SizedBox(height: 10),
                 ReceiveButtons(record: record, onDone: () => Navigator.pop(ctx)),
@@ -267,12 +318,14 @@ Future<bool?> confirmDelete(BuildContext context, FrText t) {
 }
 
 const _dueColor = Color(0xFFE65100);
+const _oweColor = Color(0xFFB71C1C);
 
 /// Days since a sale whose money has not fully come.
 int daysWaiting(FarmRecord r) => DateTime.now().difference(r.date).inDays;
 
 /// "Ramesh rice mill still has to pay ₹1,38,000 · 28 days waiting".
-/// Turns red after a month.
+/// Turns red after a month. For something bought on credit it reads the
+/// other way: "You owe Sri Sai Fertilisers ₹8,000".
 class DueBanner extends ConsumerWidget {
   final FarmRecord record;
   const DueBanner({super.key, required this.record});
@@ -282,22 +335,30 @@ class DueBanner extends ConsumerWidget {
     final t = ref.watch(frTextProvider);
     final r = record;
     final days = daysWaiting(r);
+    final owe = r.kind != RecordKind.sale;
     final late = days > 30;
-    final color = late ? const Color(0xFFC62828) : _dueColor;
-    final who = (r.buyerName == null || r.buyerName!.isEmpty)
-        ? t('someBuyer')
-        : r.buyerName!;
+    final color = owe
+        ? _oweColor
+        : late
+            ? const Color(0xFFC62828)
+            : _dueColor;
+    final name = owe ? r.shopName : r.buyerName;
+    final who = (name == null || name.isEmpty)
+        ? t(owe ? 'someShop' : 'someBuyer')
+        : name;
+    final settled = owe ? (r.paidAmount ?? 0) : (r.receivedAmount ?? 0);
     return Container(
+      key: ValueKey('fr-due-${r.id}'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: late ? const Color(0xFFFFEBEE) : const Color(0xFFFFF3E0),
+        color: owe || late ? const Color(0xFFFFEBEE) : const Color(0xFFFFF3E0),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: color.withAlpha(120), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t('dueFrom', [who]),
+          Text('${owe ? '📒 ' : ''}${t(owe ? 'youOweTo' : 'dueFrom', [who])}',
               style: TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w800, color: color)),
           const SizedBox(height: 4),
@@ -308,20 +369,21 @@ class DueBanner extends ConsumerWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(rupees(r.due),
+                  child: Text(rupees(r.outstanding),
                       style: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.w900,
                           color: color)),
                 ),
               ),
-              Text('⏳ ${t('daysWaiting', [days])}',
+              Text('⏳ ${t(owe ? 'daysSince' : 'daysWaiting', [days])}',
                   style: TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w800, color: color)),
             ],
           ),
-          if ((r.receivedAmount ?? 0) > 0)
-            Text('✅ ${t('receivedSoFar', [rupees(r.received)])}',
+          if (settled > 0)
+            Text(
+                '✅ ${owe ? t('paidSoFar', [rupees(r.paid)]) : t('receivedSoFar', [rupees(r.received)])}',
                 style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -332,7 +394,8 @@ class DueBanner extends ConsumerWidget {
   }
 }
 
-/// "All money came" and "Part came" buttons for a sale on credit.
+/// "All money came" / "Part came" for a sale on credit, or "Paid in full" /
+/// "Paid some" for something bought on credit.
 class ReceiveButtons extends ConsumerWidget {
   final FarmRecord record;
   final VoidCallback? onDone;
@@ -341,13 +404,15 @@ class ReceiveButtons extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(frTextProvider);
+    final owe = record.kind != RecordKind.sale;
     return Row(
       children: [
         Expanded(
           flex: 3,
           child: BigActionButton(
             key: ValueKey('fr-paid-${record.id}'),
-            label: t('markPaid'),
+            label: t(owe ? 'paidAll' : 'markPaid'),
+            color: owe ? _oweColor : AppColors.primaryGreen,
             icon: Icons.check_circle_rounded,
             onPressed: () {
               ref.read(farmRecordsProvider.notifier).markPaid(record.id);
@@ -364,8 +429,9 @@ class ReceiveButtons extends ConsumerWidget {
             child: OutlinedButton(
               key: ValueKey('fr-part-${record.id}'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryGreen,
-                side: const BorderSide(color: AppColors.primaryGreen, width: 2),
+                foregroundColor: owe ? _oweColor : AppColors.primaryGreen,
+                side: BorderSide(
+                    color: owe ? _oweColor : AppColors.primaryGreen, width: 2),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18)),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -376,7 +442,7 @@ class ReceiveButtons extends ConsumerWidget {
               },
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(t('partPaid'),
+                child: Text(t(owe ? 'paidPart' : 'partPaid'),
                     maxLines: 1,
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w800)),
@@ -389,11 +455,14 @@ class ReceiveButtons extends ConsumerWidget {
   }
 }
 
-/// Number pad sheet: "How much money came?"
+/// Number pad sheet: "How much money came?" (sale) or "How much did you
+/// pay?" (bought on credit).
 Future<bool?> showPartPaymentSheet(
     BuildContext context, WidgetRef ref, FarmRecord record) {
   final t = ref.read(frTextProvider);
-  frSpeak(ref, t('qHowMuchCame'));
+  final owe = record.kind != RecordKind.sale;
+  final question = t(owe ? 'qHowMuchPaid' : 'qHowMuchCame');
+  frSpeak(ref, question);
   var value = '';
   return showModalBottomSheet<bool>(
     context: context,
@@ -414,17 +483,18 @@ Future<bool?> showPartPaymentSheet(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                QuestionHeader(t('qHowMuchCame')),
-                Text('${t('stillDue')}: ${rupees(record.due)}',
-                    style: const TextStyle(
+                QuestionHeader(question),
+                Text(
+                    '${t(owe ? 'stillToPay' : 'stillDue')}: ${rupees(record.outstanding)}',
+                    style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: _dueColor)),
+                        color: owe ? _oweColor : _dueColor)),
                 const SizedBox(height: 10),
                 BigNumberPad(
                   value: value,
                   prefix: '₹ ',
-                  quickAdds: const [1000, 10000, 50000],
+                  quickAdds: owe ? const [500, 1000, 5000] : const [1000, 10000, 50000],
                   onChanged: (v) => setSheet(() => value = v),
                 ),
                 const SizedBox(height: 12),
@@ -435,9 +505,12 @@ Future<bool?> showPartPaymentSheet(
                   onPressed: amount <= 0
                       ? null
                       : () async {
-                          await ref
-                              .read(farmRecordsProvider.notifier)
-                              .receivePayment(record.id, amount);
+                          final n = ref.read(farmRecordsProvider.notifier);
+                          if (owe) {
+                            await n.payShop(record.id, amount);
+                          } else {
+                            await n.receivePayment(record.id, amount);
+                          }
                           frSpeak(ref, t('saySaved'));
                           if (ctx.mounted) Navigator.pop(ctx, true);
                         },

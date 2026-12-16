@@ -93,9 +93,11 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
     await StepVoiceGuideService().stop();
     try {
       await _speech.listen(
-        localeId: t.speechLocale,
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 4),
+        listenOptions: SpeechListenOptions(
+          localeId: t.speechLocale,
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 4),
+        ),
         onResult: (r) {
           if (!mounted) return;
           setState(() => _heard = r.recognizedWords);
@@ -143,7 +145,15 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
       workers: parsed.workers,
       days: parsed.days,
       wagePerDay: parsed.wagePerDay,
-      paymentStatus: parsed.kind == RecordKind.sale ? PaymentStatus.paid : null,
+      // Credit purchase → still owed. Sale with an advance → rest still due.
+      paymentStatus: parsed.payLater ||
+              (parsed.kind == RecordKind.sale && parsed.advance != null)
+          ? PaymentStatus.pending
+          : parsed.kind == RecordKind.sale
+              ? PaymentStatus.paid
+              : null,
+      receivedAmount: parsed.advance,
+      lumpSum: parsed.lumpSum,
       voiceText: words,
     );
     setState(() {
@@ -411,6 +421,11 @@ class _UnderstoodCard extends ConsumerWidget {
           if (draft.pricePerUnit != null)
             row('🏷️', '${rupees(draft.pricePerUnit!)} / ${t.unit(draft.unit ?? QuantityUnit.quintal)}'),
           if (money > 0) row(draft.kind == RecordKind.sale ? '💰' : '💸', rupees(money)),
+          if (draft.lumpSum) row('🤝', t('lumpSale')),
+          if ((draft.receivedAmount ?? 0) > 0)
+            row('✅', t('receivedSoFar', [rupees(draft.received)])),
+          if (draft.due > 0) row('⏳', '${t('stillDue')}: ${rupees(draft.due)}'),
+          if (draft.onCredit) row('📒', t('payLater')),
         ],
       ),
     );

@@ -125,11 +125,15 @@ class PictureGrid<T> extends ConsumerWidget {
   final int columns;
   final double emojiSize;
 
+  /// For picking several at once; overrides [selected] when given.
+  final bool Function(T value)? isSelected;
+
   const PictureGrid({
     super.key,
     required this.choices,
     required this.onSelected,
     this.selected,
+    this.isSelected,
     this.columns = 3,
     this.emojiSize = 40,
   });
@@ -148,7 +152,7 @@ class PictureGrid<T> extends ConsumerWidget {
       ),
       itemBuilder: (context, i) {
         final c = choices[i];
-        final isSel = c.value == selected;
+        final isSel = isSelected?.call(c.value) ?? c.value == selected;
         return Material(
           color: isSel ? const Color(0xFFE8F5E9) : Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -633,6 +637,49 @@ class ProfitFigure extends StatelessWidget {
       label: isLoss ? t('loss') : t('profit'),
       value: hasIncome ? rupees(profit.abs()) : '—',
       color: isLoss ? const Color(0xFFC62828) : AppColors.primaryGreen,
+    );
+  }
+}
+
+/// Money not settled yet, side by side: what buyers still owe the farmer and
+/// what the farmer still owes shops. Hidden when both are zero.
+class MoneyToSettle extends StatelessWidget {
+  final FrText t;
+  final double toReceive;
+  final double toPay;
+  const MoneyToSettle({
+    super.key,
+    required this.t,
+    required this.toReceive,
+    required this.toPay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (toReceive <= 0 && toPay <= 0) return const SizedBox.shrink();
+    return Row(
+      key: const ValueKey('fr-money-to-settle'),
+      children: [
+        Expanded(
+          child: BigFigure(
+            key: const ValueKey('fr-to-receive'),
+            emoji: '⏳',
+            label: t('toReceive'),
+            value: rupees(toReceive),
+            color: const Color(0xFFE65100),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: BigFigure(
+            key: const ValueKey('fr-to-pay'),
+            emoji: '📒',
+            label: t('youOwe'),
+            value: rupees(toPay),
+            color: const Color(0xFFB71C1C),
+          ),
+        ),
+      ],
     );
   }
 }
