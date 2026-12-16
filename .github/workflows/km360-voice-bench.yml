@@ -1,0 +1,64 @@
+# KM 360 Telugu voice benchmark. Runs only when started by hand (Actions > KM 360 voice benchmark >
+# Run workflow). It calls Gemini with the GEMINI_API_KEY secret: the full set is about 100 voice,
+# 100 transcription and 100 chat requests. The report appears in the run summary; clips and the
+# full results are attached to the run.
+name: KM 360 voice benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Only the first N sentences (empty = all)"
+        required: false
+        default: ""
+      only:
+        description: "Categories, comma separated: conversational, vocabulary, mixed, noisy, ambiguous (empty = all)"
+        required: false
+        default: ""
+      chat:
+        description: "Also ask KM 360 for an answer to each sentence"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Telugu voice benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: services/agricultural-ai-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - run: npm install
+
+      - name: Run the benchmark
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DATABASE_URL: postgresql://x:x@127.0.0.1:1/x
+          LIMIT: ${{ inputs.limit }}
+          ONLY: ${{ inputs.only }}
+          CHAT: ${{ inputs.chat }}
+        run: |
+          args=(--out bench-results)
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          if [ "$CHAT" != "true" ]; then args+=(--no-chat); fi
+          npm run -s bench:voice -- "${args[@]}"
+          cat bench-results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: km360-voice-bench
+          path: services/agricultural-ai-service/bench-results
+          retention-days: 30

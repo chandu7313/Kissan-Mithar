@@ -53,3 +53,7 @@ GoogleService-Info.plist
 # Flutter
 .flutter-plugins
 .flutter-plugins-dependencies
+
+# KM 360 voice benchmark output (clips and results)
+services/agricultural-ai-service/bench/voice/results/
+services/agricultural-ai-service/bench-results/

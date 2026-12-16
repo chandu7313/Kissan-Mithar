@@ -1,0 +1,932 @@
+{
+ "about": "KM 360 Telugu voice test sentences (Telangana farmer speech). Draft: have a native Telangana Telugu speaker review the wording before relying on the results. 'entities' are the critical words that must be recognised; 'a|b' lists accepted spellings.",
+ "language": "te",
+ "cases": [
+  {
+   "id": "conv-01",
+   "category": "conversational",
+   "text": "నమస్తే సార్, నా పత్తి సేనుల ఆకులు ఎర్రగైతున్నయి, ఏం జేయాలె?",
+   "entities": [
+    "పత్తి"
+   ]
+  },
+  {
+   "id": "conv-02",
+   "category": "conversational",
+   "text": "వరి నాటు వేసి ఇరవై రోజులైంది, యూరియా ఎప్పుడు సల్లాలె?",
+   "entities": [
+    "వరి",
+    "యూరియా",
+    "ఇరవై|20"
+   ]
+  },
+  {
+   "id": "conv-03",
+   "category": "conversational",
+   "text": "రేపు గద్వాలల వాన పడుతదా?",
+   "entities": [
+    "గద్వాల"
+   ]
+  },
+  {
+   "id": "conv-04",
+   "category": "conversational",
+   "text": "మిర్చి పంటకు తామర పురుగు ఎక్కువైంది, ఏ మందు కొట్టాలె?",
+   "entities": [
+    "మిర్చి",
+    "తామర"
+   ]
+  },
+  {
+   "id": "conv-05",
+   "category": "conversational",
+   "text": "నాకు రెండు ఎకరాల పొలం ఉంది, ఈ యాసంగిల ఏ పంట వేస్తే మంచిది?",
+   "entities": [
+    "రెండు|2",
+    "ఎకరా",
+    "యాసంగి"
+   ]
+  },
+  {
+   "id": "conv-06",
+   "category": "conversational",
+   "text": "వేరుశనగకు జిప్సం ఎంత వేయాలె?",
+   "entities": [
+    "వేరుశనగ",
+    "జిప్సం"
+   ]
+  },
+  {
+   "id": "conv-07",
+   "category": "conversational",
+   "text": "ఈ రోజు మార్కెట్ల పత్తి ధర ఎంత ఉంది?",
+   "entities": [
+    "పత్తి",
+    "ధర"
+   ]
+  },
+  {
+   "id": "conv-08",
+   "category": "conversational",
+   "text": "కూలోళ్లు దొరుకుతలేరు, కలుపు తీయనీకి ఆరుగురు కావాలె.",
+   "entities": [
+    "ఆరుగురు|6",
+    "కలుపు"
+   ]
+  },
+  {
+   "id": "conv-09",
+   "category": "conversational",
+   "text": "ట్రాక్టర్ కిరాయికి కావాలె, అలంపూర్ దగ్గర దొరుకుతదా?",
+   "entities": [
+    "ట్రాక్టర్",
+    "అలంపూర్"
+   ]
+  },
+  {
+   "id": "conv-10",
+   "category": "conversational",
+   "text": "మొక్కజొన్నకు కత్తెర పురుగు వచ్చింది, ఏం జేయాలె?",
+   "entities": [
+    "మొక్కజొన్న",
+    "కత్తెర"
+   ]
+  },
+  {
+   "id": "conv-11",
+   "category": "conversational",
+   "text": "కంది పూత రాలిపోతుంది, ఎందుకు సార్?",
+   "entities": [
+    "కంది",
+    "పూత"
+   ]
+  },
+  {
+   "id": "conv-12",
+   "category": "conversational",
+   "text": "డ్రిప్ పెట్టుకోవాలంటే సబ్సిడీ వస్తదా?",
+   "entities": [
+    "డ్రిప్",
+    "సబ్సిడీ"
+   ]
+  },
+  {
+   "id": "conv-13",
+   "category": "conversational",
+   "text": "నా మట్టి పరీక్ష రిపోర్ట్ వచ్చింది, దాని ప్రకారం ఎరువులు జెర చెప్పండి.",
+   "entities": [
+    "మట్టి పరీక్ష",
+    "ఎరువు"
+   ]
+  },
+  {
+   "id": "conv-14",
+   "category": "conversational",
+   "text": "టమాటా ఆకుల మీద నల్ల మచ్చలు వస్తున్నయి.",
+   "entities": [
+    "టమాటా|టమోటా",
+    "మచ్చ"
+   ]
+  },
+  {
+   "id": "conv-15",
+   "category": "conversational",
+   "text": "వడ్లు అమ్మాలనుకుంటున్న, పది క్వింటాళ్లు ఉన్నయి.",
+   "entities": [
+    "వడ్లు",
+    "పది|10",
+    "క్వింటా"
+   ]
+  },
+  {
+   "id": "conv-16",
+   "category": "conversational",
+   "text": "పీఎం కిసాన్ పైసలు ఇంకా పడలేదు, ఎవరిని అడగాలె?",
+   "entities": [
+    "కిసాన్"
+   ]
+  },
+  {
+   "id": "conv-17",
+   "category": "conversational",
+   "text": "పత్తిల గులాబీ రంగు పురుగు ఉంది, దాన్ని ఎట్ల ఆపాలె?",
+   "entities": [
+    "పత్తి",
+    "గులాబీ"
+   ]
+  },
+  {
+   "id": "conv-18",
+   "category": "conversational",
+   "text": "వరి పొలంల నీళ్లు ఎన్ని రోజులకు ఒకసారి బెట్టాలె?",
+   "entities": [
+    "వరి",
+    "నీళ్లు|నీళ్ళు|నీరు"
+   ]
+  },
+  {
+   "id": "conv-19",
+   "category": "conversational",
+   "text": "ఉల్లిగడ్డ నాటేటప్పుడు డీఏపీ వేయాలా?",
+   "entities": [
+    "ఉల్లి",
+    "డీఏపీ|DAP"
+   ]
+  },
+  {
+   "id": "conv-20",
+   "category": "conversational",
+   "text": "వ్యవసాయ అధికారితో మాట్లాడాలె, ఫోన్ చేయించగలరా?",
+   "entities": [
+    "అధికారి"
+   ]
+  },
+  {
+   "id": "conv-21",
+   "category": "conversational",
+   "text": "మా ఊరు ఐజ, అక్కడ ఈ వారం ఎండలు ఎట్లుంటయి?",
+   "entities": [
+    "ఐజ"
+   ]
+  },
+  {
+   "id": "conv-22",
+   "category": "conversational",
+   "text": "జొన్న పంటకు ఎంత యూరియా సరిపోతది?",
+   "entities": [
+    "జొన్న",
+    "యూరియా"
+   ]
+  },
+  {
+   "id": "conv-23",
+   "category": "conversational",
+   "text": "ఆముదం పంట వేయనీకి ఇది సరైన సమయమేనా?",
+   "entities": [
+    "ఆముదం"
+   ]
+  },
+  {
+   "id": "conv-24",
+   "category": "conversational",
+   "text": "మిర్చి మొక్కలు ఎండిపోతున్నయి, వేరు కుళ్లు అంటరా దాన్ని?",
+   "entities": [
+    "మిర్చి",
+    "కుళ్లు|కుళ్ళు"
+   ]
+  },
+  {
+   "id": "conv-25",
+   "category": "conversational",
+   "text": "పత్తికి పొటాష్ వేస్తే కాయలు పెద్దగైతయా?",
+   "entities": [
+    "పత్తి",
+    "పొటాష్"
+   ]
+  },
+  {
+   "id": "conv-26",
+   "category": "conversational",
+   "text": "వరిల అగ్గి తెగులు వచ్చింది, ఆకుల మీద కండ్ల లెక్క మచ్చలు.",
+   "entities": [
+    "వరి",
+    "అగ్గి తెగులు"
+   ]
+  },
+  {
+   "id": "conv-27",
+   "category": "conversational",
+   "text": "డ్రోన్ తోటి మందు కొట్టిస్తే ఎకరానికి ఎంత పడుతది?",
+   "entities": [
+    "డ్రోన్",
+    "ఎకరా"
+   ]
+  },
+  {
+   "id": "conv-28",
+   "category": "conversational",
+   "text": "మూడు ఎకరాల పత్తికి ఎన్ని బస్తాల యూరియా కావాలె?",
+   "entities": [
+    "మూడు|3",
+    "పత్తి",
+    "యూరియా"
+   ]
+  },
+  {
+   "id": "conv-29",
+   "category": "conversational",
+   "text": "వర్షం పడ్డంక మందు కొడితే పని చేస్తదా?",
+   "entities": [
+    "వర్షం|వాన",
+    "మందు"
+   ]
+  },
+  {
+   "id": "conv-30",
+   "category": "conversational",
+   "text": "నా పంట బీమా క్లెయిమ్ ఎట్ల చేయాలె?",
+   "entities": [
+    "బీమా"
+   ]
+  },
+  {
+   "id": "conv-31",
+   "category": "conversational",
+   "text": "వేరుశనగ పీకినంక ఏ పంట వేస్తే లాభం?",
+   "entities": [
+    "వేరుశనగ"
+   ]
+  },
+  {
+   "id": "conv-32",
+   "category": "conversational",
+   "text": "మల్దకల్ మార్కెట్ల వేరుశనగ రేటు ఎంత?",
+   "entities": [
+    "మల్దకల్",
+    "వేరుశనగ"
+   ]
+  },
+  {
+   "id": "conv-33",
+   "category": "conversational",
+   "text": "పత్తి ఆకులు ముడుసుకపోతున్నయి, తెల్లదోమ ఉంది.",
+   "entities": [
+    "పత్తి",
+    "తెల్లదోమ|తెల్ల దోమ"
+   ]
+  },
+  {
+   "id": "conv-34",
+   "category": "conversational",
+   "text": "సేంద్రియ ఎరువు ఎట్ల తయారు చేసుకోవాలె?",
+   "entities": [
+    "సేంద్రియ"
+   ]
+  },
+  {
+   "id": "conv-35",
+   "category": "conversational",
+   "text": "వరి కోతకు హార్వెస్టర్ మిషన్ దొరుకుతదా?",
+   "entities": [
+    "వరి",
+    "హార్వెస్టర్"
+   ]
+  },
+  {
+   "id": "conv-36",
+   "category": "conversational",
+   "text": "మా బోరుల నీళ్లు తగ్గినయి, తక్కువ నీళ్లతోటి ఏ పంట వేయాలె?",
+   "entities": [
+    "బోరు"
+   ]
+  },
+  {
+   "id": "conv-37",
+   "category": "conversational",
+   "text": "కంది పంటకు శనగపచ్చ పురుగు వచ్చింది.",
+   "entities": [
+    "కంది",
+    "శనగపచ్చ|శనగ పచ్చ"
+   ]
+  },
+  {
+   "id": "conv-38",
+   "category": "conversational",
+   "text": "వేప నూనె ఎంత కలిపి కొట్టాలె?",
+   "entities": [
+    "వేప నూనె"
+   ]
+  },
+  {
+   "id": "conv-39",
+   "category": "conversational",
+   "text": "నా పొలం ధరూర్ దగ్గర ఉంది, అక్కడ మట్టి పరీక్ష ఎక్కడ చేస్తరు?",
+   "entities": [
+    "ధరూర్",
+    "మట్టి పరీక్ష"
+   ]
+  },
+  {
+   "id": "conv-40",
+   "category": "conversational",
+   "text": "జింక్ లోపం ఉంటే వరి ఆకులు ఎట్లుంటయి?",
+   "entities": [
+    "జింక్",
+    "వరి"
+   ]
+  },
+  {
+   "id": "conv-41",
+   "category": "conversational",
+   "text": "టమాటా ధర పడిపోయింది, ఇప్పుడు అమ్మాలా ఆగాలా?",
+   "entities": [
+    "టమాటా|టమోటా",
+    "ధర"
+   ]
+  },
+  {
+   "id": "conv-42",
+   "category": "conversational",
+   "text": "మొక్కజొన్న విత్తనాలు ఎకరానికి ఎన్ని కిలోలు కావాలె?",
+   "entities": [
+    "మొక్కజొన్న",
+    "విత్తనాలు",
+    "కిలో"
+   ]
+  },
+  {
+   "id": "conv-43",
+   "category": "conversational",
+   "text": "పత్తి ఏరనీకి పదిమంది కూలోళ్లు రేపటి నుంచి కావాలె.",
+   "entities": [
+    "పత్తి",
+    "పదిమంది|పది మంది|10"
+   ]
+  },
+  {
+   "id": "conv-44",
+   "category": "conversational",
+   "text": "ఈ ఏడాది మిర్చి వేస్తే ధర బాగుంటదా?",
+   "entities": [
+    "మిర్చి"
+   ]
+  },
+  {
+   "id": "conv-45",
+   "category": "conversational",
+   "text": "మా గట్టు మండలంల వ్యవసాయ నిపుణులు ఎవరైనా ఉన్నరా?",
+   "entities": [
+    "గట్టు"
+   ]
+  },
+  {
+   "id": "conv-46",
+   "category": "conversational",
+   "text": "ఆకులు పసుపు పచ్చగైనయి, నత్రజని తక్కువైందా?",
+   "entities": [
+    "పసుపు",
+    "నత్రజని"
+   ]
+  },
+  {
+   "id": "conv-47",
+   "category": "conversational",
+   "text": "వరికి కాంప్లెక్స్ ఎరువు ఏది మంచిది?",
+   "entities": [
+    "వరి",
+    "కాంప్లెక్స్"
+   ]
+  },
+  {
+   "id": "conv-48",
+   "category": "conversational",
+   "text": "ఉల్లి నారు ఎన్ని రోజులకు నాటాలె?",
+   "entities": [
+    "ఉల్లి",
+    "నారు"
+   ]
+  },
+  {
+   "id": "conv-49",
+   "category": "conversational",
+   "text": "పురుగుల మందు కొట్టేటప్పుడు ఏం జాగ్రత్తలు తీసుకోవాలె?",
+   "entities": [
+    "మందు",
+    "జాగ్రత్త"
+   ]
+  },
+  {
+   "id": "conv-50",
+   "category": "conversational",
+   "text": "థాంక్స్ సార్, మళ్ల రేపు అడుగుత.",
+   "entities": []
+  },
+  {
+   "id": "vocab-01",
+   "category": "vocabulary",
+   "text": "ఇమిడాక్లోప్రిడ్ ఎకరానికి ఎంత కలపాలె?",
+   "entities": [
+    "ఇమిడాక్లోప్రిడ్"
+   ]
+  },
+  {
+   "id": "vocab-02",
+   "category": "vocabulary",
+   "text": "మాంకోజెబ్ టమాటాకు కొట్టొచ్చా?",
+   "entities": [
+    "మాంకోజెబ్",
+    "టమాటా|టమోటా"
+   ]
+  },
+  {
+   "id": "vocab-03",
+   "category": "vocabulary",
+   "text": "క్లోరిపైరిఫాస్ వేరుశనగకు వాడొచ్చా?",
+   "entities": [
+    "క్లోరిపైరిఫాస్",
+    "వేరుశనగ"
+   ]
+  },
+  {
+   "id": "vocab-04",
+   "category": "vocabulary",
+   "text": "ఇరవై ఇరవై సున్నా ఎరువు వరికి వేయొచ్చా?",
+   "entities": [
+    "ఇరవై ఇరవై సున్నా|20-20-0|20 20 0",
+    "వరి"
+   ]
+  },
+  {
+   "id": "vocab-05",
+   "category": "vocabulary",
+   "text": "పదిహేడు పదిహేడు పదిహేడు కాంప్లెక్స్ ఎన్ని బస్తాలు వేయాలె?",
+   "entities": [
+    "పదిహేడు పదిహేడు పదిహేడు|17-17-17|17 17 17"
+   ]
+  },
+  {
+   "id": "vocab-06",
+   "category": "vocabulary",
+   "text": "సింగిల్ సూపర్ ఫాస్ఫేట్ ఎకరానికి వంద కిలోలు సరిపోతదా?",
+   "entities": [
+    "సూపర్ ఫాస్ఫేట్",
+    "వంద|100"
+   ]
+  },
+  {
+   "id": "vocab-07",
+   "category": "vocabulary",
+   "text": "మ్యూరియేట్ ఆఫ్ పొటాష్ ఎప్పుడు వేయాలె?",
+   "entities": [
+    "పొటాష్"
+   ]
+  },
+  {
+   "id": "vocab-08",
+   "category": "vocabulary",
+   "text": "ట్రైకోడెర్మా విరిడితో విత్తన శుద్ధి ఎట్ల చేయాలె?",
+   "entities": [
+    "ట్రైకోడెర్మా",
+    "విత్తన శుద్ధి"
+   ]
+  },
+  {
+   "id": "vocab-09",
+   "category": "vocabulary",
+   "text": "సూడోమోనాస్ లీటరు నీళ్లకు ఎంత కలపాలె?",
+   "entities": [
+    "సూడోమోనాస్",
+    "లీటరు|లీటర్"
+   ]
+  },
+  {
+   "id": "vocab-10",
+   "category": "vocabulary",
+   "text": "బోరాన్ లోపం వస్తే పత్తి కాయలు రాలుతయా?",
+   "entities": [
+    "బోరాన్",
+    "పత్తి"
+   ]
+  },
+  {
+   "id": "vocab-11",
+   "category": "vocabulary",
+   "text": "నానో యూరియా ఒక లీటరు ఎన్ని ఎకరాలకు సరిపోతది?",
+   "entities": [
+    "నానో యూరియా",
+    "లీటరు|లీటర్"
+   ]
+  },
+  {
+   "id": "vocab-12",
+   "category": "vocabulary",
+   "text": "ఇరవై ఐదు కిలోల డీఏపీ, యాభై కిలోల యూరియా కలిపి వేయొచ్చా?",
+   "entities": [
+    "ఇరవై ఐదు|25",
+    "డీఏపీ|DAP",
+    "యాభై|50",
+    "యూరియా"
+   ]
+  },
+  {
+   "id": "vocab-13",
+   "category": "vocabulary",
+   "text": "ఎకరానికి రెండున్నర క్వింటాళ్ల వేప పిండి వేయాలా?",
+   "entities": [
+    "రెండున్నర|2.5",
+    "వేప పిండి"
+   ]
+  },
+  {
+   "id": "vocab-14",
+   "category": "vocabulary",
+   "text": "ఫెరమోన్ ట్రాప్‌లు ఎకరానికి ఎన్ని పెట్టాలె?",
+   "entities": [
+    "ఫెరమోన్|ఫెరోమోన్"
+   ]
+  },
+  {
+   "id": "vocab-15",
+   "category": "vocabulary",
+   "text": "పసుపు జిగురు అట్టలు తెల్లదోమకు పనిచేస్తయా?",
+   "entities": [
+    "జిగురు అట్ట",
+    "తెల్లదోమ|తెల్ల దోమ"
+   ]
+  },
+  {
+   "id": "vocab-16",
+   "category": "vocabulary",
+   "text": "స్పినోశాడ్ మిర్చి తామరకు కొట్టొచ్చా?",
+   "entities": [
+    "స్పినోశాడ్|స్పినోసాడ్",
+    "మిర్చి"
+   ]
+  },
+  {
+   "id": "vocab-17",
+   "category": "vocabulary",
+   "text": "కార్బెండజిమ్ తోటి విత్తన శుద్ధి చేయాలా?",
+   "entities": [
+    "కార్బెండజిమ్"
+   ]
+  },
+  {
+   "id": "vocab-18",
+   "category": "vocabulary",
+   "text": "అజటోబాక్టర్ జీవ ఎరువు ఎక్కడ దొరుకుతది?",
+   "entities": [
+    "అజటోబాక్టర్|అజోటోబాక్టర్"
+   ]
+  },
+  {
+   "id": "vocab-19",
+   "category": "vocabulary",
+   "text": "వర్మీ కంపోస్ట్ ఎకరానికి రెండు టన్నులు సరిపోతదా?",
+   "entities": [
+    "వర్మీ కంపోస్ట్",
+    "రెండు|2",
+    "టన్ను"
+   ]
+  },
+  {
+   "id": "vocab-20",
+   "category": "vocabulary",
+   "text": "పంట మార్పిడి చేస్తే నేల సారం పెరుగుతదా?",
+   "entities": [
+    "పంట మార్పిడి",
+    "నేల సారం"
+   ]
+  },
+  {
+   "id": "mixed-01",
+   "category": "mixed",
+   "text": "నా cotton field లో pink bollworm వచ్చింది.",
+   "entities": [
+    "cotton|కాటన్|పత్తి",
+    "bollworm|బోల్‌వార్మ్|బోల్ వార్మ్|బోల్వార్మ్|గులాబీ"
+   ]
+  },
+  {
+   "id": "mixed-02",
+   "category": "mixed",
+   "text": "DAP rate ఎంత ఉంది market లో?",
+   "entities": [
+    "DAP|డీఏపీ",
+    "rate|రేటు|ధర",
+    "market|మార్కెట్"
+   ]
+  },
+  {
+   "id": "mixed-03",
+   "category": "mixed",
+   "text": "drip irrigation కి subsidy ఎంత వస్తది?",
+   "entities": [
+    "drip|డ్రిప్",
+    "subsidy|సబ్సిడీ"
+   ]
+  },
+  {
+   "id": "mixed-04",
+   "category": "mixed",
+   "text": "soil test report లో pH ఎనిమిది వచ్చింది.",
+   "entities": [
+    "soil test|సాయిల్ టెస్ట్|మట్టి పరీక్ష",
+    "pH|పీహెచ్",
+    "ఎనిమిది|8"
+   ]
+  },
+  {
+   "id": "mixed-05",
+   "category": "mixed",
+   "text": "tractor booking చేయాలి, రేపు morning కి.",
+   "entities": [
+    "tractor|ట్రాక్టర్",
+    "booking|బుకింగ్",
+    "morning|మార్నింగ్|పొద్దున"
+   ]
+  },
+  {
+   "id": "mixed-06",
+   "category": "mixed",
+   "text": "paddy లో BPH ఎక్కువైంది, spray ఏం చేయాలి?",
+   "entities": [
+    "paddy|ప్యాడీ|వరి",
+    "BPH|బీపీహెచ్|దోమపోటు",
+    "spray|స్ప్రే"
+   ]
+  },
+  {
+   "id": "mixed-07",
+   "category": "mixed",
+   "text": "weather forecast చెప్పండి next three days కి.",
+   "entities": [
+    "weather|వెదర్|వాతావరణ",
+    "three|త్రీ|మూడు|3"
+   ]
+  },
+  {
+   "id": "mixed-08",
+   "category": "mixed",
+   "text": "expert తో video call కావాలి.",
+   "entities": [
+    "expert|ఎక్స్‌పర్ట్|ఎక్స్పర్ట్|నిపుణ",
+    "video call|వీడియో కాల్"
+   ]
+  },
+  {
+   "id": "mixed-09",
+   "category": "mixed",
+   "text": "urea one bag ఎకరానికి సరిపోతుందా?",
+   "entities": [
+    "urea|యూరియా",
+    "one bag|వన్ బ్యాగ్|ఒక బస్తా|ఒక బ్యాగ్"
+   ]
+  },
+  {
+   "id": "mixed-10",
+   "category": "mixed",
+   "text": "mandi లో chilli price ఈ రోజు ఎంత?",
+   "entities": [
+    "mandi|మండి|మార్కెట్",
+    "chilli|చిల్లీ|మిర్చి",
+    "price|ప్రైస్|ధర"
+   ]
+  },
+  {
+   "id": "noisy-01",
+   "category": "noisy",
+   "text": "వరి నాటు వేసి ఇరవై రోజులైంది, యూరియా ఎప్పుడు సల్లాలె?",
+   "entities": [
+    "వరి",
+    "యూరియా",
+    "ఇరవై|20"
+   ],
+   "noise": {
+    "type": "white",
+    "snrDb": 10
+   },
+   "sameSpeechAs": "conv-02"
+  },
+  {
+   "id": "noisy-02",
+   "category": "noisy",
+   "text": "మిర్చి పంటకు తామర పురుగు ఎక్కువైంది, ఏ మందు కొట్టాలె?",
+   "entities": [
+    "మిర్చి",
+    "తామర"
+   ],
+   "noise": {
+    "type": "white",
+    "snrDb": 5
+   },
+   "sameSpeechAs": "conv-04"
+  },
+  {
+   "id": "noisy-03",
+   "category": "noisy",
+   "text": "ఈ రోజు మార్కెట్ల పత్తి ధర ఎంత ఉంది?",
+   "entities": [
+    "పత్తి",
+    "ధర"
+   ],
+   "noise": {
+    "type": "crowd",
+    "snrDb": 10
+   },
+   "sameSpeechAs": "conv-07"
+  },
+  {
+   "id": "noisy-04",
+   "category": "noisy",
+   "text": "మొక్కజొన్నకు కత్తెర పురుగు వచ్చింది, ఏం జేయాలె?",
+   "entities": [
+    "మొక్కజొన్న",
+    "కత్తెర"
+   ],
+   "noise": {
+    "type": "crowd",
+    "snrDb": 5
+   },
+   "sameSpeechAs": "conv-10"
+  },
+  {
+   "id": "noisy-05",
+   "category": "noisy",
+   "text": "వడ్లు అమ్మాలనుకుంటున్న, పది క్వింటాళ్లు ఉన్నయి.",
+   "entities": [
+    "వడ్లు",
+    "పది|10",
+    "క్వింటా"
+   ],
+   "noise": {
+    "type": "rumble",
+    "snrDb": 10
+   },
+   "sameSpeechAs": "conv-15"
+  },
+  {
+   "id": "noisy-06",
+   "category": "noisy",
+   "text": "మూడు ఎకరాల పత్తికి ఎన్ని బస్తాల యూరియా కావాలె?",
+   "entities": [
+    "మూడు|3",
+    "పత్తి",
+    "యూరియా"
+   ],
+   "noise": {
+    "type": "rumble",
+    "snrDb": 5
+   },
+   "sameSpeechAs": "conv-28"
+  },
+  {
+   "id": "noisy-07",
+   "category": "noisy",
+   "text": "ఇరవై ఐదు కిలోల డీఏపీ, యాభై కిలోల యూరియా కలిపి వేయొచ్చా?",
+   "entities": [
+    "ఇరవై ఐదు|25",
+    "డీఏపీ|DAP",
+    "యాభై|50",
+    "యూరియా"
+   ],
+   "noise": {
+    "type": "white",
+    "snrDb": 10
+   },
+   "sameSpeechAs": "vocab-12"
+  },
+  {
+   "id": "noisy-08",
+   "category": "noisy",
+   "text": "పత్తి ఆకులు ముడుసుకపోతున్నయి, తెల్లదోమ ఉంది.",
+   "entities": [
+    "పత్తి",
+    "తెల్లదోమ|తెల్ల దోమ"
+   ],
+   "noise": {
+    "type": "crowd",
+    "snrDb": 10
+   },
+   "sameSpeechAs": "conv-33"
+  },
+  {
+   "id": "noisy-09",
+   "category": "noisy",
+   "text": "మొక్కజొన్న విత్తనాలు ఎకరానికి ఎన్ని కిలోలు కావాలె?",
+   "entities": [
+    "మొక్కజొన్న",
+    "విత్తనాలు",
+    "కిలో"
+   ],
+   "noise": {
+    "type": "white",
+    "snrDb": 5
+   },
+   "sameSpeechAs": "conv-42"
+  },
+  {
+   "id": "noisy-10",
+   "category": "noisy",
+   "text": "రేపు గద్వాలల వాన పడుతదా?",
+   "entities": [
+    "గద్వాల"
+   ],
+   "noise": {
+    "type": "rumble",
+    "snrDb": 5
+   },
+   "sameSpeechAs": "conv-03"
+  },
+  {
+   "id": "unclear-01",
+   "category": "ambiguous",
+   "text": "నా పంటకు అది ఎంత వేయాలె?",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-02",
+   "category": "ambiguous",
+   "text": "ఆ మందు కొట్టొచ్చా?",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-03",
+   "category": "ambiguous",
+   "text": "పత్తికి యూరియా ఎ...",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-04",
+   "category": "ambiguous",
+   "text": "ఎకరానికి ఎన్ని...",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-05",
+   "category": "ambiguous",
+   "text": "మొన్న చెప్పిన దాని గురించి...",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-06",
+   "category": "ambiguous",
+   "text": "అక్కడ ధర ఎంత?",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-07",
+   "category": "ambiguous",
+   "text": "ఆకులు అట్ల అయితున్నయి.",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-08",
+   "category": "ambiguous",
+   "text": "రెండు మూడు బస్తాలు సరిపోతయా?",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-09",
+   "category": "ambiguous",
+   "text": "కొట్టాలా వద్దా?",
+   "entities": [],
+   "expect": "ask_back"
+  },
+  {
+   "id": "unclear-10",
+   "category": "ambiguous",
+   "text": "ఆ ఊర్లె వాన?",
+   "entities": [],
+   "expect": "ask_back"
+  }
+ ]
+}
