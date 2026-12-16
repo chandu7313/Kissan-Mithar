@@ -129,6 +129,7 @@ export class OrchestratorService {
 
     // 5. Grounding via Agricultural RAG
     let ragContextText = '';
+    const ragStarted = Date.now();
     try {
       const ragHits = await RAGService.queryKnowledge(message, context.primaryCrop);
       if (ragHits && ragHits.length > 0) {
@@ -138,6 +139,7 @@ export class OrchestratorService {
     } catch {
       // Ignore RAG retrieval failure
     }
+    const ragMs = Date.now() - ragStarted;
 
     // Build System Prompt & History
     const todayLine = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ` (${indiaDate()})`;
@@ -182,7 +184,18 @@ Safety (always):
     const toolsExecuted: string[] = [];
     const toolRuns: Array<{ name: string; output: ToolExecutionResponse }> = [];
 
+    // Time spent in each stage of the turn, for the logs.
+    let llmMs = 0;
+    let toolsMs = 0;
     const runToolCalls = async (calls: Array<{ name: string; arguments: any }> | undefined) => {
+      const toolsStarted = Date.now();
+      try {
+        await runTools(calls);
+      } finally {
+        toolsMs += Date.now() - toolsStarted;
+      }
+    };
+    const runTools = async (calls: Array<{ name: string; arguments: any }> | undefined) => {
       for (const tc of calls || []) {
         const matchedTool = agentTools.find((t) => t.name === tc.name);
         if (!matchedTool) continue;
@@ -208,11 +221,14 @@ Safety (always):
     const askLlms = async (msgs: LLMMessage[], tools: typeof agentTools | undefined, order: LLMProvider[]) => {
       for (const p of order) {
         if (timeLeft() < MIN_CALL_MS) break;
+        const llmStarted = Date.now();
         try {
           const result = await p.generateResponse(msgs, tools, systemPrompt, { timeoutMs: timeLeft() - 500, languageCode });
           return { provider: p, result };
         } catch (err: any) {
           logger.warn({ provider: p.name, status: err?.response?.status, code: err?.code }, '[Orchestrator] AI provider failed, trying the next');
+        } finally {
+          llmMs += Date.now() - llmStarted;
         }
       }
       return undefined;
@@ -330,6 +346,11 @@ Safety (always):
       languageCode,
       toolsCount: toolsExecuted.length,
       cardsCount: collectedCards.length,
+      provider: answeredBy?.name ?? (imageBase64 ? 'disease-model' : 'offline'),
+      tokens: tokensThisTurn,
+      ragMs,
+      llmMs,
+      toolsMs,
       latencyMs: Date.now() - startTime,
     }, '🌾 [Orchestrator] Turn Completed');
 
