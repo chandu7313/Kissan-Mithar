@@ -7,6 +7,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../domain/services/voice_service_interface.dart';
 import '../../../../core/services/cloudinary_service.dart';
 
@@ -77,7 +79,7 @@ class DeviceVoiceRecorder implements VoiceRecorder {
 
   /// Louder than this (dBFS) counts as speech.
   static const double speechLevel = -38;
-  static const Duration pauseAfterSpeech = Duration(milliseconds: 1800);
+  static const Duration pauseAfterSpeech = Duration(milliseconds: 1400);
   static const Duration waitForSpeech = Duration(seconds: 7);
   static const Duration maxLength = Duration(seconds: 60);
 
@@ -85,7 +87,10 @@ class DeviceVoiceRecorder implements VoiceRecorder {
   bool get isRecording => _recording;
 
   @override
-  Future<bool> start({required void Function() onAutoStop}) async {
+  Future<bool> start({
+    required void Function() onAutoStop,
+    void Function(double level)? onLevel,
+  }) async {
     try {
       if (!await _recorder.hasPermission()) return false;
       if (kIsWeb) {
@@ -125,8 +130,10 @@ class DeviceVoiceRecorder implements VoiceRecorder {
       }
 
       _levels = _recorder
-          .onAmplitudeChanged(const Duration(milliseconds: 150))
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
           .listen((a) {
+            // About -55 dBFS is a quiet room, -10 is loud speech close to the phone.
+            onLevel?.call(((a.current + 55) / 45).clamp(0.0, 1.0));
             final now = DateTime.now();
             if (a.current > speechLevel) {
               _heardSpeech = true;
@@ -186,6 +193,109 @@ class DeviceVoiceRecorder implements VoiceRecorder {
     await _halt();
     try {
       await _recorder.cancel();
+    } catch (_) {}
+  }
+}
+
+/// The phone's (Android, iPhone) or browser's own speech recognition, for the farmer's words while
+/// they talk. On a phone it also gives the voice level; a browser does not.
+class DeviceLiveSpeech implements LiveSpeech {
+  final SpeechToText _stt = SpeechToText();
+  bool _ready = false;
+  void Function(String words, bool done)? _onWords;
+  String _words = '';
+  bool _ended = true;
+
+  @override
+  bool get reportsLevel => !kIsWeb;
+
+  void _end() {
+    if (_ended) return;
+    _ended = true;
+    _onWords?.call(_words, true);
+  }
+
+  void _result(SpeechRecognitionResult r) {
+    if (_ended) return;
+    _words = r.recognizedWords;
+    if (r.finalResult) {
+      _end();
+    } else {
+      _onWords?.call(_words, false);
+    }
+  }
+
+  /// A phone reports its own scale (Android about -2 to 10, iPhone decibels below 0); both become 0 to 1.
+  static double _level(double v) =>
+      (v < -5 ? (v + 50) / 45 : (v + 2) / 12).clamp(0.0, 1.0);
+
+  @override
+  Future<bool> start({
+    required String localeId,
+    required void Function(String words, bool done) onWords,
+    void Function(double level)? onLevel,
+  }) async {
+    try {
+      if (!_ready) {
+        _ready = await _stt.initialize(
+          onStatus: (s) {
+            if (s == SpeechToText.doneStatus) _end();
+          },
+          onError: (_) => _end(),
+          finalTimeout: const Duration(milliseconds: 700),
+        );
+        if (!_ready) return false;
+      }
+      final lang = localeId.split('-').first.toLowerCase();
+      if (!kIsWeb) {
+        // A phone without this language (some iPhones have no Telugu) records instead.
+        final known = await _stt.locales();
+        if (known.isNotEmpty &&
+            !known.any((l) => l.localeId.toLowerCase().startsWith(lang))) {
+          return false;
+        }
+      }
+      _words = '';
+      _ended = false;
+      _onWords = onWords;
+      await _stt.listen(
+        onResult: _result,
+        onSoundLevelChange: kIsWeb || onLevel == null
+            ? null
+            : (v) => onLevel(_level(v)),
+        listenOptions: SpeechListenOptions(
+          // A browser takes 'te-IN'; the phone plugins take 'te_IN'.
+          localeId: kIsWeb ? localeId : localeId.replaceAll('-', '_'),
+          listenFor: const Duration(seconds: 60),
+          pauseFor: const Duration(milliseconds: 1500),
+          partialResults: true,
+          listenMode: ListenMode.dictation,
+          cancelOnError: true,
+        ),
+      );
+      return true;
+    } catch (_) {
+      _ended = true;
+      _onWords = null;
+      return false;
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    try {
+      await _stt.stop();
+    } catch (_) {
+      _end();
+    }
+  }
+
+  @override
+  Future<void> cancel() async {
+    _ended = true;
+    _onWords = null;
+    try {
+      await _stt.cancel();
     } catch (_) {}
   }
 }

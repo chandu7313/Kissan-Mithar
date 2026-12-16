@@ -23,13 +23,40 @@ class RecordedAudio {
 /// the other to finish.
 abstract class VoiceRecorder {
   /// Asks for the microphone if needed. False when it is refused or there is none.
-  Future<bool> start({required void Function() onAutoStop});
+  /// [onLevel] gets how loud the farmer is, 0 (quiet) to 1 (loud), several times a second.
+  Future<bool> start({
+    required void Function() onAutoStop,
+    void Function(double level)? onLevel,
+  });
 
   /// The recording, or null when nothing usable was recorded (no speech, too short).
   Future<RecordedAudio?> stop();
 
   Future<void> cancel();
   bool get isRecording;
+}
+
+/// The phone's (or browser's) own speech recognition: the farmer's words appear while they talk,
+/// and KM 360 can answer the moment they stop, without uploading the recording first.
+abstract class LiveSpeech {
+  /// Starts hearing the farmer in [localeId] (e.g. 'te-IN'). False when this phone or browser
+  /// cannot; then KM 360 records the voice note instead.
+  /// [onWords] gets everything heard so far; [done] is true once recognition has ended by itself
+  /// (the farmer paused) or after [stop]. [onLevel] is the voice level, 0 to 1, when known.
+  Future<bool> start({
+    required String localeId,
+    required void Function(String words, bool done) onWords,
+    void Function(double level)? onLevel,
+  });
+
+  /// Whether [start] reports the voice level (a browser does not, so the recorder runs alongside).
+  bool get reportsLevel;
+
+  /// Stops listening; the last words still come to onWords, with done.
+  Future<void> stop();
+
+  /// Stops listening and drops what was heard.
+  Future<void> cancel();
 }
 
 /// Plays KM 360's spoken reply (WAV bytes from the server).

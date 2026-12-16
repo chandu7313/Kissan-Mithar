@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +51,29 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   final ScrollController _scroll = ScrollController();
   final ImagePicker _picker = ImagePicker();
   final FocusNode _inputFocus = FocusNode();
+
+  /// Voice first: the camera, the big mic and the keyboard button, until the farmer taps the
+  /// keyboard to type.
+  bool _typing = false;
+
+  void _openKeyboard() {
+    setState(() => _typing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _inputFocus.requestFocus();
+    });
+  }
+
+  /// The mic: tap to speak, tap again to send what was said.
+  void _toggleMic(bool isListening) {
+    final notifier = ref.read(aiAssistantProvider.notifier);
+    if (isListening) {
+      notifier.stopListening();
+      return;
+    }
+    _inputFocus.unfocus();
+    if (_typing) setState(() => _typing = false);
+    notifier.startListening();
+  }
 
   /// Ripples around the mic while listening, and KM 360's face while it speaks.
   late final AnimationController _pulse = AnimationController(
@@ -287,11 +312,20 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                     ),
                   ),
                 ),
-                _composer(
-                  lang,
-                  isListening: isListening,
-                  isProcessing: isProcessing,
-                ),
+                _typing
+                    ? _composer(
+                        lang,
+                        isListening: isListening,
+                        isProcessing: isProcessing,
+                      )
+                    : _voiceDock(
+                        lang,
+                        isListening: isListening,
+                        isProcessing: isProcessing,
+                        understanding:
+                            aiState.state == AIAssistantState.understanding,
+                        heard: aiState.partialTranscript,
+                      ),
               ],
             ),
           ),
@@ -1275,7 +1309,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   // ---------------------------------------------------------------- input
 
-  /// Like a chat app: [+] for a photo, the text box with the mic inside it, and Send.
+  /// Typing: the camera, the text box with the mic inside it (back to speaking), and Send.
   Widget _composer(
     AppLanguage lang, {
     required bool isListening,
@@ -1289,7 +1323,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
           _roundButton(
             key: const Key('km360_photo'),
             tooltip: 'Leaf photo',
-            icon: Icons.add_rounded,
+            icon: Icons.photo_camera_rounded,
             onPressed: isProcessing || isListening ? null : _pickPhoto,
           ),
           const SizedBox(width: 8),
@@ -1364,18 +1398,211 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     );
   }
 
+  /// Speaking (the default): the camera on the left, the big mic in the middle, the keyboard on the
+  /// right. While KM 360 listens, the voice waves and the farmer's words show above them.
+  Widget _voiceDock(
+    AppLanguage lang, {
+    required bool isListening,
+    required bool isProcessing,
+    required bool understanding,
+    required String? heard,
+  }) {
+    final hearing = isListening || understanding;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            child: hearing
+                ? _hearingCard(lang, heard: heard, isListening: isListening)
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      aiText(isProcessing ? 'statusThinking' : 'statusIdle', lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _roundButton(
+                key: const Key('km360_photo'),
+                tooltip: aiText('lblPhoto', lang),
+                icon: Icons.photo_camera_rounded,
+                size: 54,
+                onPressed: isProcessing || isListening ? null : _pickPhoto,
+              ),
+              const SizedBox(width: 34),
+              _bigMic(isListening: isListening, isProcessing: isProcessing),
+              const SizedBox(width: 34),
+              _roundButton(
+                key: const Key('km360_keyboard'),
+                tooltip: aiText('lblType', lang),
+                icon: Icons.keyboard_rounded,
+                size: 54,
+                onPressed: isListening ? null : _openKeyboard,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The voice waves and, as the farmer talks, their words.
+  Widget _hearingCard(
+    AppLanguage lang, {
+    required String? heard,
+    required bool isListening,
+  }) {
+    final words = heard?.trim() ?? '';
+    return Container(
+      key: const Key('km360_hearing'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isListening
+              ? const Color(0xFFE53935).withValues(alpha: 0.35)
+              : _line,
+        ),
+        boxShadow: _shadow,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 40,
+            child: _VoiceWaves(
+              key: const Key('km360_waves'),
+              level: ref.read(aiAssistantProvider.notifier).voiceLevel,
+              active: isListening,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            words.isEmpty
+                ? aiText(
+                    isListening ? 'statusListening' : 'statusUnderstanding',
+                    lang,
+                  )
+                : words,
+            key: const Key('km360_heard'),
+            textAlign: TextAlign.center,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: words.isEmpty
+                ? TextStyle(
+                    fontSize: 14,
+                    color: isListening
+                        ? const Color(0xFFE53935)
+                        : const Color(0xFFE08A00),
+                    fontWeight: FontWeight.w600,
+                  )
+                : const TextStyle(
+                    fontSize: 17,
+                    height: 1.35,
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The big mic in the middle; red with a stop sign and ripples while KM 360 listens.
+  Widget _bigMic({required bool isListening, required bool isProcessing}) {
+    const red = Color(0xFFE53935);
+    final on = !isProcessing;
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (_, child) {
+          final p = _pulse.value;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              if (isListening)
+                for (final q in [p, (p + 0.5) % 1])
+                  Container(
+                    width: 72 + 24 * q,
+                    height: 72 + 24 * q,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: red.withValues(alpha: 0.2 * (1 - q)),
+                    ),
+                  ),
+              child!,
+            ],
+          );
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 74,
+          height: 74,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: on && !isListening ? _brand : null,
+            color: isListening
+                ? red
+                : on
+                ? null
+                : const Color(0xFFC9D3CB),
+            boxShadow: on
+                ? [
+                    BoxShadow(
+                      color: (isListening ? red : _emerald).withValues(
+                        alpha: 0.35,
+                      ),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : null,
+          ),
+          child: IconButton(
+            key: const Key('km360_voice'),
+            tooltip: isListening ? 'Stop' : 'Speak',
+            onPressed: on ? () => _toggleMic(isListening) : null,
+            icon: Icon(
+              isListening ? Icons.stop_rounded : Icons.mic_rounded,
+              size: 36,
+              color: on ? Colors.white : Colors.white70,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// A green round button; grey while it cannot be used.
   Widget _roundButton({
     required Key key,
     required String tooltip,
     required IconData icon,
     required VoidCallback? onPressed,
+    double size = 48,
   }) {
     final on = onPressed != null;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      width: 48,
-      height: 48,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: on ? _brand : null,
@@ -1430,17 +1657,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
           key: const Key('km360_voice'),
           tooltip: isListening ? 'Stop' : 'Speak',
           color: isListening ? red : AppColors.primary,
-          onPressed: isProcessing
-              ? null
-              : () {
-                  final notifier = ref.read(aiAssistantProvider.notifier);
-                  if (isListening) {
-                    notifier.stopListening();
-                  } else {
-                    _inputFocus.unfocus();
-                    notifier.startListening();
-                  }
-                },
+          onPressed: isProcessing ? null : () => _toggleMic(isListening),
           icon: Icon(
             isListening ? Icons.stop_rounded : Icons.mic_rounded,
             size: 26,
@@ -1563,6 +1780,105 @@ class _ThinkingDotsState extends State<_ThinkingDots>
       ),
     );
   }
+}
+
+/// Live voice waves: bars that scroll in from the right, as tall as the farmer is loud.
+class _VoiceWaves extends StatefulWidget {
+  const _VoiceWaves({super.key, required this.level, required this.active});
+
+  /// 0 (quiet) to 1 (loud), from the recorder or the phone's speech recognition.
+  final ValueListenable<double> level;
+
+  /// False once KM 360 has stopped listening: the waves settle.
+  final bool active;
+
+  @override
+  State<_VoiceWaves> createState() => _VoiceWavesState();
+}
+
+class _VoiceWavesState extends State<_VoiceWaves>
+    with SingleTickerProviderStateMixin {
+  static const _count = 36;
+  final _bars = List<double>.filled(_count, 0, growable: true);
+  final _random = math.Random();
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _last = Duration.zero;
+  double _smooth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _ticker.start();
+  }
+
+  @override
+  void didUpdateWidget(_VoiceWaves old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    } else if (!widget.active && _ticker.isActive) {
+      _ticker.stop();
+      setState(() => _bars.fillRange(0, _count, 0));
+    }
+  }
+
+  void _tick(Duration elapsed) {
+    // A new bar about 14 times a second: smooth to the eye, light on an old phone.
+    if (elapsed - _last < const Duration(milliseconds: 70)) return;
+    _last = elapsed;
+    final now = widget.level.value;
+    _smooth = now > _smooth ? now : _smooth * 0.6 + now * 0.4;
+    setState(() {
+      _bars.removeAt(0);
+      _bars.add(_smooth * (0.55 + 0.45 * _random.nextDouble()));
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.infinite,
+    painter: _WavesPainter(List.of(_bars), active: widget.active),
+  );
+}
+
+class _WavesPainter extends CustomPainter {
+  _WavesPainter(this.bars, {required this.active});
+  final List<double> bars;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = size.width / bars.length;
+    final width = math.min(4.0, step * 0.55);
+    final mid = size.height / 2;
+    final paint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = width;
+    for (var i = 0; i < bars.length; i++) {
+      // A flat dotted line when quiet; taller bars when louder.
+      final h = math.max(width, bars[i] * size.height);
+      // Older bars (left) fade a little.
+      final t = 0.35 + 0.65 * (i / (bars.length - 1));
+      paint.color = (active ? AppColors.primary : const Color(0xFFB8C4BB))
+          .withValues(alpha: t);
+      final x = step * (i + 0.5);
+      canvas.drawLine(
+        Offset(x, mid - h / 2 + width / 2),
+        Offset(x, mid + h / 2 - width / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavesPainter old) => true;
 }
 
 /// A mic and a small sound wave on a message the farmer spoke.

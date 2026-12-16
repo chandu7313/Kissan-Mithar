@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/ai_state.dart';
 import '../../domain/models/ai_message.dart';
@@ -748,7 +749,14 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   final AIOrchestrator _orchestrator;
   final PhotoUploader _photos;
 
-  /// The app's language setting (used until the farmer says something).
+  /// The phone's own speech recognition, for the farmer's words while they talk. Null: record only.
+  final LiveSpeech? _live;
+
+  /// How loud the farmer is while KM 360 listens, 0 to 1, for the voice waves. Kept out of [state]
+  /// so the chat is not rebuilt ten times a second.
+  final ValueNotifier<double> voiceLevel = ValueNotifier(0);
+
+  /// KM 360's starting language (Telugu unless set otherwise). (used until the farmer says something).
   AppLanguage currentLanguage;
 
   /// The language the conversation is actually in: what the farmer last spoke or typed, as detected
@@ -773,7 +781,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     this._photos, {
     this.currentLanguage = AppLanguage.english,
     bool greet = true,
-  }) : _talkLanguage = currentLanguage,
+    LiveSpeech? live,
+  }) : _live = live,
+       _talkLanguage = currentLanguage,
        super(AIAssistantStateData(state: AIAssistantState.idle, messages: [])) {
     _init(greet);
   }
@@ -880,6 +890,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   void stopSpeaking() async {
     _conversationByVoice = false;
     await _stopVoice();
+    await _live?.cancel();
     await _recorder.cancel();
     if (mounted) state = state.copyWith(state: AIAssistantState.readyToListen);
   }
@@ -888,7 +899,17 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   bool _autoListen = false;
 
-  /// Starts recording the farmer. [auto] is the re-listen after KM 360 answered a spoken question;
+  /// What the phone's speech recognition has heard so far in this turn.
+  String _heard = '';
+
+  /// Completes when the phone's speech recognition has ended (null when it is not running).
+  Completer<void>? _liveEnded;
+
+  /// The voice note recorder is running (it gives the voice level in a browser, and the audio for
+  /// the server when the phone could not make out the words).
+  bool _recordingOn = false;
+
+  /// Starts hearing the farmer. [auto] is the re-listen after KM 360 answered a spoken question;
   /// if the farmer stays quiet then, the conversation simply rests.
   Future<void> startListening({bool auto = false}) async {
     if (state.state == AIAssistantState.processing ||
@@ -896,9 +917,33 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       return;
     if (state.state == AIAssistantState.listening) return;
     await _stopVoice();
-    final started = await _recorder.start(onAutoStop: () => stopListening());
+    _heard = '';
+    _liveEnded = null;
+    _recordingOn = false;
+    voiceLevel.value = 0;
+    void level(double v) {
+      if (mounted) voiceLevel.value = v;
+    }
+
+    final live = _live;
+    if (live != null) {
+      final ended = Completer<void>();
+      _liveEnded = ended;
+      final started = await live.start(
+        localeId: _speechCode(_talkLanguage),
+        onWords: (words, done) => _onWords(ended, words, done),
+        onLevel: level,
+      );
+      if (!started) _liveEnded = null;
+    }
+    if (_liveEnded == null || !live!.reportsLevel) {
+      _recordingOn = await _recorder.start(
+        onAutoStop: () => stopListening(),
+        onLevel: level,
+      );
+    }
     if (!mounted) return;
-    if (!started) {
+    if (_liveEnded == null && !_recordingOn) {
       _conversationByVoice = false;
       _notice('voiceUnavailable');
       state = state.copyWith(state: AIAssistantState.readyToListen);
@@ -907,15 +952,61 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _autoListen = auto;
     state = state.copyWith(
       state: AIAssistantState.listening,
-      partialTranscript: null,
+      partialTranscript: _heard.isEmpty ? null : _heard,
     );
+    // Recognition already ended while the recorder was starting.
+    if (_liveEnded?.isCompleted == true && (_heard.isNotEmpty || !_recordingOn)) {
+      await stopListening();
+    }
   }
 
-  /// Ends the recording (the farmer tapped, or paused after speaking) and sends what they said.
+  /// Words from the phone's speech recognition: shown as the farmer talks, and answered as soon as
+  /// recognition ends after they pause.
+  void _onWords(Completer<void> turn, String words, bool done) {
+    if (turn != _liveEnded || turn.isCompleted || !mounted) return;
+    if (words.trim().isNotEmpty) _heard = words.trim();
+    if (done) turn.complete();
+    if (state.state != AIAssistantState.listening) return;
+    state = state.copyWith(
+      state: AIAssistantState.listening,
+      partialTranscript: _heard.isEmpty ? null : _heard,
+    );
+    // Recognition that ends with nothing heard (a browser gives up early) leaves the recorder
+    // listening, if it is running.
+    if (done && (_heard.isNotEmpty || !_recordingOn)) stopListening();
+  }
+
+  /// Ends listening (the farmer tapped, or paused after speaking) and sends what they said: the
+  /// words the phone heard straight away, otherwise the voice note through the server.
   Future<void> stopListening() async {
     if (state.state != AIAssistantState.listening) return;
-    final audio = await _recorder.stop();
+    state = state.copyWith(
+      state: AIAssistantState.understanding,
+      partialTranscript: _heard.isEmpty ? null : _heard,
+    );
+    voiceLevel.value = 0;
+    final recorded = _recordingOn
+        ? _recorder.stop()
+        : Future<RecordedAudio?>.value(null);
+    _recordingOn = false;
+    final ended = _liveEnded;
+    if (ended != null && !ended.isCompleted) {
+      await _live?.stop();
+      // The last words come just after stopping; the wait is short so the answer is not held up.
+      await ended.future.timeout(
+        const Duration(milliseconds: 800),
+        onTimeout: () {},
+      );
+    }
+    _liveEnded = null;
+    final audio = await recorded;
     if (!mounted) return;
+
+    if (_heard.isNotEmpty) {
+      _conversationByVoice = true;
+      await _send(_heard, byVoice: true);
+      return;
+    }
     if (audio == null) {
       if (_autoListen) {
         // Nobody spoke after the answer: stop listening quietly.
@@ -928,7 +1019,6 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       return;
     }
 
-    state = state.copyWith(state: AIAssistantState.understanding);
     try {
       final transcript = await _orchestrator.transcribe(
         audio: audio,
@@ -1159,7 +1249,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _speechTurn++;
     _player.stop();
     _ttsProvider.stop();
+    _live?.cancel();
     _recorder.cancel();
+    voiceLevel.dispose();
     super.dispose();
   }
 }
@@ -1170,6 +1262,13 @@ final voiceRecorderProvider = Provider<VoiceRecorder>(
 );
 final speechPlayerProvider = Provider<SpeechPlayer>(
   (ref) => DeviceSpeechPlayer(),
+);
+final liveSpeechProvider = Provider<LiveSpeech?>((ref) => DeviceLiveSpeech());
+
+/// KM 360 starts in Telugu, whatever the app language. It still answers in the language the farmer
+/// speaks or types, and follows the app language if the farmer changes it.
+final km360LanguageProvider = Provider<AppLanguage>(
+  (ref) => AppLanguage.telugu,
 );
 
 /// [text] split into at most three pieces to voice one after another, so KM 360 starts talking
@@ -1229,7 +1328,8 @@ final aiAssistantProvider =
         ref.watch(speechPlayerProvider),
         ref.watch(aiOrchestratorProvider),
         ref.watch(photoUploaderProvider),
-        currentLanguage: ref.read(languageProvider),
+        currentLanguage: ref.watch(km360LanguageProvider),
+        live: ref.watch(liveSpeechProvider),
       );
       // Follow the app language without throwing the conversation away.
       ref.listen<AppLanguage>(
