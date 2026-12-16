@@ -15,6 +15,11 @@ class ParsedVoice {
   final QuantityUnit? unit;
   final double? pricePerUnit;
 
+  /// Labour said as "10 people, 500 each, 2 days".
+  final int? workers;
+  final int? days;
+  final double? wagePerDay;
+
   const ParsedVoice({
     required this.text,
     this.kind,
@@ -26,6 +31,9 @@ class ParsedVoice {
     this.quantity,
     this.unit,
     this.pricePerUnit,
+    this.workers,
+    this.days,
+    this.wagePerDay,
   });
 
   bool get understood => kind != null;
@@ -76,6 +84,17 @@ const _wind = ['గాలివాన', 'గాలి', 'तूफान', 'आ�
 
 const _rate = ['ధర', 'రేటు', 'చొప్పున', 'भाव', 'रेट', 'दाम', 'प्रति', 'ಬೆಲೆ', 'ದರ', 'price', 'rate',
   'per', 'each'];
+// "పది మంది", "दस लोग", "ಹತ್ತು ಜನ", "10 workers".
+const _people = ['మంది', 'మనుషు', 'కూలీ', 'కూలి', 'లోగ', 'लोग', 'आदमी', 'मजदूर', 'मज़दूर',
+  'ಜನ', 'ಕೂಲಿ', 'people', 'worker', 'labour', 'labor', 'men', 'women'];
+// "మనిషికి", "ఒక్కొక్కరికి", "हर एक", "ಒಬ್ಬರಿಗೆ", "each".
+const _perHead = ['మనిషికి', 'ఒక్కొక్కరి', 'ఒక్కరికి', 'తలకు', 'हर', 'प्रति', 'ಒಬ್ಬರಿಗೆ',
+  'ತಲಾ', 'each', 'per'];
+const _dayWords = ['రోజు', 'దినా', 'दिन', 'ದಿನ', 'day'];
+
+const _rent = ['కౌలు', 'కౌల', 'लगान', 'ठेका', 'ಗುತ್ತಿಗೆ', 'rent', 'lease'];
+const _interest = ['వడ్డీ', 'ब्याज', 'ಬಡ್ಡಿ', 'interest'];
+
 const _rupee = ['రూపాయ', 'రూ', 'रुपय', 'रुपए', 'रुपये', 'रु', 'ರೂಪಾಯ', 'ರೂ', 'rupee', 'rs', '₹'];
 
 const Map<QuantityUnit, List<String>> _units = {
@@ -161,7 +180,14 @@ class _Num {
   final double value;
   final QuantityUnit? unit;
   final bool isMoney;
-  const _Num(this.value, {this.unit, this.isMoney = false});
+
+  /// Index of the token right after the number.
+  final int next;
+
+  /// Index of the token where the number starts.
+  final int start;
+  const _Num(this.value,
+      {this.unit, this.isMoney = false, this.next = 0, this.start = 0});
 }
 
 final _leadingNumber = RegExp(r'^(\d+(?:\.\d+)?)(.*)$');
@@ -172,6 +198,7 @@ List<_Num> _extractNumbers(List<String> tokens) {
   final out = <_Num>[];
   var i = 0;
   while (i < tokens.length) {
+    final start = i;
     double total = 0, current = 0;
     var any = false;
     String rest = '';
@@ -231,7 +258,10 @@ List<_Num> _extractNumbers(List<String> tokens) {
       unit = _unitOf(tokens[i]);
       isMoney = _rupee.any((s) => tokens[i].startsWith(s) && tokens[i].length <= s.length + 4);
     }
-    if (value > 0) out.add(_Num(value, unit: unit, isMoney: isMoney));
+    if (value > 0) {
+      out.add(_Num(value,
+          unit: unit, isMoney: isMoney, next: i, start: start));
+    }
   }
   return out;
 }
@@ -284,6 +314,27 @@ ParsedVoice parseFarmSpeech(String text) {
   bool has(List<String> stems) => _hasStem(tokens, stems);
   final pesticidePhrase = joined.contains('పురుగు మంద') || has(_pesticide);
 
+  // Labour by head count: "పది మంది కూలీలు, మనిషికి ఐదు వందలు" = 10 × ₹500.
+  bool followedBy(_Num n, List<String> stems) =>
+      n.next < tokens.length && stems.any(tokens[n.next].startsWith);
+  // "మనిషికి 500", "हर एक को 500": the per-head word is up to 3 words back.
+  bool precededBy(_Num n, List<String> stems) {
+    for (var k = n.start - 1; k >= 0 && k >= n.start - 3; k--) {
+      if (stems.any(tokens[k].startsWith)) return true;
+    }
+    return false;
+  }
+  final plain = nums.where((n) => n.unit == null).toList();
+  final headNum = plain.where((n) => followedBy(n, _people)).firstOrNull;
+  final dayNum = plain
+      .where((n) => n != headNum && followedBy(n, _dayWords))
+      .firstOrNull;
+  final rest = plain.where((n) => n != headNum && n != dayNum).toList();
+  final perHead = rest.where((n) => precededBy(n, _perHead)).toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final wageNum = perHead.firstOrNull ??
+      (headNum != null && rest.length == 1 ? rest.first : null);
+
   RecordKind? kind;
   ExpenseCategory? expense;
   ActivityType? activity;
@@ -302,9 +353,18 @@ ParsedVoice parseFarmSpeech(String text) {
     }
   } else if (has(_harvest) && qtyNum != null && money == null) {
     kind = RecordKind.harvest;
-  } else if (has(_labour)) {
+  } else if (has(_labour) || (headNum != null && wageNum != null)) {
     kind = RecordKind.expense;
     expense = ExpenseCategory.labour;
+    if (headNum != null && wageNum != null) {
+      amount = headNum.value * wageNum.value * (dayNum?.value ?? 1);
+    }
+  } else if (has(_interest)) {
+    kind = RecordKind.expense;
+    expense = ExpenseCategory.loanInterest;
+  } else if (has(_rent)) {
+    kind = RecordKind.expense;
+    expense = ExpenseCategory.landRent;
   } else if (has(_machinery)) {
     kind = RecordKind.expense;
     expense = ExpenseCategory.machinery;
@@ -391,5 +451,14 @@ ParsedVoice parseFarmSpeech(String text) {
     quantity: qtyNum?.value,
     unit: qtyNum?.unit,
     pricePerUnit: price,
+    workers: expense == ExpenseCategory.labour && headNum != null && wageNum != null
+        ? headNum.value.round()
+        : null,
+    days: expense == ExpenseCategory.labour && headNum != null && wageNum != null
+        ? (dayNum?.value ?? 1).round()
+        : null,
+    wagePerDay: expense == ExpenseCategory.labour && headNum != null
+        ? wageNum?.value
+        : null,
   );
 }

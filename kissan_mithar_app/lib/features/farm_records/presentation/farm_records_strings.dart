@@ -36,10 +36,10 @@ const Map<String, List<String>> _t = {
   'reports': ['Reports', 'లెక్కలు', 'हिसाब', 'ವರದಿ'],
 
   // --- Big figures ---
-  'investment': ['Investment', 'పెట్టుబడి', 'लागत', 'ಹೂಡಿಕೆ'],
+  'investment': ['Total spent', 'మొత్తం ఖర్చు', 'कुल खर्च', 'ಒಟ್ಟು ಖರ್ಚು'],
   'income': ['Income', 'ఆదాయం', 'आमदनी', 'ಆದಾಯ'],
   'production': ['Production', 'దిగుబడి', 'उपज', 'ಇಳುವರಿ'],
-  'profit': ['Profit', 'లాభం', 'मुनाफ़ा', 'ಲಾಭ'],
+  'profit': ['Left in hand', 'మిగిలింది', 'हाथ में बचा', 'ಉಳಿದದ್ದು'],
   'loss': ['Loss', 'నష్టం', 'नुकसान', 'ನಷ್ಟ'],
   'pendingMoney': ['Money to receive', 'రావాల్సిన డబ్బు', 'बकाया पैसा', 'ಬರಬೇಕಾದ ಹಣ'],
   'sold': ['Sold', 'అమ్మింది', 'बेचा', 'ಮಾರಿದ್ದು'],
@@ -98,6 +98,9 @@ const Map<String, List<String>> _t = {
   'exp_transport': ['Transport', 'రవాణా', 'ढुलाई', 'ಸಾಗಣೆ'],
   'exp_landPrep': ['Land preparation', 'దుక్కి', 'जुताई', 'ಉಳುಮೆ'],
   'exp_harvesting': ['Harvesting', 'కోత', 'कटाई', 'ಕೊಯ್ಲು'],
+  'exp_landRent': ['Land rent (lease)', 'కౌలు', 'ज़मीन किराया', 'ಗುತ್ತಿಗೆ'],
+  'exp_loanInterest': ['Loan interest', 'అప్పు వడ్డీ', 'कर्ज़ का ब्याज', 'ಸಾಲದ ಬಡ್ಡಿ'],
+  'exp_watchman': ['Watchman', 'కాపలా', 'चौकीदार', 'ಕಾವಲು'],
   'exp_other': ['Other', 'ఇతర', 'अन्य', 'ಇತರೆ'],
 
   // --- Activities ---
@@ -162,7 +165,7 @@ const Map<String, List<String>> _t = {
   'total': ['Total', 'మొత్తం', 'कुल', 'ಒಟ್ಟು'],
 
   // --- Actions ---
-  'save': ['Save', 'సేవ్', 'सेव करें', 'ಉಳಿಸಿ'],
+  'save': ['Save', 'దాచండి', 'सहेजें', 'ಉಳಿಸಿ'],
   'saved': ['Saved ✓', 'సేవ్ అయింది ✓', 'सेव हो गया ✓', 'ಉಳಿಸಲಾಗಿದೆ ✓'],
   'next': ['Next', 'తర్వాత', 'आगे', 'ಮುಂದೆ'],
   'skip': ['Skip', 'వదిలేయండి', 'छोड़ें', 'ಬಿಡಿ'],
@@ -221,13 +224,44 @@ const Map<String, List<String>> _t = {
     '20 क्विंटल 2500 में बेचा',
     '20 ಕ್ವಿಂಟಾಲ್ 2500 ಕ್ಕೆ ಮಾರಿದೆ',
   ],
+  'ex4': [
+    '10 workers, 500 each',
+    'పది మంది కూలీలు, మనిషికి ఐదు వందలు',
+    'दस मज़दूर, हर एक को पाँच सौ',
+    'ಹತ್ತು ಕೂಲಿಗಳು, ಒಬ್ಬರಿಗೆ ಐನೂರು',
+  ],
+
+  // --- Money still to come ---
+  'dueFrom': ['{0} still has to pay', '{0} ఇంకా ఇవ్వాలి', '{0} से पैसा आना बाकी', '{0} ಇನ್ನೂ ಕೊಡಬೇಕು'],
+  'someBuyer': ['Buyer', 'కొనుగోలుదారు', 'खरीदार', 'ಖರೀದಿದಾರ'],
+  'daysWaiting': ['{0} days waiting', '{0} రోజులుగా', '{0} दिन से', '{0} ದಿನಗಳಿಂದ'],
+  'partPaid': ['Part received', 'కొంత వచ్చింది', 'कुछ पैसा मिला', 'ಸ್ವಲ್ಪ ಬಂತು'],
+  'qHowMuchCame': ['How much money came?', 'ఎంత డబ్బు వచ్చింది?', 'कितना पैसा मिला?', 'ಎಷ್ಟು ಹಣ ಬಂತು?'],
+  'receivedSoFar': ['Received {0}', '{0} వచ్చింది', '{0} मिला', '{0} ಬಂತು'],
+  'stillDue': ['Still to come', 'ఇంకా రావాలి', 'अभी आना है', 'ಇನ್ನೂ ಬರಬೇಕು'],
+
+  // --- First visit ---
+  'firstStep': ['First, add your field', 'ముందు మీ పొలం చేర్చండి', 'पहले अपना खेत जोड़ें', 'ಮೊದಲು ನಿಮ್ಮ ಹೊಲ ಸೇರಿಸಿ'],
+  'firstStepHint': [
+    'Tell us the crop and acres. Then write every rupee you spend and earn.',
+    'పంట, ఎకరాలు చెప్పండి. తర్వాత ప్రతి ఖర్చు, ప్రతి ఆదాయం రాసుకోండి.',
+    'फसल और एकड़ बताइए. फिर हर खर्च और कमाई लिखिए.',
+    'ಬೆಳೆ, ಎಕರೆ ತಿಳಿಸಿ. ನಂತರ ಪ್ರತಿ ಖರ್ಚು, ಆದಾಯ ಬರೆಯಿರಿ.',
+  ],
+  'enterAmountFirst': ['Enter the money first', 'ముందు డబ్బు ఎంతో వేయండి', 'पहले रकम डालिए', 'ಮೊದಲು ಹಣ ಹಾಕಿ'],
 
   // --- Spoken report ---
   'sayInvestment': [
-    'Total investment {0} rupees.',
-    'మొత్తం పెట్టుబడి {0} రూపాయలు.',
-    'कुल लागत {0} रुपये.',
-    'ಒಟ್ಟು ಹೂಡಿಕೆ {0} ರೂಪಾಯಿ.',
+    'Total spent {0} rupees.',
+    'మొత్తం ఖర్చు {0} రూపాయలు.',
+    'कुल खर्च {0} रुपये.',
+    'ಒಟ್ಟು ಖರ್ಚು {0} ರೂಪಾಯಿ.',
+  ],
+  'sayPending': [
+    'Still to come from buyers: {0} rupees.',
+    'ఇంకా రావాల్సిన డబ్బు {0} రూపాయలు.',
+    'खरीदारों से अभी {0} रुपये आने बाकी हैं.',
+    'ಇನ್ನೂ ಬರಬೇಕಾದ ಹಣ {0} ರೂಪಾಯಿ.',
   ],
   'sayProduction': [
     'Production {0} quintals.',
@@ -242,10 +276,10 @@ const Map<String, List<String>> _t = {
     'ಒಟ್ಟು ಆದಾಯ {0} ರೂಪಾಯಿ.',
   ],
   'sayProfit': [
-    'You made a profit of {0} rupees.',
-    'మీకు {0} రూపాయల లాభం వచ్చింది.',
-    'आपको {0} रुपये का मुनाफ़ा हुआ.',
-    'ನಿಮಗೆ {0} ರೂಪಾಯಿ ಲಾಭ ಬಂದಿದೆ.',
+    'After all spending, {0} rupees is left in your hand.',
+    'అన్ని ఖర్చులు పోను మీ చేతికి {0} రూపాయలు మిగిలాయి.',
+    'सब खर्च के बाद आपके हाथ में {0} रुपये बचे.',
+    'ಎಲ್ಲಾ ಖರ್ಚು ಕಳೆದು ನಿಮ್ಮ ಕೈಗೆ {0} ರೂಪಾಯಿ ಉಳಿದಿದೆ.',
   ],
   'sayLoss': [
     'You had a loss of {0} rupees.',
@@ -363,6 +397,12 @@ String expenseEmoji(ExpenseCategory c) {
       return '⛏️';
     case ExpenseCategory.harvesting:
       return '🌾';
+    case ExpenseCategory.landRent:
+      return '📜';
+    case ExpenseCategory.loanInterest:
+      return '🏦';
+    case ExpenseCategory.watchman:
+      return '🔦';
     case ExpenseCategory.other:
       return '🧾';
   }
@@ -426,7 +466,7 @@ String kindEmoji(RecordKind k) {
     case RecordKind.expense:
       return '💸';
     case RecordKind.activity:
-      return '🧑‍🌾';
+      return '👩‍🌾';
     case RecordKind.harvest:
       return '🧺';
     case RecordKind.sale:

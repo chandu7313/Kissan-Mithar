@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/step_voice_guide_service.dart';
 import '../farm_records_strings.dart';
 import 'local_image_io.dart' if (dart.library.html) 'local_image_web.dart';
@@ -284,6 +285,7 @@ class BigNumberPad extends StatelessWidget {
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
                         side: const BorderSide(color: AppColors.primaryGreen),
@@ -292,13 +294,17 @@ class BigNumberPad extends StatelessWidget {
                         final cur = double.tryParse(value) ?? 0;
                         onChanged(qty(cur + q));
                       },
-                      child: Text(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
                         '+${plainAmount(q.toDouble())}',
+                        maxLines: 1,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppColors.primaryGreen,
                         ),
+                      ),
                       ),
                     ),
                   ),
@@ -324,8 +330,12 @@ class BigNumberPad extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                   onTap: () => k == 'C' ? onChanged('') : _press(k),
                   child: Center(
-                    child: k == '⌫'
-                        ? const Icon(Icons.backspace_rounded, size: 28)
+                    child: k == '⌫' || k == 'C'
+                        ? Icon(
+                            k == '⌫'
+                                ? Icons.backspace_rounded
+                                : Icons.delete_sweep_rounded,
+                            size: 28)
                         : Text(
                             k,
                             style: const TextStyle(
@@ -353,6 +363,9 @@ class BigStepper extends StatelessWidget {
   final ValueChanged<double> onChanged;
   final String Function(double)? format;
 
+  /// One-tap values, so "20 workers" is not twenty taps on +.
+  final List<double> presets;
+
   const BigStepper({
     super.key,
     required this.label,
@@ -362,6 +375,7 @@ class BigStepper extends StatelessWidget {
     this.step = 1,
     this.min = 0,
     this.format,
+    this.presets = const [],
   });
 
   @override
@@ -383,7 +397,7 @@ class BigStepper extends StatelessWidget {
           ),
         );
 
-    return Container(
+    final box = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -419,6 +433,55 @@ class BigStepper extends StatelessWidget {
         ],
       ),
     );
+    if (presets.isEmpty) return box;
+    return Column(
+      children: [
+        box,
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (final p in presets)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: OutlinedButton(
+                    key: ValueKey('preset-$label-${p.round()}'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                      padding: EdgeInsets.zero,
+                      backgroundColor:
+                          p == value ? const Color(0xFFE8F5E9) : Colors.white,
+                      side: BorderSide(
+                        color: p == value
+                            ? AppColors.primaryGreen
+                            : AppColors.border,
+                        width: p == value ? 2 : 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onChanged(p);
+                    },
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        format != null ? format!(p) : qty(p),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -448,11 +511,18 @@ class BigActionButton extends StatelessWidget {
           foregroundColor: Colors.white,
           disabledBackgroundColor: Colors.grey.shade300,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          textStyle: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              fontFamilyFallback: AppTheme.indicFonts),
         ),
         onPressed: onPressed,
         icon: Icon(icon, size: 30),
-        label: Text(label),
+        // Telugu words like "తర్వాత" must not break over two lines.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1, softWrap: false),
+        ),
       ),
     );
   }

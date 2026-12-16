@@ -9,12 +9,20 @@ class AppTheme {
   static const Color textDark = Color(0xFF1B2A1C);
   static const Color textSecondaryDark = Color(0xFF4A554A);
 
+  /// Indian-script fonts bundled with the app. Every explicit TextStyle in
+  /// the theme must carry these, or Telugu/Hindi/Kannada shows as boxes.
+  static const List<String> indicFonts = [
+    'NotoSansDevanagari',
+    'NotoSansTelugu',
+    'NotoSansKannada',
+  ];
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       primaryColor: primaryGreen,
-      fontFamilyFallback: const ['NotoSansDevanagari', 'NotoSansTelugu', 'NotoSansKannada'],
+      fontFamilyFallback: indicFonts,
       scaffoldBackgroundColor: backgroundLight,
       colorScheme: const ColorScheme.light(
         primary: primaryGreen,
@@ -49,6 +57,7 @@ class AppTheme {
             fontSize: 18,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.2,
+            fontFamilyFallback: indicFonts,
           ),
         ),
       ),
@@ -65,6 +74,7 @@ class AppTheme {
             fontSize: 18,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.2,
+            fontFamilyFallback: indicFonts,
           ),
         ),
       ),
@@ -125,6 +135,7 @@ class AppTheme {
           fontSize: 22,
           fontWeight: FontWeight.w800,
           color: textDark,
+          fontFamilyFallback: indicFonts,
         ),
       ),
     );

@@ -161,16 +161,60 @@ class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
   }
 
   Future<void> markPaid(String recordId) async {
+    await _replaceRecord(recordId, (json) {
+      json['paymentStatus'] = PaymentStatus.paid.name;
+      json.remove('receivedAmount');
+    });
+  }
+
+  /// Records money that came in for a sale on credit. Once everything owed
+  /// has come in, the sale counts as paid.
+  Future<void> receivePayment(String recordId, double amount) async {
+    if (amount <= 0) return;
+    await _replaceRecord(recordId, (json) {
+      final r = FarmRecord.fromJson(json);
+      final got = (r.receivedAmount ?? 0) + amount;
+      if (got >= r.income) {
+        json['paymentStatus'] = PaymentStatus.paid.name;
+        json.remove('receivedAmount');
+      } else {
+        json['receivedAmount'] = got;
+      }
+    });
+  }
+
+  /// Replaces a record after the farmer corrects it. Keeps its id.
+  Future<void> updateRecord(FarmRecord updated) async {
+    var r = updated;
+    if (r.fieldId != null) {
+      final old = book.records.where((x) => x.id == r.id).firstOrNull;
+      final keepSeason = old != null && old.fieldId == r.fieldId;
+      final seasonId = keepSeason
+          ? old.seasonId
+          : book.fieldById(r.fieldId)?.currentSeason?.id;
+      r = FarmRecord.fromJson({...r.toJson(), 'seasonId': ?seasonId});
+    }
+    await _commit(FarmBook(
+      fields: book.fields,
+      records: [for (final x in book.records) x.id == r.id ? r : x],
+    ));
+  }
+
+  Future<void> _replaceRecord(
+      String recordId, void Function(Map<String, dynamic> json) change) async {
     await _commit(FarmBook(
       fields: book.fields,
       records: [
-        for (final r in book.records)
-          r.id == recordId
-              ? FarmRecord.fromJson(
-                  {...r.toJson(), 'paymentStatus': PaymentStatus.paid.name})
-              : r,
+        for (final r in book.records) r.id == recordId ? _changed(r, change) : r,
       ],
     ));
+  }
+
+  static FarmRecord _changed(
+      FarmRecord r, void Function(Map<String, dynamic> json) change) {
+    final json = r.toJson();
+    change(json);
+    return FarmRecord.fromJson(json);
   }
 }
 

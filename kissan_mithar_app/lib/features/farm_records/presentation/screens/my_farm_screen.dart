@@ -283,7 +283,7 @@ class FieldDetailScreen extends ConsumerWidget {
             children: [
               for (final (emoji, kind) in [
                 ('💸', RecordKind.expense),
-                ('🧑‍🌾', RecordKind.activity),
+                ('👩‍🌾', RecordKind.activity),
                 ('🧺', RecordKind.harvest),
                 ('💰', RecordKind.sale),
               ])

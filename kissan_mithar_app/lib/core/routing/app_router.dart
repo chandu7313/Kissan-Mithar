@@ -518,6 +518,7 @@ final GoRouter appRouter = GoRouter(
               kind: kind,
               fieldId: state.uri.queryParameters['field'],
               prefill: extra is FarmRecord ? extra : null,
+              editing: state.uri.queryParameters['edit'] == '1',
             );
           },
         ),

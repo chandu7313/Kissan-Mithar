@@ -140,6 +140,9 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
       quantity: parsed.quantity,
       unit: parsed.unit,
       pricePerUnit: parsed.pricePerUnit,
+      workers: parsed.workers,
+      days: parsed.days,
+      wagePerDay: parsed.wagePerDay,
       paymentStatus: parsed.kind == RecordKind.sale ? PaymentStatus.paid : null,
       voiceText: words,
     );
@@ -468,7 +471,12 @@ class _Examples extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final examples = [('🧪', t('ex1')), ('👩‍🌾', t('ex2')), ('💰', t('ex3'))];
+    final examples = [
+      ('🧪', t('ex1')),
+      ('👩‍🌾', t('ex4')),
+      ('👩‍🌾', t('ex2')),
+      ('💰', t('ex3')),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
