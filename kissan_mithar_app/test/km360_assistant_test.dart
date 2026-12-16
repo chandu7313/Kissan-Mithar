@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kissan_mithar/core/localization/app_language.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_message.dart';
 import 'package:kissan_mithar/features/ai_assistant/domain/models/ai_state.dart';
@@ -1053,5 +1054,72 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 2000)); // back to the top
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
+  });
+
+  group('KM 360 language choice', () {
+    test('starts in Telugu, and a saved choice comes back next time', () async {
+      SharedPreferences.setMockInitialValues({});
+      final first = Km360LanguageNotifier();
+      await settle();
+      expect(first.state, AppLanguage.telugu);
+      await first.choose(AppLanguage.hindi);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(Km360LanguageNotifier.prefKey), 'hi');
+
+      final next = Km360LanguageNotifier();
+      await settle();
+      expect(next.state, AppLanguage.hindi);
+    });
+
+    test('a saved language KM 360 does not offer (Kannada) keeps Telugu', () async {
+      SharedPreferences.setMockInitialValues({Km360LanguageNotifier.prefKey: 'kn'});
+      final n = Km360LanguageNotifier();
+      await settle();
+      expect(n.state, AppLanguage.telugu);
+    });
+
+    test('a new language mid-conversation keeps the conversation and is used for the next question', () async {
+      final orch = FakeOrchestrator([const AIReply(reply: 'పత్తికి యూరియా వేయండి.'), const AIReply(reply: 'कपास में यूरिया डालिए।')]);
+      final n = await build(orch, lang: AppLanguage.telugu);
+      await n.sendText('పత్తికి ఎరువు?');
+      await settle();
+      final before = n.state.messages.length;
+      n.updateLanguage(AppLanguage.hindi);
+      expect(n.state.messages.length, before);
+      await n.sendText('aur dhaan ke liye?');
+      await settle();
+      expect(orch.calls.last['lang'], 'hi');
+    });
+  });
+
+  testWidgets('screen: the farmer picks हिंदी in the header; the welcome changes and the choice is kept', (tester) async {
+    phoneScreen(tester);
+    SharedPreferences.setMockInitialValues({});
+    final player = FakePlayer();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ttsProvider.overrideWithValue(FakeTts()),
+        voiceRecorderProvider.overrideWithValue(FakeRecorder()),
+        speechPlayerProvider.overrideWithValue(player),
+        aiOrchestratorProvider.overrideWithValue(FakeOrchestrator([])),
+        photoUploaderProvider.overrideWithValue(FakePhotos()),
+        liveSpeechProvider.overrideWithValue(null),
+      ],
+      child: const MaterialApp(home: AIAssistantScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('km360_language')), matching: find.text('తెలుగు')), findsOneWidget);
+    expect(find.textContaining('నమస్కారం'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('km360_language')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('km360_language_hi')));
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: find.byKey(const Key('km360_language')), matching: find.text('हिंदी')), findsOneWidget);
+    expect(find.textContaining('नमस्ते'), findsWidgets);
+    expect(find.textContaining('నమస్కారం'), findsNothing);
+    expect(player.played.map(utf8.decode).join(' '), contains('नमस्ते'), reason: 'the new welcome is said aloud too');
+    expect((await SharedPreferences.getInstance()).getString(Km360LanguageNotifier.prefKey), 'hi');
   });
 }

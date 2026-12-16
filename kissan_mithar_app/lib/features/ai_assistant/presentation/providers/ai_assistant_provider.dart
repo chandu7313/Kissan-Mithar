@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/models/ai_state.dart';
 import '../../domain/models/ai_message.dart';
 import '../../data/services/voice_providers.dart';
@@ -810,13 +811,29 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   void _follow(String? code) {
     if (code == null) return;
     final lang = AppLanguage.fromCode(code);
-    if (lang == AppLanguage.english && currentLanguage != AppLanguage.english) return;
+    if (lang == AppLanguage.english && currentLanguage != AppLanguage.english)
+      return;
     _talkLanguage = lang;
   }
 
+  /// The farmer picked another language for KM 360 (or their saved choice just loaded).
   void updateLanguage(AppLanguage lang) {
+    if (lang == currentLanguage && lang == _talkLanguage) return;
     currentLanguage = lang;
     _talkLanguage = lang;
+    // Nothing said yet but the welcome: welcome them again, in the language they chose.
+    final m = state.messages;
+    if (m.length == 1 && !m.first.isUser && !_busy) {
+      final greeting = aiText('greeting', lang);
+      state = state.copyWith(
+        messages: [
+          AIMessage(text: greeting, isUser: false, timestamp: DateTime.now()),
+        ],
+      );
+      _stopVoice().then((_) {
+        if (mounted) _say(greeting, lang);
+      });
+    }
   }
 
   bool get _busy =>
@@ -975,7 +992,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       partialTranscript: _heard.isEmpty ? null : _heard,
     );
     // Recognition already ended while the recorder was starting.
-    if (_liveEnded?.isCompleted == true && (_heard.isNotEmpty || !_recordingOn)) {
+    if (_liveEnded?.isCompleted == true &&
+        (_heard.isNotEmpty || !_recordingOn)) {
       await stopListening();
     }
   }
@@ -1064,7 +1082,11 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     await _send(message, photo: photo);
   }
 
-  Future<void> _send(String text, {Uint8List? photo, bool byVoice = false}) async {
+  Future<void> _send(
+    String text, {
+    Uint8List? photo,
+    bool byVoice = false,
+  }) async {
     if (photo != null) _lastPhoto = photo;
     // "Yes" / "no" to a request card waiting for the farmer is answered here, not by the server.
     final waiting = _waitingRequest;
@@ -1277,10 +1299,54 @@ final speechPlayerProvider = Provider<SpeechPlayer>(
 );
 final liveSpeechProvider = Provider<LiveSpeech?>((ref) => DeviceLiveSpeech());
 
-/// KM 360 starts in Telugu, whatever the app language. It still answers in the language the farmer
-/// speaks or types, and follows the app language if the farmer changes it.
+/// The languages a farmer can choose for KM 360.
+const km360Languages = [
+  AppLanguage.telugu,
+  AppLanguage.hindi,
+  AppLanguage.english,
+];
+
+/// KM 360's language: Telugu until the farmer picks another, and their pick is kept on the phone.
+/// It is KM 360's own choice, separate from the app language.
+class Km360LanguageNotifier extends StateNotifier<AppLanguage> {
+  static const prefKey = 'km360_language';
+
+  Km360LanguageNotifier() : super(AppLanguage.telugu) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final code = (await SharedPreferences.getInstance()).getString(prefKey);
+      if (!mounted || code == null) return;
+      final lang = AppLanguage.fromCode(code);
+      if (km360Languages.contains(lang)) state = lang;
+    } catch (_) {
+      // Stays in Telugu.
+    }
+  }
+
+  Future<void> choose(AppLanguage lang) async {
+    state = lang;
+    try {
+      await (await SharedPreferences.getInstance()).setString(
+        prefKey,
+        lang.code,
+      );
+    } catch (_) {
+      // Used for now, just not remembered.
+    }
+  }
+}
+
+final km360LanguageChoiceProvider =
+    StateNotifierProvider<Km360LanguageNotifier, AppLanguage>(
+      (ref) => Km360LanguageNotifier(),
+    );
+
+/// The language KM 360 talks in.
 final km360LanguageProvider = Provider<AppLanguage>(
-  (ref) => AppLanguage.telugu,
+  (ref) => ref.watch(km360LanguageChoiceProvider),
 );
 
 /// [text] split into at most three pieces to voice one after another, so KM 360 starts talking
@@ -1340,12 +1406,12 @@ final aiAssistantProvider =
         ref.watch(speechPlayerProvider),
         ref.watch(aiOrchestratorProvider),
         ref.watch(photoUploaderProvider),
-        currentLanguage: ref.watch(km360LanguageProvider),
+        // Read, not watched: a new language must not throw the conversation away.
+        currentLanguage: ref.read(km360LanguageProvider),
         live: ref.watch(liveSpeechProvider),
       );
-      // Follow the app language without throwing the conversation away.
       ref.listen<AppLanguage>(
-        languageProvider,
+        km360LanguageProvider,
         (_, lang) => notifier.updateLanguage(lang),
       );
       return notifier;

@@ -233,7 +233,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   @override
   Widget build(BuildContext context) {
     final aiState = ref.watch(aiAssistantProvider);
-    ref.watch(languageProvider);
+    ref.watch(km360LanguageProvider);
     // Labels follow the language the farmer is actually talking in.
     final lang = ref.read(aiAssistantProvider.notifier).talkLanguage;
     final isListening = aiState.state == AIAssistantState.listening;
@@ -356,6 +356,55 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
 
   // ---------------------------------------------------------------- header
 
+  /// తెలుగు, हिंदी or English: the language KM 360 talks in. Kept for next time.
+  Widget _languageChoice(bool busy) {
+    final chosen = ref.watch(km360LanguageProvider);
+    return PopupMenuButton<AppLanguage>(
+      key: const Key('km360_language'),
+      enabled: !busy,
+      tooltip: 'Language',
+      initialValue: chosen,
+      onSelected: (l) =>
+          ref.read(km360LanguageChoiceProvider.notifier).choose(l),
+      itemBuilder: (_) => [
+        for (final l in km360Languages)
+          PopupMenuItem(
+            key: Key('km360_language_${l.code}'),
+            value: l,
+            child: Text(
+              l.nativeName,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              chosen.nativeName,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: busy ? AppColors.textSecondary : AppColors.primary,
+              ),
+            ),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: busy ? AppColors.textSecondary : AppColors.primary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   PreferredSizeWidget _header(
     AIAssistantState state,
     AppLanguage lang,
@@ -423,13 +472,17 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                 const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'KM 360',
-                      style: TextStyle(
-                        fontSize: 18.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                        color: AppColors.textPrimary,
+                    Flexible(
+                      child: Text(
+                        'KM 360',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 18.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                     SizedBox(width: 5),
@@ -448,6 +501,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
         ],
       ),
       actions: [
+        _languageChoice(busy),
         // Hears KM 360's latest answer again, or stops it while it speaks.
         IconButton(
           key: const Key('km360_speaker'),
@@ -869,10 +923,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       runSpacing: 4,
-                      children: [
-                        _hearAgain(m.text, lang),
-                        _stamp(m.timestamp),
-                      ],
+                      children: [_hearAgain(m.text, lang), _stamp(m.timestamp)],
                     ),
                   ),
                 ],
@@ -1792,9 +1843,8 @@ class _VoiceWavesState extends State<_VoiceWaves>
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _WavesPainter(List.of(_bars), inner: widget.inner),
-  );
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _WavesPainter(List.of(_bars), inner: widget.inner));
 }
 
 class _WavesPainter extends CustomPainter {
