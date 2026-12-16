@@ -42,6 +42,8 @@ class MainShellScreen extends ConsumerWidget {
     final selectedIndex = _calculateSelectedIndex(context);
     final unreadCount = ref.watch(notificationsProvider).unreadCount;
     final profilePhotoUrl = ref.watch(profileProvider.select((s) => s.photoUrl));
+    // KM 360's chat gets the whole height (it has its own Back button).
+    final fullScreen = GoRouterState.of(context).uri.path.startsWith('/ai-assistant');
 
     return PopScope(
       canPop: selectedIndex == 0,
@@ -54,7 +56,7 @@ class MainShellScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: child,
-        bottomNavigationBar: Container(
+        bottomNavigationBar: fullScreen ? null : Container(
           decoration: BoxDecoration(
             color: Colors.white,
             boxShadow: [

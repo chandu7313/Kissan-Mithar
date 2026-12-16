@@ -376,7 +376,7 @@ void main() {
     expect(n.state.state, AIAssistantState.error);
   });
 
-  test('voice: the recording is transcribed, sent as the farmer said it, and KM 360 listens again', () async {
+  test('voice: the recording is transcribed, sent as the farmer said it, and the mic stays off after the answer', () async {
     final rec = FakeRecorder(next: voice);
     final orch = FakeOrchestrator(
       [const AIReply(reply: 'ಎರಡು ದಿನಕ್ಕೊಮ್ಮೆ ನೀರು ಕೊಡಿ.', languageCode: 'kn')],
@@ -391,22 +391,8 @@ void main() {
     expect(orch.calls.single['text'], 'ಮೆಣಸಿನಕಾಯಿಗೆ ಯಾವಾಗ ನೀರು ಕೊಡಬೇಕು');
     expect(orch.calls.single['lang'], 'kn', reason: 'a Kannada speaker is answered in Kannada even with the app in Telugu');
     expect(orch.spoken.last['lang'], 'kn');
-    expect(rec.starts, 2, reason: 'after answering a spoken question KM 360 listens again, like a phone call');
-    expect(n.state.state, AIAssistantState.listening);
-  });
-
-  test('voice: when the farmer stays quiet after the answer, the conversation rests', () async {
-    final rec = FakeRecorder(next: voice);
-    final orch = FakeOrchestrator([const AIReply(reply: 'ok')], heard: [const Transcript('hello there friend', languageCode: 'en')]);
-    final n = await build(orch, rec: rec);
-    await n.startListening();
-    await n.stopListening();
-    await settle();
-    expect(n.state.state, AIAssistantState.listening);
-    await n.stopListening(); // auto-stop with no speech
+    expect(rec.starts, 1, reason: 'KM 360 does not start listening by itself after it answers');
     expect(n.state.state, AIAssistantState.readyToListen);
-    expect(n.state.messages.where((m) => m.isNotice), isEmpty, reason: 'no "could not hear you" nag after a natural pause');
-    expect(rec.starts, 2);
   });
 
   test('voice: the phone hears the words as they are spoken and KM 360 answers without uploading the audio', () async {
@@ -429,7 +415,8 @@ void main() {
     expect(orch.transcribed, isEmpty);
     expect(orch.calls.single['text'], 'మిరపకు ఎప్పుడు నీళ్ళు పెట్టాలి');
     expect(n.state.messages.firstWhere((m) => m.isUser).byVoice, isTrue);
-    expect(live.locales.length, 2, reason: 'after answering a spoken question KM 360 listens again');
+    expect(live.locales.length, 1, reason: 'the mic stays off after the answer until the farmer taps it');
+    expect(n.state.state, AIAssistantState.readyToListen);
   });
 
   test('voice: tapping stop sends the words heard so far', () async {
@@ -609,12 +596,12 @@ void main() {
     expect(find.text('పత్తికి ఏ ఎరువు వేయాలి'), findsOneWidget);
 
     recorder.autoStop!(); // the farmer paused
-    // KM 360 answers, then listens again (ripples), so wait a moment instead of for stillness.
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(orch.transcribed, isEmpty, reason: 'no upload and server transcription: the words were already heard');
     expect(orch.calls.single['text'], 'పత్తికి ఏ ఎరువు వేయాలి');
-    await tester.pump(const Duration(seconds: 1));
+    expect(recorder.starts, 1, reason: 'the mic stays off after the answer');
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    expect(find.byKey(const Key('km360_waves')), findsNothing);
     expect(find.byWidgetPredicate((w) => w is SelectableText && w.data == 'పత్తికి యూరియా వేయండి.'), findsOneWidget);
   });
 

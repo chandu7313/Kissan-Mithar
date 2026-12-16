@@ -767,9 +767,6 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// Server conversation id, so KM 360 remembers earlier answers (e.g. the question before the soil values).
   String? _sessionId;
 
-  /// The farmer is talking (not typing): after KM 360 answers, it listens again, like a phone call.
-  bool _conversationByVoice = false;
-
   /// Bumped whenever the farmer interrupts, so a reply voice that arrives late is not played.
   int _speechTurn = 0;
 
@@ -800,7 +797,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _addMessage(
       AIMessage(text: greeting, isUser: false, timestamp: DateTime.now()),
     );
-    await _say(greeting, currentLanguage, listenAfter: false);
+    await _say(greeting, currentLanguage);
   }
 
   void updateLanguage(AppLanguage lang) {
@@ -815,17 +812,13 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   // ---------------------------------------------------------------- speaking
 
-  bool _listenAfterSpeaking = false;
-
   /// Speaks [text] in KM 360's natural voice (from the server), sentence by sentence so the farmer
   /// hears the start sooner; the phone's own voice says whatever the natural voice could not.
   Future<void> _say(
     String text,
-    AppLanguage lang, {
-    required bool listenAfter,
-  }) async {
+    AppLanguage lang,
+  ) async {
     final turn = ++_speechTurn;
-    _listenAfterSpeaking = listenAfter;
     state = state.copyWith(state: AIAssistantState.aiSpeaking);
     final pieces = speechChunks(text);
     // Every piece is asked for at once: while one plays, the next is being voiced.
@@ -865,16 +858,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
 
   void _afterSpeaking() {
     if (!mounted || state.state != AIAssistantState.aiSpeaking) return;
+    // The mic stays off until the farmer taps it.
     state = state.copyWith(state: AIAssistantState.readyToListen);
-    if (_listenAfterSpeaking && _conversationByVoice) {
-      _listenAfterSpeaking = false;
-      startListening(auto: true);
-    }
   }
 
   Future<void> _stopVoice() async {
     _speechTurn++;
-    _listenAfterSpeaking = false;
     await _player.stop();
     await _ttsProvider.stop();
   }
@@ -882,13 +871,11 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// Says one of KM 360's earlier replies again (the farmer tapped "Hear again").
   Future<void> sayAgain(String text) async {
     if (_busy || text.trim().isEmpty) return;
-    _conversationByVoice = false;
     await _stopVoice();
-    await _say(text, _talkLanguage, listenAfter: false);
+    await _say(text, _talkLanguage);
   }
 
   void stopSpeaking() async {
-    _conversationByVoice = false;
     await _stopVoice();
     await _live?.cancel();
     await _recorder.cancel();
@@ -896,8 +883,6 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   }
 
   // ---------------------------------------------------------------- listening
-
-  bool _autoListen = false;
 
   /// What the phone's speech recognition has heard so far in this turn.
   String _heard = '';
@@ -909,9 +894,8 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   /// the server when the phone could not make out the words).
   bool _recordingOn = false;
 
-  /// Starts hearing the farmer. [auto] is the re-listen after KM 360 answered a spoken question;
-  /// if the farmer stays quiet then, the conversation simply rests.
-  Future<void> startListening({bool auto = false}) async {
+  /// Starts hearing the farmer (they tapped the mic).
+  Future<void> startListening() async {
     if (state.state == AIAssistantState.processing ||
         state.state == AIAssistantState.understanding)
       return;
@@ -944,12 +928,10 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     }
     if (!mounted) return;
     if (_liveEnded == null && !_recordingOn) {
-      _conversationByVoice = false;
       _notice('voiceUnavailable');
       state = state.copyWith(state: AIAssistantState.readyToListen);
       return;
     }
-    _autoListen = auto;
     state = state.copyWith(
       state: AIAssistantState.listening,
       partialTranscript: _heard.isEmpty ? null : _heard,
@@ -1003,19 +985,12 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     if (!mounted) return;
 
     if (_heard.isNotEmpty) {
-      _conversationByVoice = true;
       await _send(_heard, byVoice: true);
       return;
     }
     if (audio == null) {
-      if (_autoListen) {
-        // Nobody spoke after the answer: stop listening quietly.
-        _conversationByVoice = false;
-        state = state.copyWith(state: AIAssistantState.readyToListen);
-      } else {
-        _notice('notHeard');
-        state = state.copyWith(state: AIAssistantState.readyToListen);
-      }
+      _notice('notHeard');
+      state = state.copyWith(state: AIAssistantState.readyToListen);
       return;
     }
 
@@ -1032,11 +1007,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       }
       if (transcript.languageCode != null)
         _talkLanguage = AppLanguage.fromCode(transcript.languageCode!);
-      _conversationByVoice = true;
       await _send(transcript.text, byVoice: true);
     } catch (_) {
       if (!mounted) return;
-      _conversationByVoice = false;
       _notice('voiceFailed');
       state = state.copyWith(state: AIAssistantState.readyToListen);
     }
@@ -1050,7 +1023,6 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     var message = text.trim();
     if (message.isEmpty && photo == null) return;
     if (message.isEmpty) message = aiText('photoMessage', _talkLanguage);
-    _conversationByVoice = false;
     await _stopVoice();
     await _send(message, photo: photo);
   }
@@ -1119,10 +1091,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
           ),
         );
       }
-      await _say(reply.reply, _talkLanguage, listenAfter: true);
+      await _say(reply.reply, _talkLanguage);
     } catch (_) {
       if (!mounted) return;
-      _conversationByVoice = false;
       _notice('offline');
       state = state.copyWith(state: AIAssistantState.error);
     }
@@ -1194,7 +1165,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
       _addMessage(
         AIMessage(text: said, isUser: false, timestamp: DateTime.now()),
       );
-      await _say(said, _talkLanguage, listenAfter: false);
+      await _say(said, _talkLanguage);
     } catch (e) {
       if (!mounted) return;
       _setStatus(id, ActionStatus.failed);
@@ -1208,7 +1179,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
           timestamp: DateTime.now(),
         ),
       );
-      await _say(said, _talkLanguage, listenAfter: false);
+      await _say(said, _talkLanguage);
     }
   }
 
@@ -1221,7 +1192,7 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
     _addMessage(
       AIMessage(text: said, isUser: false, timestamp: DateTime.now()),
     );
-    await _say(said, _talkLanguage, listenAfter: true);
+    await _say(said, _talkLanguage);
   }
 
   static bool _isSignInError(Object e) {

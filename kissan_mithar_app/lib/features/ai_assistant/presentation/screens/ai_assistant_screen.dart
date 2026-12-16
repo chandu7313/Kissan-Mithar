@@ -365,7 +365,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
         state == AIAssistantState.understanding;
     final notifier = ref.read(aiAssistantProvider.notifier);
     return AppBar(
-      toolbarHeight: 72,
+      toolbarHeight: 62,
       elevation: 0,
       scrolledUnderElevation: 0,
       backgroundColor: Colors.white,
@@ -387,14 +387,14 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
           Stack(
             clipBehavior: Clip.none,
             children: [
-              _face(50, live: speaking),
+              _face(42, live: speaking),
               Positioned(
                 right: 1,
                 bottom: 1,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
-                  width: 13,
-                  height: 13,
+                  width: 12,
+                  height: 12,
                   decoration: BoxDecoration(
                     color: dot,
                     shape: BoxShape.circle,
@@ -416,7 +416,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                     Text(
                       'KM 360',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 18.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.3,
                         color: AppColors.textPrimary,
@@ -1409,27 +1409,17 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   }) {
     final hearing = isListening || understanding;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
+            // Only while listening: the rest of the time the chat gets the room.
             child: hearing
                 ? _hearingCard(lang, heard: heard, isListening: isListening)
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      aiText(isProcessing ? 'statusThinking' : 'statusIdle', lang),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
+                : const SizedBox(width: double.infinity),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1438,17 +1428,17 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
                 key: const Key('km360_photo'),
                 tooltip: aiText('lblPhoto', lang),
                 icon: Icons.photo_camera_rounded,
-                size: 54,
+                size: 50,
                 onPressed: isProcessing || isListening ? null : _pickPhoto,
               ),
-              const SizedBox(width: 34),
+              const SizedBox(width: 30),
               _bigMic(isListening: isListening, isProcessing: isProcessing),
-              const SizedBox(width: 34),
+              const SizedBox(width: 30),
               _roundButton(
                 key: const Key('km360_keyboard'),
                 tooltip: aiText('lblType', lang),
                 icon: Icons.keyboard_rounded,
-                size: 54,
+                size: 50,
                 onPressed: isListening ? null : _openKeyboard,
               ),
             ],
@@ -1468,8 +1458,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     return Container(
       key: const Key('km360_hearing'),
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -1528,8 +1518,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     const red = Color(0xFFE53935);
     final on = !isProcessing;
     return SizedBox(
-      width: 96,
-      height: 96,
+      width: 84,
+      height: 84,
       child: AnimatedBuilder(
         animation: _pulse,
         builder: (_, child) {
@@ -1540,8 +1530,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
               if (isListening)
                 for (final q in [p, (p + 0.5) % 1])
                   Container(
-                    width: 72 + 24 * q,
-                    height: 72 + 24 * q,
+                    width: 64 + 20 * q,
+                    height: 64 + 20 * q,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: red.withValues(alpha: 0.2 * (1 - q)),
@@ -1553,8 +1543,8 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          width: 74,
-          height: 74,
+          width: 66,
+          height: 66,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: on && !isListening ? _brand : null,
@@ -1581,7 +1571,7 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
             onPressed: on ? () => _toggleMic(isListening) : null,
             icon: Icon(
               isListening ? Icons.stop_rounded : Icons.mic_rounded,
-              size: 36,
+              size: 32,
               color: on ? Colors.white : Colors.white70,
             ),
           ),
