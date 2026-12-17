@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { familyOf, INTENTS, isFollowUp, SEASONS, SlotsSchema, STAGES, TurnUnderstanding, Slots } from './intents.js';
+import { familyOf, INTENTS, isFollowUp, SEASONS, SlotsSchema, STAGES, TurnUnderstanding, Slots, word } from './intents.js';
 
 /**
  * What KM 360 remembers within one conversation, so the farmer is not asked the same thing twice:
@@ -9,7 +9,7 @@ import { familyOf, INTENTS, isFollowUp, SEASONS, SlotsSchema, STAGES, TurnUnders
  * Kept in ConversationSession.metadata for a logged-in farmer's own conversation. A guest has no
  * stored conversation: the app sends the state back with the next message and nothing is saved.
  */
-const name = z.string().trim().min(1).max(60).regex(/^[\p{L}\p{M}\p{N} .,'()/-]+$/u);
+const name = word(60);
 const opt = <T extends z.ZodTypeAny>(schema: T) => schema.optional().catch(undefined);
 
 export const ConversationStateSchema = z.object({

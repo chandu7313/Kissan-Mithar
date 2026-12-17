@@ -62,9 +62,18 @@ export const STAGES = [
 ] as const;
 export const SEASONS = ['kharif', 'rabi', 'summer'] as const;
 
+/** What models write when they mean "not given"; such a value is dropped, never kept as a name. */
+const PLACEHOLDER = /^(null|none|nil|undefined|unknown|not given|not specified|n\/?a|-)$/i;
+
 /** A short name or word: letters, marks, digits, spaces and a few separators. No markup or long text. */
-const word = (max: number) =>
-  z.string().trim().min(1).max(max).regex(/^[\p{L}\p{M}\p{N} .,'()/-]+$/u);
+export const word = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[\p{L}\p{M}\p{N} .,'()/-]+$/u)
+    .refine((s) => !PLACEHOLDER.test(s));
 
 /** Optional field that is dropped (not the whole result) when the model gets it wrong. */
 const opt = <T extends z.ZodTypeAny>(schema: T) => schema.optional().catch(undefined);

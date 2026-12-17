@@ -28,8 +28,9 @@ Fields:
 - intent, one of:
 ${INTENTS.map((i) => `  ${i}: ${INTENT_MEANINGS[i]}`).join('\n')}
 - crop: the crop being talked about now, in English (Cotton, Paddy, Chilli, Maize, Groundnut...). Keep the state's crop unless the farmer names another.
-- stage: crop stage if said or clear (${STAGES.join(', ')}). season: ${SEASONS.join(', ')} (vanakalam/kharif, yasangi/rabi).
+- stage: only if the farmer said it, now or earlier (${STAGES.join(', ')}). season: only if said (${SEASONS.join(', ')}; vanakalam/kharif, yasangi/rabi). Never guess a stage or season: "tell me about my cotton" has no stage.
 - village, district: only if the farmer names a place.
+- Leave out any field that was not said. Never write "null", "unknown" or similar.
 - slots: only values the farmer actually said. Never guess. Turn "tomorrow" or "next Monday" into a YYYY-MM-DD date using today's date.
 - missing: slots the request still needs that nobody has given (labour: workType, date, teamSize; machinery: machineType, date; selling: commodity, quantity, unit).
 - confidence: 0 to 1.`;
