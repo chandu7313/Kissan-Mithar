@@ -149,6 +149,10 @@ async function main() {
   const isMp3 = (b: Buffer) => b.length > 100 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
   assert(!first.cached && fakeTts.calls === 1 && first.mimeType === 'audio/mpeg' && isMp3(first.audio), 'first time: voiced once, MP3', { calls: fakeTts.calls, head: first.audio.subarray(0, 2) });
   assert(first.audio.length < 0.8 * 48000 / 4, 'MP3 is far smaller than the raw audio', first.audio.length);
+  assert(voice.mp3SampleRate(first.audio) === 24000, 'MP3 keeps the 24 kHz of the voice (no silent resampling)', voice.mp3SampleRate(first.audio));
+  threw = false;
+  try { await voice.encodeMp3(tone(300), 24000, 32); } catch { threw = true; }
+  assert(threw, 'an encoding LAME would resample (24 kHz at 32 kbit/s) is refused, not saved silent');
   const again = await service.say('మీ  పేరు రాములు గారేనా? ', 'te');
   assert(again.cached && fakeTts.calls === 1 && again.key === first.key && again.audio.equals(first.audio), 'same words again: from the store, no voice call');
   fakeTts.delayMs = 30;

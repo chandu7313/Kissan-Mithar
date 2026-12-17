@@ -58,8 +58,23 @@ export function wavToPcm(wav: Buffer): { pcm: Buffer; sampleRate: number } {
   throw new Error('WAV has no audio data');
 }
 
-/** 16-bit mono PCM to MP3 at about 32 kbit/s: a spoken sentence is a few kilobytes. */
-export async function encodeMp3(pcm: Buffer, sampleRate: number, kbps = 32): Promise<Buffer> {
+/**
+ * How clips are encoded; part of every clip key, so changing it makes every clip again.
+ * 40 kbit/s keeps Gemini's 24 kHz: at 32 kbit/s LAME resamples to 22.05 kHz, and the JS
+ * port's resampler turns everything after the first frame into silence.
+ */
+export const MP3_FORMAT = 'mp3-mono-40k';
+const MP3_KBPS = 40;
+
+/** Sample rate in the first MP3 frame header, or 0 when the buffer does not start with a frame. */
+export function mp3SampleRate(mp3: Buffer): number {
+  if (mp3.length < 4 || mp3[0] !== 0xff || (mp3[1] & 0xe0) !== 0xe0) return 0;
+  const rates: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+  return rates[(mp3[1] >> 3) & 3]?.[(mp3[2] >> 2) & 3] ?? 0;
+}
+
+/** 16-bit mono PCM to MP3 (about 5 KB a second). Refuses output LAME resampled (it would be silent). */
+export async function encodeMp3(pcm: Buffer, sampleRate: number, kbps = MP3_KBPS): Promise<Buffer> {
   // ESM-only package; loaded when first needed.
   const { Mp3Encoder } = await import('@breezystack/lamejs');
   const samples = new Int16Array(Math.floor(pcm.length / 2));
@@ -72,7 +87,10 @@ export async function encodeMp3(pcm: Buffer, sampleRate: number, kbps = 32): Pro
   }
   const tail = encoder.flush();
   if (tail.length) parts.push(Buffer.from(tail));
-  return Buffer.concat(parts);
+  const mp3 = Buffer.concat(parts);
+  const outRate = mp3SampleRate(mp3);
+  if (outRate !== sampleRate) throw new Error(`MP3 encoder changed the sample rate (${sampleRate} -> ${outRate} Hz); its resampled audio is silent`);
+  return mp3;
 }
 
 /** Gemini's voice (the same models and voice as KM 360), with the guide's slower style. */
@@ -175,9 +193,9 @@ export class VoiceService {
     return this.deps.store.name;
   }
 
-  /** The clip's key: the same words, language, voice and style always give the same key. */
+  /** The clip's key: the same words, language, voice, style and encoding always give the same key. */
   keyFor(text: string, lang: VoiceLang): string {
-    const parts = [this.deps.version ?? VOICE_VERSION, this.deps.voice, this.deps.style ?? GUIDE_VOICE_STYLE, lang, text];
+    const parts = [this.deps.version ?? VOICE_VERSION, this.deps.voice, this.deps.style ?? GUIDE_VOICE_STYLE, MP3_FORMAT, lang, text];
     return `${this.deps.version ?? VOICE_VERSION}/${lang}/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 40)}`;
   }
 
