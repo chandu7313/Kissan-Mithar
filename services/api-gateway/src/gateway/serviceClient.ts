@@ -101,9 +101,12 @@ export class ServiceHttpClient {
         clearTimeout(timer);
 
         const contentType = response.headers.get('content-type') || '';
+        // Audio, images and other binary bodies stay bytes: reading them as text corrupts them.
         const parsedData = contentType.includes('application/json')
           ? await response.json().catch(() => null)
-          : await response.text().catch(() => null);
+          : isBinaryContentType(contentType)
+            ? Buffer.from(await response.arrayBuffer())
+            : await response.text().catch(() => null);
 
         if (isTransientStatus(response.status) && attempt < maxAttempts) {
           await sleep(attempt * 150);
@@ -146,4 +149,10 @@ export class ServiceHttpClient {
       isTimeout ? 504 : 502
     );
   }
+}
+
+/** Content types whose bodies must be passed on as raw bytes. */
+export function isBinaryContentType(contentType: string): boolean {
+  const type = contentType.split(';')[0].trim().toLowerCase();
+  return /^(audio|image|video)\//.test(type) || type === 'application/octet-stream' || type === 'application/pdf';
 }

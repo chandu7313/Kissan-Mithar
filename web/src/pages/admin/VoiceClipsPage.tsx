@@ -137,8 +137,8 @@ export const VoiceClipsPage: React.FC = () => {
       ) : (
         <div style={{ display: 'grid', gap: '0.6rem' }}>
           {shown.map((clip) => (
-            <Card key={clip.id}>
-              <div className="ui-row" style={{ gap: '0.9rem', alignItems: 'flex-start' }}>
+            <Card key={clip.id} padded>
+              <div className="ui-row" style={{ gap: '1rem', alignItems: 'center' }}>
                 <Button
                   variant={playing === clip.sha256 ? 'primary' : 'soft'}
                   icon={playing === clip.sha256 ? Pause : Play}
@@ -148,7 +148,7 @@ export const VoiceClipsPage: React.FC = () => {
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '1.05rem', lineHeight: 1.5 }}>{clip.text}</div>
-                  <div className="ui-row" style={{ gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.35rem', fontSize: '0.8rem', opacity: 0.75 }}>
+                  <div className="ui-row" style={{ gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.5rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     <Badge tone={STATUS[clip.approval].tone} dot>
                       {STATUS[clip.approval].label}
                     </Badge>
@@ -172,12 +172,13 @@ export const VoiceClipsPage: React.FC = () => {
                   )}
                 </div>
                 {fixing !== clip.id && (
-                  <div className="ui-row" style={{ gap: '0.4rem' }}>
-                    <Button variant="primary" icon={Check} loading={busy === clip.id} disabled={clip.approval === 'approved'} onClick={() => void decide(clip, 'approved')}>
+                  <div className="ui-row" style={{ gap: '0.4rem', flexShrink: 0 }}>
+                    <Button variant="primary" size="sm" icon={Check} loading={busy === clip.id} disabled={clip.approval === 'approved'} onClick={() => void decide(clip, 'approved')}>
                       OK
                     </Button>
                     <Button
                       variant="secondary"
+                      size="sm"
                       icon={Wrench}
                       onClick={() => {
                         setFixing(clip.id);
