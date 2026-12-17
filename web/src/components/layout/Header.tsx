@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, ExternalLink, HardHat, KeyRound, Leaf, LogOut, Menu, Search, Sprout, TreeDeciduous, User, Bug } from 'lucide-react';
+import { Bell, ExternalLink, HardHat, KeyRound, Leaf, LogOut, Menu, PhoneCall, Search, Sprout, TreeDeciduous, User, Bug } from 'lucide-react';
 import { UserSession } from '../../types/index.js';
 import { AdminApi, SystemHealthData } from '../../api/admin.api.js';
 import { AnalyticsApi, ExecutiveSummary } from '../../api/analytics.api.js';
@@ -26,6 +26,7 @@ const EVENT_META: Record<string, { icon: typeof Bell; color: string; soft: strin
   FERTILIZER_GUIDE: { icon: Leaf, color: '#0d9488', soft: '#e0f5f2', tab: 'services' },
   DISEASE_HELP: { icon: Bug, color: '#be123c', soft: '#fde8ec', tab: 'services' },
   LABOUR_REQUEST: { icon: HardHat, color: '#b45309', soft: '#fff3d6', tab: 'labour' },
+  CONSULTATION: { icon: PhoneCall, color: '#7c3aed', soft: '#f1eafe', tab: 'consultations' },
 };
 
 const readSeen = () => {

@@ -1,6 +1,22 @@
 import { ENV_TABLES, prisma } from '../config/db.js';
 import { requestDataEnvironment } from '../middleware/dataView.js';
 
+/** Statuses that mean a service request or consultation is finished. CANCELLED is neither finished nor active. */
+const FINISHED = new Set(['COMPLETED', 'PLAN_READY', 'DIAGNOSED']);
+
+/** Active and completed counts across service types: every status that is neither finished nor cancelled is active. */
+export const activeAndCompleted = (breakdowns: Array<{ byStatus: Record<string, number> }>) => {
+  let active = 0;
+  let completed = 0;
+  for (const { byStatus } of breakdowns) {
+    for (const [status, n] of Object.entries(byStatus)) {
+      if (FINISHED.has(status)) completed += n;
+      else if (status !== 'CANCELLED') active += n;
+    }
+  }
+  return { active, completed };
+};
+
 export class AnalyticsService {
   /**
    * Generates a real-time analytics summary from the database (Backward-compatible)
@@ -182,7 +198,7 @@ export class AnalyticsService {
     ]);
 
     // 5. Recent Operational Stream (Latest 8 items across services)
-    const [recentOrchards, recentFertilizers, recentDiseases, recentLabour] = await Promise.all([
+    const [recentOrchards, recentFertilizers, recentDiseases, recentLabour, recentConsultations] = await Promise.all([
       prisma.orchardRequest.findMany({
         take: 3,
         orderBy: { submittedAt: 'desc' },
@@ -201,6 +217,11 @@ export class AnalyticsService {
       prisma.labourRequest.findMany({
         take: 3,
         orderBy: { submittedAt: 'desc' },
+        include: { farmer: { select: { name: true, phoneNumber: true, village: true } } },
+      }),
+      prisma.consultation.findMany({
+        take: 3,
+        orderBy: { createdAt: 'desc' },
         include: { farmer: { select: { name: true, phoneNumber: true, village: true } } },
       }),
     ]);
@@ -242,28 +263,26 @@ export class AnalyticsService {
         status: l.status,
         timestamp: l.submittedAt,
       })),
+      ...recentConsultations.map((c) => ({
+        id: c.id,
+        service: 'CONSULTATION',
+        serviceName: `Expert consultation (${c.category})`,
+        farmerName: c.farmer.name,
+        village: c.farmer.village || 'N/A',
+        status: c.status,
+        timestamp: c.createdAt,
+      })),
     ]
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
       .slice(0, 10);
 
-    const totalActiveServiceRequests =
-      (orchards.byStatus['SUBMITTED'] || 0) +
-      (orchards.byStatus['UNDER_REVIEW'] || 0) +
-      (fertilizers.byStatus['SUBMITTED'] || 0) +
-      (fertilizers.byStatus['UNDER_REVIEW'] || 0) +
-      (diseases.byStatus['SUBMITTED'] || 0) +
-      (diseases.byStatus['UNDER_REVIEW'] || 0) +
-      (labour.byStatus['SUBMITTED'] || 0) +
-      (labour.byStatus['UNDER_REVIEW'] || 0);
-
-    const totalCompletedServiceRequests =
-      (orchards.byStatus['COMPLETED'] || 0) +
-      (orchards.byStatus['PLAN_READY'] || 0) +
-      (fertilizers.byStatus['COMPLETED'] || 0) +
-      (fertilizers.byStatus['PLAN_READY'] || 0) +
-      (diseases.byStatus['COMPLETED'] || 0) +
-      (diseases.byStatus['DIAGNOSED'] || 0) +
-      (labour.byStatus['COMPLETED'] || 0);
+    const { active: totalActiveServiceRequests, completed: totalCompletedServiceRequests } = activeAndCompleted([
+      orchards,
+      fertilizers,
+      diseases,
+      labour,
+      consultations,
+    ]);
 
     return {
       timeRange,
