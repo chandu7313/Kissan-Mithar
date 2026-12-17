@@ -114,20 +114,38 @@ async function main() {
       'refresh: same session, current profile returned');
     assert(s1.revokeReason === 'ROTATED' && s1.replacedById, 'refresh: the old token is retired');
 
+    // The reply carrying secondRefresh is "lost": the app retries with the old token.
     r = await call('/refresh', { refreshToken: firstRefresh });
-    assert(r.status === 401 && r.code === 'REFRESH_STALE', 'old token within a minute: REFRESH_STALE (two refreshes raced)', r);
-
-    r = await call('/refresh', { refreshToken: secondRefresh });
     const thirdRefresh: string = r.data?.refreshToken;
-    assert(r.status === 200 && thirdRefresh, 'the newest token still works after a race', r);
+    assert(r.status === 200 && thirdRefresh && thirdRefresh !== secondRefresh,
+      'lost reply: the old token gets a new one (farmer stays logged in)', r);
+    assert(db.authSession.raw({ refreshTokenHash: hashRefreshToken(secondRefresh) })?.revokeReason === 'SUPERSEDED',
+      'lost reply: the never-received token is retired');
+
+    r = await call('/refresh', { refreshToken: thirdRefresh });
+    const fourthRefresh: string = r.data?.refreshToken;
+    assert(r.status === 200 && fourthRefresh, 'the re-issued token works', r);
+
+    r = await call('/refresh', { refreshToken: firstRefresh });
+    assert(r.status === 401 && r.code === 'REFRESH_STALE',
+      'old token whose replacement was already used, within a minute: REFRESH_STALE (race)', r);
 
     s1.revokedAt = new Date(Date.now() - 2 * 60 * 1000);
     r = await call('/refresh', { refreshToken: firstRefresh });
     assert(r.status === 401 && r.code === 'SESSION_REVOKED', 'old token used again later: refused', r);
-    r = await call('/refresh', { refreshToken: thirdRefresh });
+    r = await call('/refresh', { refreshToken: fourthRefresh });
     assert(r.status === 401 && r.code === 'SESSION_REVOKED', '…and the whole session is ended (possible copy)', r);
     assert(db.authSession.rows.some((s) => s.familyId === claims.sid && s.revokeReason === 'REUSE_DETECTED'),
       'reuse recorded as REUSE_DETECTED');
+
+    // A copied token: the thief refreshes first, then the farmer's own (now superseded) token comes back.
+    const copied = await SessionService.start(farmer.id, 'FARMER');
+    const farmersNext = (await SessionService.rotate(copied.refreshToken)).refreshToken;
+    const thiefs = (await SessionService.rotate(copied.refreshToken)).refreshToken;
+    r = await call('/refresh', { refreshToken: farmersNext });
+    assert(r.status === 401 && r.code === 'SESSION_REVOKED', 'superseded token used: refused', r);
+    r = await call('/refresh', { refreshToken: thiefs });
+    assert(r.status === 401 && r.code === 'SESSION_REVOKED', "…and the copy's session is ended too", r);
 
     r = await call('/refresh', { refreshToken: 'not-a-refresh-token' });
     assert(r.status === 401 && r.code === 'SESSION_INVALID', 'unknown token: SESSION_INVALID', r);

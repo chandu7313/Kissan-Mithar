@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS "auth_sessions" (
     "lastUsedAt"       TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expiresAt"        TIMESTAMP(3) NOT NULL,
     "revokedAt"        TIMESTAMP(3),
-    -- ROTATED (replaced by replacedById), LOGOUT, REUSE_DETECTED, ACCOUNT_GONE
+    -- ROTATED (replaced by replacedById), SUPERSEDED (issued but never received), LOGOUT,
+    -- REUSE_DETECTED, ACCOUNT_GONE
     "revokeReason"     TEXT,
     "replacedById"     TEXT,
     CONSTRAINT "auth_sessions_pkey" PRIMARY KEY ("id")

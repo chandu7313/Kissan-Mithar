@@ -3,6 +3,7 @@ import { prisma } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../middleware/errorHandler.js';
+import type { AuthSession as AuthSessionRow } from '@prisma/client';
 
 /**
  * Keeps a farmer logged in on their phone until they log out.
@@ -11,9 +12,13 @@ import { AppError } from '../middleware/errorHandler.js';
  * access token. Each refresh replaces the token with a new one in the same "family" and moves
  * the idle expiry forward, so a farmer who opens the app at least once a year stays logged in.
  *
- * If an already-replaced token comes back later, someone may have copied it: the whole family
- * is revoked. Within REFRESH_GRACE_MS that is treated as two refreshes racing (app resumed twice)
- * and only answered with REFRESH_STALE.
+ * Rural networks drop replies: if a replaced token comes back while the token that replaced it
+ * was never used, the app most likely never received it, so a new one is issued instead (the
+ * unused one is retired as SUPERSEDED).
+ *
+ * If a replaced token comes back after its replacement was used, or a SUPERSEDED token is used,
+ * two holders exist and someone may have copied it: the whole family is revoked. Within
+ * REFRESH_GRACE_MS that is treated as two refreshes racing and only answered with REFRESH_STALE.
  *
  * Errors are 401 with `details.code`: SESSION_INVALID, SESSION_EXPIRED, SESSION_REVOKED, REFRESH_STALE.
  */
@@ -65,7 +70,11 @@ export class SessionService {
 
     if (current.revokedAt) {
       if (current.revokeReason === 'ROTATED') {
+        const reissued = await this.reissueIfReplacementUnused(current, ctx);
+        if (reissued) return reissued;
         if (Date.now() - current.revokedAt.getTime() < REFRESH_GRACE_MS) throw sessionError('REFRESH_STALE');
+      }
+      if (current.revokeReason === 'ROTATED' || current.revokeReason === 'SUPERSEDED') {
         await this.revokeFamily(current.familyId, 'REUSE_DETECTED');
         logger.warn({ userId: current.userId, familyId: current.familyId }, 'Replaced refresh token used again — session revoked');
       }
@@ -75,6 +84,42 @@ export class SessionService {
 
     // Create the replacement first, then retire the current row only if nobody else did.
     // Without a transaction, a failure in between leaves the old token working (safe to retry).
+    const { next, nextToken } = await this.createSuccessor(current, ctx);
+    const retired = await prisma.authSession.updateMany({
+      where: { id: current.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: 'ROTATED', replacedById: next.id, lastUsedAt: new Date() },
+    });
+    if (retired.count !== 1) {
+      await prisma.authSession.delete({ where: { id: next.id } }).catch(() => undefined);
+      throw sessionError('REFRESH_STALE');
+    }
+    return { session: next, refreshToken: nextToken };
+  }
+
+  /**
+   * `current` was already replaced. If its replacement was never used, the app most likely
+   * never got it (the reply was lost): issue a new replacement and retire the unused one.
+   */
+  private static async reissueIfReplacementUnused(current: AuthSessionRow, ctx: SessionContext) {
+    if (!current.replacedById) return null;
+    const replacement = await prisma.authSession.findUnique({ where: { id: current.replacedById } });
+    if (!replacement || replacement.revokedAt || replacement.expiresAt.getTime() <= Date.now()) return null;
+
+    const { next, nextToken } = await this.createSuccessor(current, ctx);
+    const superseded = await prisma.authSession.updateMany({
+      where: { id: replacement.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: 'SUPERSEDED', replacedById: next.id },
+    });
+    if (superseded.count !== 1) {
+      await prisma.authSession.delete({ where: { id: next.id } }).catch(() => undefined);
+      throw sessionError('REFRESH_STALE');
+    }
+    await prisma.authSession.update({ where: { id: current.id }, data: { replacedById: next.id, lastUsedAt: new Date() } });
+    logger.info({ userId: current.userId, familyId: current.familyId }, 'Refresh reply was lost — token re-issued');
+    return { session: next, refreshToken: nextToken };
+  }
+
+  private static async createSuccessor(current: AuthSessionRow, ctx: SessionContext) {
     const nextToken = newRefreshToken();
     const next = await prisma.authSession.create({
       data: {
@@ -88,15 +133,7 @@ export class SessionService {
         expiresAt: idleExpiry(),
       },
     });
-    const retired = await prisma.authSession.updateMany({
-      where: { id: current.id, revokedAt: null },
-      data: { revokedAt: new Date(), revokeReason: 'ROTATED', replacedById: next.id, lastUsedAt: new Date() },
-    });
-    if (retired.count !== 1) {
-      await prisma.authSession.delete({ where: { id: next.id } }).catch(() => undefined);
-      throw sessionError('REFRESH_STALE');
-    }
-    return { session: next, refreshToken: nextToken };
+    return { next, nextToken };
   }
 
   /** Ends the session the refresh token belongs to (all its replacements included). */
