@@ -182,15 +182,15 @@ abstract final class VoicePromptTexts {
     },
     'home.welcome_lead': {
       'en': 'Welcome to Kissan Mithar,',
-      'te': 'కిసాన్ మిత్రకు స్వాగతం,',
-      'hi': 'किसान मित्र में आपका स्वागत है,',
-      'kn': 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ,',
+      'te': 'కిసాన్ మిథార్‌కు స్వాగతం,',
+      'hi': 'किसान मिथार में आपका स्वागत है,',
+      'kn': 'ಕಿಸಾನ್ ಮಿಥಾರ್‌ಗೆ ಸ್ವಾಗತ,',
     },
     'home.welcome': {
       'en': 'Welcome to Kissan Mithar!',
-      'te': 'కిసాన్ మిత్రకు స్వాగతం!',
-      'hi': 'किसान मित्र में आपका स्वागत है!',
-      'kn': 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ!',
+      'te': 'కిసాన్ మిథార్‌కు స్వాగతం!',
+      'hi': 'किसान मिथार में आपका स्वागत है!',
+      'kn': 'ಕಿಸಾನ್ ಮಿಥಾರ್‌ಗೆ ಸ್ವಾಗತ!',
     },
     'home.help': {
       'en': 'If you need any help, tap the microphone button and ask your question.',

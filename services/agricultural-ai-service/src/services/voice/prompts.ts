@@ -225,16 +225,16 @@ export const PROMPTS: Record<string, Texts> = {
   // Home.
   // The personal greeting is this lead-in, then the farmer's name (template home.greeting_name).
   'home.welcome_lead': {
-    te: 'కిసాన్ మిత్రకు స్వాగతం,',
-    hi: 'किसान मित्र में आपका स्वागत है,',
-    kn: 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ,',
+    te: 'కిసాన్ మిథార్‌కు స్వాగతం,',
+    hi: 'किसान मिथार में आपका स्वागत है,',
+    kn: 'ಕಿಸಾನ್ ಮಿಥಾರ್‌ಗೆ ಸ್ವಾಗತ,',
     en: 'Welcome to Kissan Mithar,',
   },
   // Said instead when the name cannot be spoken reliably (the name is shown on screen).
   'home.welcome': {
-    te: 'కిసాన్ మిత్రకు స్వాగతం!',
-    hi: 'किसान मित्र में आपका स्वागत है!',
-    kn: 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ!',
+    te: 'కిసాన్ మిథార్‌కు స్వాగతం!',
+    hi: 'किसान मिथार में आपका स्वागत है!',
+    kn: 'ಕಿಸಾನ್ ಮಿಥಾರ್‌ಗೆ ಸ್ವಾಗತ!',
     en: 'Welcome to Kissan Mithar!',
   },
   'home.help': {
