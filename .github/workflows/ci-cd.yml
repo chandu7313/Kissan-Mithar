@@ -407,7 +407,10 @@ jobs:
         run: |
           FN_NAME="${{ steps.ecr.outputs.fn_name }}"
           NEW_IMG="${{ steps.ecr.outputs.image_tag }}"
-          aws lambda update-function-code --function-name "$FN_NAME" --image-uri "$NEW_IMG" --region "${{ env.AWS_REGION }}"
+          # Print only the update status: the full response includes the function's environment
+          # variables (keys and secrets), and this repository's Actions logs are public.
+          aws lambda update-function-code --function-name "$FN_NAME" --image-uri "$NEW_IMG" --region "${{ env.AWS_REGION }}" \
+            --query "{Function: FunctionName, Status: LastUpdateStatus}" --output text
           aws lambda wait function-updated --function-name "$FN_NAME" --region "${{ env.AWS_REGION }}"
           FN_URL=$(aws lambda get-function-url-config --function-name "$FN_NAME" --region "${{ env.AWS_REGION }}" --query "FunctionUrl" --output text 2>/dev/null || true)
           if [ -n "$FN_URL" ] && [ "$FN_URL" != "None" ]; then
