@@ -119,6 +119,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const String _prefNameKey = 'kissan_auth_name';
   static const String _prefPhotoKey = 'kissan_auth_photo';
   static const String _prefLanguageKey = 'kissan_auth_language';
+  /// The first-run step still to do ('NAME'), kept so the app resumes there even offline.
+  static const String _prefOnboardingKey = 'kissan_onboarding_next';
   /// Written by app builds that logged everyone in as a demo farmer; no longer used.
   static const String _legacyLoggedOutKey = 'kissan_auth_logged_out';
 
@@ -148,6 +150,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await _session.restore();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_legacyLoggedOutKey);
+      languageChosen.value = (prefs.getString(_prefLanguageKey) ?? '').isNotEmpty;
       if (!_session.hasSession) {
         await _clearCachedUser(prefs);
         state = state.copyWith(isAuthenticated: false, isLoading: false);
@@ -169,7 +172,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         languageCode: languageCode,
         token: _session.accessToken,
       );
-      authStatus.value = AuthStatus.signedIn;
+      authStatus.value =
+          prefs.getString(_prefOnboardingKey) == null ? AuthStatus.signedIn : AuthStatus.onboarding;
       debugPrint('[AuthNotifier] Session restored');
 
       // Fetch the latest profile in the background so staff edits show up.
@@ -202,6 +206,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       await prefs.setString(_prefNameKey, newName ?? 'farmer');
       if (newPhoto != null) await prefs.setString(_prefPhotoKey, newPhoto);
+      if (data.containsKey('onboarding')) {
+        final step = onboardingStepOf(data['onboarding']);
+        if (step == null) {
+          await prefs.remove(_prefOnboardingKey);
+          // Finished elsewhere (another phone, or staff filled it in): nothing to resume here.
+          if (authStatus.value == AuthStatus.onboarding) authStatus.value = AuthStatus.signedIn;
+        } else {
+          // Asked at the next app start, never in the middle of what the farmer is doing now.
+          await prefs.setString(_prefOnboardingKey, step);
+        }
+      }
       if (mounted && state.isAuthenticated) {
         state = state.copyWith(
           userName: newName ?? 'farmer',
@@ -243,8 +258,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.setString(_prefPhoneKey, result.phoneNumber);
     await prefs.setString(_prefNameKey, result.name);
     await prefs.setString(_prefLanguageKey, state.languageCode ?? 'en');
+    languageChosen.value = true;
     if (result.photoUrl != null) {
       await prefs.setString(_prefPhotoKey, result.photoUrl!);
+    }
+    final step = result.onboardingStep;
+    if (step == null) {
+      await prefs.remove(_prefOnboardingKey);
+    } else {
+      await prefs.setString(_prefOnboardingKey, step);
     }
 
     state = state.copyWith(
@@ -256,7 +278,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       photoUrl: result.photoUrl,
       token: result.token,
     );
-    authStatus.value = AuthStatus.signedIn;
+    authStatus.value = step == null ? AuthStatus.signedIn : AuthStatus.onboarding;
 
     NotificationService().registerDeviceToken(
       userId: result.userId,
@@ -295,11 +317,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final userId = state.userId;
     final refreshToken = _session.refreshToken;
     await _session.end(SessionEndReason.loggedOut);
+    // The language stays: logging in again starts at the mobile number, in that language.
     await _forgetUser();
-    try {
-      // As before: the next person to use this phone chooses the language again.
-      await (await SharedPreferences.getInstance()).remove(_prefLanguageKey);
-    } catch (_) {}
     debugPrint('[AuthNotifier] Logged out');
     unawaited(_authService.logout(userId: userId, refreshToken: refreshToken));
   }
@@ -318,6 +337,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove(_prefPhoneKey);
     await prefs.remove(_prefNameKey);
     await prefs.remove(_prefPhotoKey);
+    await prefs.remove(_prefOnboardingKey);
+  }
+
+  /// The farmer confirmed their name (saved on the server): onboarding is done on this phone.
+  Future<void> nameConfirmed(String name) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefNameKey, name);
+      await prefs.remove(_prefOnboardingKey);
+    } catch (_) {}
+    if (mounted) state = state.copyWith(userName: name);
+    if (authStatus.value == AuthStatus.onboarding) authStatus.value = AuthStatus.signedIn;
   }
 
   @override

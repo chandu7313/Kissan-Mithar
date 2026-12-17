@@ -1057,4 +1057,63 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get tooManyTriesWait =>
       'ತುಂಬಾ ಪ್ರಯತ್ನಗಳಾಗಿವೆ. ದಯವಿಟ್ಟು 10 ನಿಮಿಷ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get splashTagline => 'ನಿಮ್ಮ ಕೃಷಿ ಸಂಗಾತಿ';
+
+  @override
+  String get voiceListenAgain => 'ಮತ್ತೆ ಕೇಳಿ';
+
+  @override
+  String get voiceTurnOff => 'ಧ್ವನಿ ಆಫ್ ಮಾಡಿ';
+
+  @override
+  String get voiceTurnOn => 'ಧ್ವನಿ ಆನ್ ಮಾಡಿ';
+
+  @override
+  String get nameTapMic => 'ಮೈಕ್ ಒತ್ತಿ ನಿಮ್ಮ ಹೆಸರು ಹೇಳಿ';
+
+  @override
+  String get nameListening => 'ಕೇಳುತ್ತಿದ್ದೇವೆ… ನಿಮ್ಮ ಹೆಸರು ಹೇಳಿ';
+
+  @override
+  String get nameStop => 'ನಿಲ್ಲಿಸಿ';
+
+  @override
+  String get nameUnderstanding => 'ನಿಮ್ಮ ಹೆಸರನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇವೆ…';
+
+  @override
+  String get nameYes => 'ಹೌದು';
+
+  @override
+  String get nameSayAgain => 'ಮತ್ತೆ ಹೇಳಿ';
+
+  @override
+  String get nameTypeInstead => 'ಹೆಸರು ಟೈಪ್ ಮಾಡಿ';
+
+  @override
+  String get nameSpeakInstead => 'ಹೆಸರನ್ನು ಹೇಳಿ';
+
+  @override
+  String get nameFieldHint => 'ನಿಮ್ಮ ಹೆಸರು';
+
+  @override
+  String get nameInvalid => 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ಅಕ್ಷರಗಳಲ್ಲಿ ಬರೆಯಿರಿ.';
+
+  @override
+  String get nameSaving => 'ಉಳಿಸಲಾಗುತ್ತಿದೆ…';
+
+  @override
+  String get nameSaveFailed =>
+      'ನಿಮ್ಮ ಹೆಸರನ್ನು ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get micBlocked =>
+      'ಈ ಆ್ಯಪ್‌ಗೆ ಮೈಕ್ ಅನುಮತಿ ಇಲ್ಲ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಅನುಮತಿ ನೀಡಿ, ಅಥವಾ ನಿಮ್ಮ ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ.';
+
+  @override
+  String get openSettings => 'ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆಯಿರಿ';
+
+  @override
+  String get somethingWentWrong => 'ಏನೋ ತಪ್ಪಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 }

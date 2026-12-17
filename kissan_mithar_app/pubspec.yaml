@@ -73,6 +73,8 @@ flutter:
     - assets/images/
     - assets/fruits/
     - assets/fonts/
+    # Voice guide clips (made by services/agricultural-ai-service: npm run voice:build).
+    - assets/voice/
 
   fonts:
     - family: NotoSansDevanagari

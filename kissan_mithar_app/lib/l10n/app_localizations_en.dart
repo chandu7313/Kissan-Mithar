@@ -1046,4 +1046,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tooManyTriesWait =>
       'Too many tries. Please wait 10 minutes and try again.';
+
+  @override
+  String get splashTagline => 'Your Farming Companion';
+
+  @override
+  String get voiceListenAgain => 'Listen again';
+
+  @override
+  String get voiceTurnOff => 'Turn voice off';
+
+  @override
+  String get voiceTurnOn => 'Turn voice on';
+
+  @override
+  String get nameTapMic => 'Tap the microphone and say your name';
+
+  @override
+  String get nameListening => 'Listening… say your name';
+
+  @override
+  String get nameStop => 'Stop';
+
+  @override
+  String get nameUnderstanding => 'Understanding your name…';
+
+  @override
+  String get nameYes => 'Yes';
+
+  @override
+  String get nameSayAgain => 'Say again';
+
+  @override
+  String get nameTypeInstead => 'Type my name';
+
+  @override
+  String get nameSpeakInstead => 'Say my name instead';
+
+  @override
+  String get nameFieldHint => 'Your name';
+
+  @override
+  String get nameInvalid => 'Please write your name in letters.';
+
+  @override
+  String get nameSaving => 'Saving…';
+
+  @override
+  String get nameSaveFailed => 'We could not save your name. Please try again.';
+
+  @override
+  String get micBlocked =>
+      'The microphone is turned off for this app. Allow it in Settings, or type your name.';
+
+  @override
+  String get openSettings => 'Open Settings';
+
+  @override
+  String get somethingWentWrong => 'Something went wrong. Please try again.';
 }

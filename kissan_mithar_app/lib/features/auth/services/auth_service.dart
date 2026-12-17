@@ -11,6 +11,9 @@ class AuthResult {
   final String? photoUrl;
   final String role;
 
+  /// The first-run step the farmer still has to do (e.g. 'NAME'), or null when there is none.
+  final String? onboardingStep;
+
   const AuthResult({
     required this.token,
     required this.userId,
@@ -18,6 +21,7 @@ class AuthResult {
     required this.name,
     this.photoUrl,
     required this.role,
+    this.onboardingStep,
   });
 
   factory AuthResult.fromJson(Map<String, dynamic> json) {
@@ -29,8 +33,17 @@ class AuthResult {
       name: user['name'] as String? ?? 'Farmer',
       photoUrl: user['photoUrl'] as String?,
       role: user['role'] as String? ?? 'FARMER',
+      onboardingStep: onboardingStepOf(json['onboarding']),
     );
   }
+}
+
+/// The next first-run step in the server's onboarding status, or null when it is complete
+/// (or the server does not report one, as before this step existed).
+String? onboardingStepOf(Object? onboarding) {
+  if (onboarding is! Map || onboarding['completed'] == true) return null;
+  final step = onboarding['nextStep'];
+  return step is String && step.isNotEmpty ? step : null;
 }
 
 /// An SMS code is on its way.

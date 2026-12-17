@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_language.dart';
+import '../../../../core/session/auth_status.dart';
+import '../../../../core/voice/voice_bar.dart';
+import '../../../../core/voice/voice_guide.dart';
 import '../../../../shared/widgets/farmer_app_bar.dart';
 import '../../../../shared/widgets/large_button.dart';
 import '../../providers/auth_provider.dart';
@@ -35,11 +39,55 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
   Timer? _timer;
   bool _isVerifying = false;
   bool _isResending = false;
+  late final VoiceGuide _guide;
+
+  static const int _codeLength = 6;
 
   @override
   void initState() {
     super.initState();
+    _guide = ref.read(voiceGuideProvider);
     _startTimer(widget.resendAfterSeconds);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _say('otp.prompt');
+    });
+  }
+
+  void _say(String? prompt) {
+    if (prompt == null) return;
+    _guide.say([VoiceLine.prompt(prompt, ref.read(languageNotifierProvider).code)], owner: this);
+  }
+
+  /// Digits typed into box [index]. A whole code at once (filled in from the SMS, or pasted)
+  /// is spread over the boxes and checked straight away.
+  void _onDigits(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length >= _codeLength) {
+      for (var i = 0; i < _codeLength; i++) {
+        _controllers[i].text = digits[i];
+      }
+      FocusScope.of(context).unfocus();
+      setState(() {});
+      if (!_isVerifying) _onVerify();
+      return;
+    }
+    if (digits.length > 1) {
+      var i = index;
+      for (final digit in digits.split('')) {
+        if (i >= _codeLength) break;
+        _controllers[i].text = digit;
+        i++;
+      }
+      _focusNodes[i.clamp(0, _codeLength - 1)].requestFocus();
+      setState(() {});
+      return;
+    }
+    if (digits.isNotEmpty && index < _codeLength - 1) {
+      _focusNodes[index + 1].requestFocus();
+    } else if (digits.isEmpty && index > 0) {
+      _focusNodes[index - 1].requestFocus();
+    }
+    setState(() {});
   }
 
   void _startTimer(int seconds) {
@@ -67,6 +115,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
     if (outcome.ok || outcome.problem == LoginProblem.waitBeforeResend) {
       setState(() => _startTimer(outcome.waitSeconds ?? 30));
     }
+    _say(outcome.ok ? 'otp.resent' : loginProblemPrompt(outcome.problem));
     _clearCode();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -85,6 +134,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
 
   @override
   void dispose() {
+    _guide.stop(owner: this);
     _timer?.cancel();
     for (var c in _controllers) {
       c.dispose();
@@ -108,6 +158,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
     }
 
     setState(() => _isVerifying = true);
+    await _guide.stop(owner: this);
 
     // The server checks the code; on success the farmer stays logged in on this phone.
     final outcome = await ref.read(authProvider.notifier).verifyOtpAndLogin(
@@ -119,9 +170,11 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
     setState(() => _isVerifying = false);
 
     if (outcome.ok) {
-      context.go('/notification-permission');
+      // A new account first gives its name; a farmer coming back goes on.
+      context.go(authStatus.value == AuthStatus.onboarding ? onboardingStart : '/notification-permission');
       return;
     }
+    _say(loginProblemPrompt(outcome.problem));
     if (outcome.problem != LoginProblem.offline) _clearCode();
     // An expired or locked code cannot be fixed by typing: offer a new code at once.
     if (outcome.problem == LoginProblem.codeExpired || outcome.problem == LoginProblem.codeLocked) {
@@ -144,7 +197,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: FarmerAppBar(
-        onBackTap: () => context.pop(),
+        onBackTap: () => context.canPop() ? context.pop() : context.go('/auth/phone'),
         showTractorIcon: true,
         showBrandTitle: true,
         showLanguagePill: true,
@@ -225,10 +278,18 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 20),
 
-                  // 6 OTP Digit Boxes
-                  Row(
+                  VoiceBar(
+                    text: VoiceLine.prompt('otp.prompt', ref.watch(languageNotifierProvider).code).words,
+                    onReplay: () => _guide.replay(owner: this),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // 6 OTP Digit Boxes (the first one takes a code filled in from the SMS)
+                  AutofillGroup(
+                    child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: List.generate(6, (index) {
                       final hasFocus = _focusNodes[index].hasFocus;
@@ -260,9 +321,11 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                           focusNode: _focusNodes[index],
                           textAlign: TextAlign.center,
                           keyboardType: TextInputType.number,
+                          autofillHints: index == 0 ? const [AutofillHints.oneTimeCode] : null,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(1),
+                            // Room for a whole code arriving at once; _onDigits spreads it out.
+                            LengthLimitingTextInputFormatter(_codeLength),
                           ],
                           style: const TextStyle(
                             fontSize: 24,
@@ -273,17 +336,11 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.zero,
                           ),
-                          onChanged: (val) {
-                            if (val.isNotEmpty && index < 5) {
-                              _focusNodes[index + 1].requestFocus();
-                            } else if (val.isEmpty && index > 0) {
-                              _focusNodes[index - 1].requestFocus();
-                            }
-                            setState(() {});
-                          },
+                          onChanged: (val) => _onDigits(index, val),
                         ),
                       );
                     }),
+                  ),
                   ),
 
                   const SizedBox(height: 28),

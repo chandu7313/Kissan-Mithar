@@ -302,6 +302,21 @@ void main() {
       expect(authRedirect(AuthStatus.signedIn, '/auth/phone'), '/home');
       expect(authRedirect(AuthStatus.signedIn, '/home'), isNull);
       expect(authRedirect(AuthStatus.signedIn, '/notification-permission'), isNull);
+      expect(authRedirect(AuthStatus.signedIn, '/onboarding/name'), isNull, reason: 'the step moves on by itself');
+      expect(startLocation(AuthStatus.signedIn, languageChosen: true), '/home');
+    });
+    test('logged out with a language chosen before: straight to the mobile number', () {
+      expect(authRedirect(AuthStatus.signedOut, '/home', languageChosen: true), '/auth/phone');
+      expect(authRedirect(AuthStatus.signedOut, '/language', languageChosen: true), isNull, reason: 'it can be changed');
+      expect(startLocation(AuthStatus.signedOut, languageChosen: true), '/auth/phone');
+      expect(startLocation(AuthStatus.signedOut, languageChosen: false), '/language');
+    });
+    test('logged in with the name still to give: only that step', () {
+      expect(authRedirect(AuthStatus.onboarding, '/home'), '/onboarding/name');
+      expect(authRedirect(AuthStatus.onboarding, '/notification-permission'), '/onboarding/name');
+      expect(authRedirect(AuthStatus.onboarding, '/onboarding/name'), isNull);
+      expect(authRedirect(AuthStatus.onboarding, '/auth/otp'), isNull);
+      expect(startLocation(AuthStatus.onboarding, languageChosen: true), '/onboarding/name');
     });
   });
 
@@ -325,6 +340,7 @@ void main() {
           GoRoute(path: '/screen', builder: (_, _) => screen),
           GoRoute(path: '/auth/otp', name: 'otpVerify', builder: (_, _) => const Text('code screen')),
           GoRoute(path: '/notification-permission', builder: (_, _) => const Text('logged in')),
+          GoRoute(path: '/onboarding/name', builder: (_, _) => const Text('name step')),
         ],
       );
       await tester.pumpWidget(ProviderScope(
@@ -341,6 +357,7 @@ void main() {
       await show(tester, const PhoneAuthScreen());
       expect(find.textContaining('RAM'), findsNothing);
       await tester.enterText(find.byType(TextField), '1234567890');
+      await tester.ensureVisible(find.text('Send OTP'));
       await tester.tap(find.text('Send OTP'));
       await tester.pumpAndSettle();
       expect(find.text('Please enter a valid 10-digit mobile number'), findsOneWidget);
@@ -351,6 +368,7 @@ void main() {
       server.reply = (_) async => apiError(502, 'SMS_FAILED');
       await show(tester, const PhoneAuthScreen());
       await tester.enterText(find.byType(TextField), '9876543210');
+      await tester.ensureVisible(find.text('Send OTP'));
       await tester.tap(find.text('Send OTP'));
       await tester.pumpAndSettle();
       expect(find.text('We could not send the SMS. Please try again in a minute.'), findsOneWidget);
@@ -395,6 +413,75 @@ void main() {
       expect(find.text('logged in'), findsOneWidget);
       expect(client.session.refreshToken, 'R9');
       expect(authStatus.value, AuthStatus.signedIn);
+    });
+
+    testWidgets('code screen: a new account goes on to give its name', (tester) async {
+      server.reply = (r) async => r.path == '/auth/verify-phone-otp'
+          ? json(200, {
+              'success': true,
+              'data': {
+                'token': 'A8',
+                'refreshToken': 'R8',
+                'expiresIn': 86400,
+                'onboarding': {
+                  'completed': false,
+                  'nextStep': 'NAME',
+                  'steps': {'name': false},
+                },
+                'user': {'userId': 'f2', 'phoneNumber': '+919876543211', 'name': 'farmer'},
+              },
+            })
+          : json(200, {'success': true});
+      await show(tester, const OtpVerifyScreen(phoneNumber: '+919876543211'));
+      final boxes = find.byType(TextField);
+      for (var i = 0; i < 6; i++) {
+        await tester.enterText(boxes.at(i), '${i + 1}');
+      }
+      await tester.tap(find.text('Verify'));
+      await tester.pumpAndSettle();
+      expect(find.text('name step'), findsOneWidget);
+      expect(authStatus.value, AuthStatus.onboarding);
+      expect((await SharedPreferences.getInstance()).getString('kissan_onboarding_next'), 'NAME',
+          reason: 'resumed there after a restart, even offline');
+    });
+
+    testWidgets('code screen: a code filled in from the SMS fills every box and is checked', (tester) async {
+      server.reply = (r) async => r.path == '/auth/verify-phone-otp'
+          ? json(200, {
+              'success': true,
+              'data': {
+                'token': 'A7',
+                'refreshToken': 'R7',
+                'expiresIn': 86400,
+                'onboarding': {'completed': true, 'nextStep': null},
+                'user': {'userId': 'f1', 'phoneNumber': '+919876543210', 'name': 'Ramu'},
+              },
+            })
+          : json(200, {'success': true});
+      await show(tester, const OtpVerifyScreen(phoneNumber: '+919876543210'));
+      await tester.enterText(find.byType(TextField).first, '482915');
+      await tester.pumpAndSettle();
+      expect(find.text('logged in'), findsOneWidget);
+      final sent = server.requests.singleWhere((r) => r.path == '/auth/verify-phone-otp').data as Map;
+      expect(sent['otp'], '482915');
+      expect(authStatus.value, AuthStatus.signedIn);
+    });
+
+    test('logging out keeps the language: the next login starts at the mobile number', () async {
+      SharedPreferences.setMockInitialValues({
+        'km_installed_v1': true,
+        'kissan_auth_language': 'te',
+        'kissan_onboarding_next': 'NAME',
+      });
+      final auth = AuthNotifier(networkClient: client);
+      await pumpEventQueue();
+      expect(languageChosen.value, isTrue);
+      await auth.logout();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('kissan_auth_language'), 'te');
+      expect(prefs.getString('kissan_onboarding_next'), isNull);
+      expect(authStatus.value, AuthStatus.signedOut);
+      auth.dispose();
     });
   });
 }

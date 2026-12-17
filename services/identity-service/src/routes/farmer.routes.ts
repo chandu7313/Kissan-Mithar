@@ -37,6 +37,19 @@ const createFarmerSchema = z.object({
 router.get('/me', requireAuth, FarmerController.getMe);
 router.patch('/me', requireAuth, validateRequest(updateFarmerSchema), FarmerController.updateMe);
 
+// First-run steps after login (the name, said by voice and confirmed, or typed).
+const saveOnboardingSchema = z.object({
+  body: z.object({
+    name: z.object({
+      value: z.string().trim().min(2).max(60),
+      latin: z.string().trim().max(60).nullable().optional(),
+      source: z.enum(['VOICE', 'TYPED']),
+    }),
+  }),
+});
+router.get('/me/onboarding', requireAuth, FarmerController.getOnboarding);
+router.put('/me/onboarding', requireAuth, validateRequest(saveOnboardingSchema), FarmerController.saveOnboarding);
+
 // Admin/Expert: list all farmers with pagination, search, filters
 router.get('/', requireAuth, requirePermission('farmers.view'), FarmerController.listAll);
 

@@ -229,10 +229,6 @@ export class SpeechService {
     if (!spoken) throw new AppError('Nothing to say', 400);
     if (!env.GEMINI_API_KEY) throw new AppError('Voice is not configured', 503);
 
-    const started = Date.now();
-    const left = () => SPEECH_BUDGET_MS - (Date.now() - started);
-    const models = [env.GEMINI_TTS_MODEL, env.GEMINI_TTS_FALLBACK_MODEL].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
-
     const key = `${env.GEMINI_TTS_VOICE}|${VOICE_STYLE}|${spoken}`;
     const kept = voiced.get(key);
     if (kept) {
@@ -242,6 +238,24 @@ export class SpeechService {
       return kept;
     }
 
+    const started = Date.now();
+    const { wav, model } = await this.synthesize(spoken, VOICE_STYLE);
+    const result: SpokenAudio = { audioBase64: wav.toString('base64'), mimeType: 'audio/wav', model };
+    keepVoiced(key, result);
+    logger.info({ stage: 'tts', model, ms: Date.now() - started, chars: spoken.length, cached: false }, '[Speech] Voiced');
+    return result;
+  }
+
+  /**
+   * Text to natural speech (24 kHz mono WAV) with Gemini's voice models, the main one first.
+   * No cache here: callers keep what they make. Throws when no voice model answers.
+   */
+  static async synthesize(spoken: string, style: string, budgetMs = SPEECH_BUDGET_MS): Promise<{ wav: Buffer; model: string }> {
+    if (!env.GEMINI_API_KEY) throw new AppError('Voice is not configured', 503);
+    const started = Date.now();
+    const left = () => budgetMs - (Date.now() - started);
+    const models = [env.GEMINI_TTS_MODEL, env.GEMINI_TTS_FALLBACK_MODEL].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
+
     for (const [i, model] of models.entries()) {
       if (left() < MIN_CALL_MS) break;
       if ((resting.get(model) ?? 0) > Date.now()) continue;
@@ -250,7 +264,7 @@ export class SpeechService {
           model,
           input: [{
             type: 'user_input',
-            content: [{ type: 'text', text: spoken, annotations: [{ type: 'speech_metadata', style: VOICE_STYLE }] }],
+            content: [{ type: 'text', text: spoken, annotations: [{ type: 'speech_metadata', style }] }],
           }],
           response_format: { type: 'audio', mime_type: 'audio/wav' },
           generation_config: { speech_config: [{ voice: env.GEMINI_TTS_VOICE }] },
@@ -263,10 +277,7 @@ export class SpeechService {
           const rate = Number(/rate=(\d+)/.exec(audio.mimeType || '')?.[1]) || 24000;
           wav = pcmToWav(wav, rate);
         }
-        const result: SpokenAudio = { audioBase64: wav.toString('base64'), mimeType: 'audio/wav', model };
-        keepVoiced(key, result);
-        logger.info({ stage: 'tts', model, ms: Date.now() - started, chars: spoken.length, cached: false }, '[Speech] Voiced');
-        return result;
+        return { wav, model };
       } catch (error: any) {
         logger.warn({ model, ...errInfo(error) }, '[Speech] Gemini voice failed');
         if (error?.response?.status === 429) resting.set(model, Date.now() + retryAfterMs(error));

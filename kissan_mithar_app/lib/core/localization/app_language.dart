@@ -69,13 +69,17 @@ class LanguageStateNotifier extends StateNotifier<AppLanguage> {
     }
   }
 
-  void setLanguage(AppLanguage lang) {
+  /// Switches the app to [lang]. With [persist] false it is only tried out (the language
+  /// screen saves the choice when the farmer taps Continue).
+  Future<void> setLanguage(AppLanguage lang, {bool persist = true}) async {
     state = lang;
     LanguageProvider().setLanguage(lang);
-    // Persist language choice
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.setString(_prefLanguageKey, lang.code);
-    });
+    if (!persist) return;
+    try {
+      await (await SharedPreferences.getInstance()).setString(_prefLanguageKey, lang.code);
+    } catch (e) {
+      debugPrint('[LanguageStateNotifier] Failed to save the language: $e');
+    }
   }
 }
 

@@ -297,6 +297,44 @@ Resources:
         deadLetterTargetArn: !GetAtt BroadcastDeadLetterQueue.Arn
         maxReceiveCount: 3
 
+  # Spoken prompts for the app's voice guide (MP3). Each clip is generated once by the AI
+  # service, stored here under a content hash and reused; nothing else reads or writes it.
+  VoiceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  VoiceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref VoiceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt VoiceBucket.Arn
+              - !Sub ${VoiceBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
   NotificationServiceFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -412,6 +450,19 @@ Resources:
           NOTIFICATION_SERVICE_URL: !GetAtt NotificationServiceFunctionUrl.FunctionUrl
           FIELD_SERVICE_URL: !GetAtt FieldServiceFunctionUrl.FunctionUrl
           MARKETPLACE_SERVICE_URL: !GetAtt MarketplaceServiceFunctionUrl.FunctionUrl
+          VOICE_BUCKET: !Ref VoiceBucket
+      Policies:
+        # Voice clips: read and write under voice/ only. ListBucket lets a missing clip
+        # come back as "not found" (generate it) instead of "access denied".
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+              Resource: !Sub ${VoiceBucket.Arn}/voice/*
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt VoiceBucket.Arn
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./services/agricultural-ai-service
@@ -512,6 +563,9 @@ Outputs:
     Value: !GetAtt MarketplaceServiceFunctionUrl.FunctionUrl
   AgriculturalAiServiceUrl:
     Value: !GetAtt AgriculturalAiServiceFunctionUrl.FunctionUrl
+  VoiceBucketName:
+    Description: Private S3 bucket holding the voice guide's generated MP3 clips
+    Value: !Ref VoiceBucket
   AnalyticsServiceUrl:
     Value: !GetAtt AnalyticsServiceFunctionUrl.FunctionUrl
   Km360MlServiceUrl:
