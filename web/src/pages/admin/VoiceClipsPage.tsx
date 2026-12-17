@@ -100,7 +100,7 @@ export const VoiceClipsPage: React.FC = () => {
     <div className="ui-page">
       <PageHeader
         icon={AudioLines}
-        crumbs={['Intelligence', 'Voice Clips']}
+        crumbs={['Administration', 'Voice Clips']}
         title="Voice Clips"
         subtitle="Listen to each spoken instruction of the farmer app. Only clips marked OK are played; the rest show their words without voice."
         actions={
