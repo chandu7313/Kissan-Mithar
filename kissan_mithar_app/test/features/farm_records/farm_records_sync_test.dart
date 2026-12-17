@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -184,6 +186,21 @@ void main() {
       }
       expect(n.book.records, hasLength(2));
       expect(await FarmRecordsRepository().load().then((b) => b.fields.length), 1, reason: 'kept on the phone too');
+      n.dispose();
+    });
+
+    test('a book from before the update is deleted, not shown or sent', () async {
+      SharedPreferences.setMockInitialValues({
+        FarmRecordsRepository.retiredKey: jsonEncode(sampleBook().toJson()),
+        FarmRecordsSync.noticeKey: true,
+      });
+      final n = FarmRecordsNotifier(FarmRecordsRepository(), newSync());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(n.book.fields, isEmpty);
+      expect(n.book.records, isEmpty);
+      expect(remote.pushes, isEmpty, reason: 'nothing old is uploaded');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey(FarmRecordsRepository.retiredKey), isFalse);
       n.dispose();
     });
   });

@@ -14,11 +14,16 @@ import '../domain/farm_record_models.dart';
 /// phone in SharedPreferences so the farmer can record in the field without
 /// signal.
 class FarmRecordsRepository {
-  static const String storageKey = 'kissan_farm_records_v1';
+  static const String storageKey = 'kissan_farm_records_v2';
+
+  /// Books kept before records were backed up to the account. They are
+  /// deleted, not moved: every farmer starts a fresh book with this version.
+  static const String retiredKey = 'kissan_farm_records_v1';
 
   Future<FarmBook> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.containsKey(retiredKey)) await prefs.remove(retiredKey);
       final raw = prefs.getString(storageKey);
       if (raw == null || raw.isEmpty) return const FarmBook();
       return FarmBook.fromJson(jsonDecode(raw) as Map<String, dynamic>);
