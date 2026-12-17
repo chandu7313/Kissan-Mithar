@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -385,6 +386,10 @@ class FrText {
         return 'en_IN';
     }
   }
+
+  /// Locale for speech_to_text.listen: browsers want 'te-IN', phones 'te_IN'.
+  String get listenLocale =>
+      kIsWeb ? speechLocale.replaceAll('_', '-') : speechLocale;
 
   /// TTS voice for flutter_tts.
   String get ttsLocale => speechLocale.replaceAll('_', '-');

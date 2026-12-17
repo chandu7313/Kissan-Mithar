@@ -94,7 +94,7 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
     try {
       await _speech.listen(
         listenOptions: SpeechListenOptions(
-          localeId: t.speechLocale,
+          localeId: t.listenLocale,
           listenFor: const Duration(seconds: 30),
           pauseFor: const Duration(seconds: 4),
         ),
