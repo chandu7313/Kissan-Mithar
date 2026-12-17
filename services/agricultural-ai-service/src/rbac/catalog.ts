@@ -767,6 +767,7 @@ export interface NavDefinition {
 export const PORTAL_NAVIGATION: NavDefinition[] = [
   { id: 'dashboard', label: 'Dashboard', anyOf: ['dashboard.view'], section: 'Workspace' },
   { id: 'farmers', label: 'Farmers', anyOf: ['farmers.view'], section: 'Workspace' },
+  { id: 'farm-records', label: 'Farm Records', anyOf: ['farmers.view'], section: 'Workspace' },
   {
     id: 'district-ops',
     label: 'District Operations',

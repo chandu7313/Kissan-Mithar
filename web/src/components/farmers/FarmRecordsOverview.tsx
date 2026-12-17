@@ -8,7 +8,7 @@ const grid = (min: number): React.CSSProperties => ({ display: 'grid', gridTempl
 const errorText = (e: any) => e?.response?.data?.error?.message || e?.response?.data?.message || e?.message || 'Could not load farm records';
 
 /**
- * Farmers → Farm Records: what farmers record in the app, added up by district and crop,
+ * Farm Records page: what farmers record in the app, added up by district and crop,
  * and the farmers whose books are synced. Opening a farmer shows their book in the dossier.
  */
 export const FarmRecordsOverview: React.FC<{ onOpenFarmer: (farmerId: string) => void }> = ({ onOpenFarmer }) => {

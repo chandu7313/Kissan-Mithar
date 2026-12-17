@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
  */
 export type PortalIntent =
   | { type: 'farmers:add' }
-  | { type: 'farmers:open'; id: string }
+  | { type: 'farmers:open'; id: string; tab?: 'overview' | 'records' }
   | { type: 'machinery:add' }
   | { type: 'labour-groups:add' }
   | { type: 'advisory:add' }
