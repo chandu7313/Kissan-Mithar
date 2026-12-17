@@ -19,6 +19,8 @@
 | `Device` | `devices` | **Identity & Farmer** | **Notification** | Notification queries device tokens via `GET /internal/devices?farmerId=...` (transitional shared DB read until Stage 5) |
 | `AuthAuditLog` | `auth_audit_logs` | **Identity & Farmer** | Analytics | Gateway / Notification emit audit events via Identity `POST /internal/audit-logs` |
 | `EmailOtp` | `email_otps` | **Identity & Farmer** | None | Owned exclusively by Auth & Cleanup worker |
+| `PhoneOtp` | `phone_otps` | **Identity & Farmer** | None | Farmer SMS login codes (HMAC only, never the code); 5-minute expiry, 5 tries |
+| `AuthSession` | `auth_sessions` | **Identity & Farmer** | None | Farmer app sessions: refresh-token hashes, rotation and revocation (`POST /auth/refresh`, `/auth/logout`) |
 | `OfflineDraft` | `offline_drafts` | **Identity & Farmer** *(or Gateway Sync)* | Agricultural AI | Holds `ORCHARD_PLAN` / `CONSULTATION` drafts synced by authenticated farmer |
 | `OrchardRequest` | `orchard_requests` | **Agricultural AI** | Analytics, Field Services | Read summary exported for Analytics |
 | `OrchardReport` | `orchard_reports` | **Agricultural AI** | Analytics | Owned by Orchard Planning flow |

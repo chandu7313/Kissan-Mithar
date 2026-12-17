@@ -10,6 +10,9 @@ class LargeButton extends StatelessWidget {
   final bool isOutlined;
   final Color? backgroundColor;
   final Color? textColor;
+
+  /// Background while [onPressed] is null (by default the theme's faint disabled color).
+  final Color? disabledBackgroundColor;
   final double height;
 
   const LargeButton({
@@ -23,6 +26,7 @@ class LargeButton extends StatelessWidget {
     this.isOutlined = false,
     this.backgroundColor,
     this.textColor,
+    this.disabledBackgroundColor,
     this.height = 56.0, // Minimum 56dp touch target for accessibility
   });
 
@@ -97,6 +101,7 @@ class LargeButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: bgColor,
           foregroundColor: txtColor,
+          disabledBackgroundColor: disabledBackgroundColor,
           elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),

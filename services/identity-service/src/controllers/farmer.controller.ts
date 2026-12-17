@@ -2,7 +2,17 @@ import { Response, NextFunction } from 'express';
 import { staffDataView } from '../middleware/dataView.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { FarmerService } from '../services/farmer.service.js';
+import { OnboardingService, onboardingStatus } from '../services/onboarding.service.js';
 import { AppError } from '../middleware/errorHandler.js';
+
+/** The signed-in farmer's own id; staff accounts have no onboarding. */
+function ownFarmerId(req: AuthenticatedRequest): string {
+  const user = req.user;
+  if (!user || (user.role && user.role !== 'FARMER')) throw new AppError('Only a signed-in farmer can do this.', 403);
+  const farmerId = user.farmerId || user.userId;
+  if (!farmerId) throw new AppError('Farmer profile not found for this user', 404);
+  return farmerId;
+}
 
 export class FarmerController {
   static async getMe(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
@@ -15,8 +25,29 @@ export class FarmerController {
       const profile = await FarmerService.getProfile(farmerId);
       res.status(200).json({
         success: true,
-        data: profile,
+        data: { ...profile, onboarding: onboardingStatus(profile) },
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /** What the farmer still has to do after logging in (the app resumes there). */
+  static async getOnboarding(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const farmerId = ownFarmerId(req);
+      res.status(200).json({ success: true, data: await OnboardingService.status(farmerId) });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /** Saves a finished onboarding step. Safe to send again (it replaces, never adds). */
+  static async saveOnboarding(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const farmerId = ownFarmerId(req);
+      const result = await OnboardingService.saveName(farmerId, req.body.name);
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

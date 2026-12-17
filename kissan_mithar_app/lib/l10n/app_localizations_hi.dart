@@ -1022,4 +1022,88 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get backOnline => 'इंटरनेट वापस आ गया';
+
+  @override
+  String otpWrongTriesLeft(int count) {
+    return 'गलत कोड। अभी $count कोशिशें बाकी हैं।';
+  }
+
+  @override
+  String get otpExpired =>
+      'इस कोड का समय खत्म हो गया है। कृपया नया कोड मँगाएँ।';
+
+  @override
+  String get otpLocked => 'बहुत बार गलत कोड डाला गया। कृपया नया कोड मँगाएँ।';
+
+  @override
+  String otpWaitSeconds(int seconds) {
+    return 'नया कोड मँगाने से पहले $seconds सेकंड रुकें।';
+  }
+
+  @override
+  String get smsNotSent =>
+      'SMS नहीं भेजा जा सका। कृपया एक मिनट बाद फिर कोशिश करें।';
+
+  @override
+  String get tooManyTriesWait =>
+      'बहुत ज़्यादा कोशिशें हो गईं। कृपया 10 मिनट रुककर फिर कोशिश करें।';
+
+  @override
+  String get splashTagline => 'आपका खेती साथी';
+
+  @override
+  String get voiceListenAgain => 'फिर से सुनें';
+
+  @override
+  String get voiceTurnOff => 'आवाज़ बंद करें';
+
+  @override
+  String get voiceTurnOn => 'आवाज़ चालू करें';
+
+  @override
+  String get nameTapMic => 'माइक दबाकर अपना नाम बोलिए';
+
+  @override
+  String get nameListening => 'सुन रहे हैं… अपना नाम बोलिए';
+
+  @override
+  String get nameStop => 'रोकें';
+
+  @override
+  String get nameUnderstanding => 'आपका नाम समझ रहे हैं…';
+
+  @override
+  String get nameYes => 'हाँ';
+
+  @override
+  String get nameSayAgain => 'फिर से बोलें';
+
+  @override
+  String get nameTypeInstead => 'नाम टाइप करें';
+
+  @override
+  String get nameSpeakInstead => 'नाम बोलकर बताएँ';
+
+  @override
+  String get nameFieldHint => 'आपका नाम';
+
+  @override
+  String get nameInvalid => 'कृपया अपना नाम अक्षरों में लिखिए।';
+
+  @override
+  String get nameSaving => 'सहेज रहे हैं…';
+
+  @override
+  String get nameSaveFailed =>
+      'आपका नाम सहेजा नहीं जा सका। कृपया फिर कोशिश करें।';
+
+  @override
+  String get micBlocked =>
+      'इस ऐप के लिए माइक की अनुमति बंद है। सेटिंग्स में अनुमति दें, या अपना नाम टाइप करें।';
+
+  @override
+  String get openSettings => 'सेटिंग्स खोलें';
+
+  @override
+  String get somethingWentWrong => 'कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।';
 }

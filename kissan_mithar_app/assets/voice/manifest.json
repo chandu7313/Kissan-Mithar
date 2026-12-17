@@ -1,0 +1,347 @@
+{
+  "version": "v1",
+  "voice": "Sulafat",
+  "style": "warm, patient and friendly, like a helpful young person from the village guiding an elder who is new to smartphones; slow, very clear and unhurried, with a short natural pause after each sentence",
+  "clips": {
+    "lang.intro.en": {
+      "key": "v1/en/25c23fb8658afde6400de0914ce83c88527db1b3",
+      "bytes": 7560,
+      "text": "Choose your language."
+    },
+    "lang.intro.te": {
+      "key": "v1/te/77adf07b1d526792b5bd217cd6304b735c299398",
+      "bytes": 11160,
+      "text": "మీ భాషను ఎంచుకోండి."
+    },
+    "lang.intro.hi": {
+      "key": "v1/hi/d0b5d8fb453abdb909eef96eaffd59ec6e1cf330",
+      "bytes": 8640,
+      "text": "अपनी भाषा चुनिए।"
+    },
+    "lang.intro.kn": {
+      "key": "v1/kn/70729c4cefbbdbc9445c723a7ab84520c17e89ce",
+      "bytes": 12720,
+      "text": "ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ."
+    },
+    "lang.name.en": {
+      "key": "v1/en/6dd88a20ef3fedeed704c53abf86f70f92b7b7fe",
+      "bytes": 4440,
+      "text": "English"
+    },
+    "lang.name.te": {
+      "key": "v1/te/ed7e80cfde4f72fdba6968eea9e47019662f1a3c",
+      "bytes": 4200,
+      "text": "తెలుగు"
+    },
+    "lang.name.hi": {
+      "key": "v1/hi/1ee6d4a53ed3d9764ff861c94ad829f37dd2e616",
+      "bytes": 4440,
+      "text": "हिन्दी"
+    },
+    "lang.name.kn": {
+      "key": "v1/kn/d0c4c369ed4fd6a4da3e84ecff27318e0ade4322",
+      "bytes": 4320,
+      "text": "ಕನ್ನಡ"
+    },
+    "lang.selected.en": {
+      "key": "v1/en/b72c428d5ebe28b5df46deaf89403c7e6c09c3e3",
+      "bytes": 29520,
+      "text": "Namaste! You chose English. Tap the button below to continue."
+    },
+    "lang.selected.te": {
+      "key": "v1/te/82c5bd41a0b4a070dddbb96ab95282eb8d43e34b",
+      "bytes": 38040,
+      "text": "నమస్కారం! మీరు తెలుగు ఎంచుకున్నారు. ముందుకు వెళ్ళడానికి కింద ఉన్న బటన్ నొక్కండి."
+    },
+    "lang.selected.hi": {
+      "key": "v1/hi/73f2742a0d2c79158d329f1ab1a1465803e92adf",
+      "bytes": 33360,
+      "text": "नमस्ते! आपने हिन्दी चुनी है। आगे बढ़ने के लिए नीचे का बटन दबाइए।"
+    },
+    "lang.selected.kn": {
+      "key": "v1/kn/84469f798bde59b40beaad6993c2da0088afb67e",
+      "bytes": 35160,
+      "text": "ನಮಸ್ಕಾರ! ನೀವು ಕನ್ನಡ ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ಮುಂದುವರಿಯಲು ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿ."
+    },
+    "phone.prompt.en": {
+      "key": "v1/en/e47d2eb15a1acdf8cd71e769b432ec6383e0878c",
+      "bytes": 45480,
+      "text": "Please enter your mobile number. We will send an OTP to this number to verify your account."
+    },
+    "phone.prompt.te": {
+      "key": "v1/te/7e984960ed9f0979a8fc4920c5fe269144fffc1d",
+      "bytes": 48360,
+      "text": "దయచేసి మీ మొబైల్ నంబర్ నమోదు చేయండి. మీ ఖాతాను నిర్ధారించడానికి ఈ నంబర్‌కు ఒక OTP పంపుతాము."
+    },
+    "phone.prompt.hi": {
+      "key": "v1/hi/bf3e7727cdb183041a2fd18c068b199fc880977b",
+      "bytes": 43800,
+      "text": "कृपया अपना मोबाइल नंबर डालिए। आपका खाता पक्का करने के लिए हम इस नंबर पर एक OTP भेजेंगे।"
+    },
+    "phone.prompt.kn": {
+      "key": "v1/kn/25be70b052d7866f4a0045aa1447a95fa6007ed3",
+      "bytes": 52200,
+      "text": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೊಬೈಲ್ ನಂಬರ್ ನಮೂದಿಸಿ. ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಖಚಿತಪಡಿಸಲು ಈ ನಂಬರ್‌ಗೆ ಒಂದು OTP ಕಳುಹಿಸುತ್ತೇವೆ."
+    },
+    "phone.invalid.en": {
+      "key": "v1/en/fe2f49a596f832ab2276856c1844fe8b647f32aa",
+      "bytes": 34200,
+      "text": "This number is not correct. Please enter your ten-digit mobile number."
+    },
+    "phone.invalid.te": {
+      "key": "v1/te/91cdfb9cc8d1d2113c96a22ceb682501da0c80f2",
+      "bytes": 30480,
+      "text": "ఈ నంబర్ సరిగా లేదు. మీ పది అంకెల మొబైల్ నంబర్ నమోదు చేయండి."
+    },
+    "phone.invalid.hi": {
+      "key": "v1/hi/7cf7412b9576d5e53b0f61113bc96f9c60c151f4",
+      "bytes": 30720,
+      "text": "यह नंबर सही नहीं है। अपना दस अंकों का मोबाइल नंबर डालिए।"
+    },
+    "phone.invalid.kn": {
+      "key": "v1/kn/ccc994ff378a9cb90ebeb808bf341c599e358689",
+      "bytes": 29640,
+      "text": "ಈ ನಂಬರ್ ಸರಿಯಿಲ್ಲ. ನಿಮ್ಮ ಹತ್ತು ಅಂಕಿಯ ಮೊಬೈಲ್ ನಂಬರ್ ನಮೂದಿಸಿ."
+    },
+    "otp.prompt.en": {
+      "key": "v1/en/211caa3d7dd24874419c34f227271a753db9f977",
+      "bytes": 20640,
+      "text": "Enter the OTP sent to your mobile."
+    },
+    "otp.prompt.te": {
+      "key": "v1/te/a939d76663147ca56f473cbb2a4ff9636c1e2a71",
+      "bytes": 15960,
+      "text": "మీ మొబైల్‌కు వచ్చిన OTP నమోదు చేయండి."
+    },
+    "otp.prompt.hi": {
+      "key": "v1/hi/460eedab6dbf5962e3e1db9b09edeee8be6f0a36",
+      "bytes": 16680,
+      "text": "आपके मोबाइल पर आया OTP डालिए।"
+    },
+    "otp.prompt.kn": {
+      "key": "v1/kn/6fd41509010ad697d72b8015509533268effb501",
+      "bytes": 16440,
+      "text": "ನಿಮ್ಮ ಮೊಬೈಲ್‌ಗೆ ಬಂದ OTP ನಮೂದಿಸಿ."
+    },
+    "otp.wrong.en": {
+      "key": "v1/en/610e6e0b7499e52e973069a2385760eda5b61564",
+      "bytes": 26520,
+      "text": "That OTP is not correct. Please try again."
+    },
+    "otp.wrong.te": {
+      "key": "v1/te/91af94c6fd4ac713a64a8416fc6a520a819a4872",
+      "bytes": 28560,
+      "text": "ఈ OTP తప్పు. దయచేసి మళ్ళీ ప్రయత్నించండి."
+    },
+    "otp.wrong.hi": {
+      "key": "v1/hi/e240faf6476481ce9cc14c2d251048e51d6419fa",
+      "bytes": 21240,
+      "text": "यह OTP गलत है। कृपया फिर से कोशिश कीजिए।"
+    },
+    "otp.wrong.kn": {
+      "key": "v1/kn/4d159b3287ac9bff744095d7119dc76c36047635",
+      "bytes": 24360,
+      "text": "ಈ OTP ತಪ್ಪಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+    },
+    "otp.expired.en": {
+      "key": "v1/en/ad0e406b5c7617e0917c39c5a70f1a3c9926c122",
+      "bytes": 25560,
+      "text": "This OTP has expired. Please get a new OTP."
+    },
+    "otp.expired.te": {
+      "key": "v1/te/48e502fd4e882ab4924d1f922907af614e03acd0",
+      "bytes": 27840,
+      "text": "ఈ OTP గడువు ముగిసింది. దయచేసి కొత్త OTP తీసుకోండి."
+    },
+    "otp.expired.hi": {
+      "key": "v1/hi/2baa734b082dcea96340d818c2124c6b2eddf86e",
+      "bytes": 30000,
+      "text": "इस OTP का समय खत्म हो गया है। कृपया नया OTP मँगाइए।"
+    },
+    "otp.expired.kn": {
+      "key": "v1/kn/92f160dc357fb1f22d4dc3e2a73d1feb4ebf919e",
+      "bytes": 27960,
+      "text": "ಈ OTP ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ OTP ಪಡೆಯಿರಿ."
+    },
+    "otp.locked.en": {
+      "key": "v1/en/737564bcc089f2aba3aa2587e04cddfcc7c415a6",
+      "bytes": 23640,
+      "text": "Too many wrong tries. Please get a new OTP."
+    },
+    "otp.locked.te": {
+      "key": "v1/te/c44264c5e1afb177ccf0dfff07e4c60734f32b6f",
+      "bytes": 30840,
+      "text": "చాలా సార్లు తప్పు OTP నమోదు చేశారు. దయచేసి కొత్త OTP తీసుకోండి."
+    },
+    "otp.locked.hi": {
+      "key": "v1/hi/2d4e3fec2cb61f889671b16a5f2641685e315610",
+      "bytes": 27240,
+      "text": "कई बार गलत OTP डाला गया है। कृपया नया OTP मँगाइए।"
+    },
+    "otp.locked.kn": {
+      "key": "v1/kn/7aa5f0c7335757368f1e5a21f3ae16baffcad6af",
+      "bytes": 31920,
+      "text": "ಹಲವು ಬಾರಿ ತಪ್ಪು OTP ನಮೂದಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ OTP ಪಡೆಯಿರಿ."
+    },
+    "otp.sms_failed.en": {
+      "key": "v1/en/d2a58bbebd3d0880fcc6927c9f39da95e8d1145c",
+      "bytes": 22320,
+      "text": "We could not send the SMS. Please try again in a little while."
+    },
+    "otp.sms_failed.te": {
+      "key": "v1/te/f7d22ee9ecc02c3cf6701f837f4d394f5b8f64a1",
+      "bytes": 33240,
+      "text": "SMS పంపలేకపోయాము. దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి."
+    },
+    "otp.sms_failed.hi": {
+      "key": "v1/hi/5e94804416939c6aa579fffda9fb2909638a216f",
+      "bytes": 27120,
+      "text": "हम SMS नहीं भेज पाए। कृपया थोड़ी देर बाद फिर कोशिश कीजिए।"
+    },
+    "otp.sms_failed.kn": {
+      "key": "v1/kn/5398d03be2b44efd04c79205c02ad558ef38b7a2",
+      "bytes": 32160,
+      "text": "SMS ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+    },
+    "otp.resent.en": {
+      "key": "v1/en/e6f0cb2389b7183dd52d2a5eaab5493f4f0de903",
+      "bytes": 14040,
+      "text": "We have sent a new OTP."
+    },
+    "otp.resent.te": {
+      "key": "v1/te/eedda5c2520bc877e39b7facfbb0401299e6195b",
+      "bytes": 9360,
+      "text": "కొత్త OTP పంపాము."
+    },
+    "otp.resent.hi": {
+      "key": "v1/hi/60a5f65c8db9c6159243fb395793ac2e8db67dca",
+      "bytes": 12480,
+      "text": "हमने नया OTP भेज दिया है।"
+    },
+    "otp.resent.kn": {
+      "key": "v1/kn/789a8147f70e899b7e9a1fd81008f5d5ff0e711e",
+      "bytes": 9120,
+      "text": "ಹೊಸ OTP ಕಳುಹಿಸಿದ್ದೇವೆ."
+    },
+    "network.offline.en": {
+      "key": "v1/en/3ffbc832129dc2d8dc5bcd1d85bcb022b5016cdd",
+      "bytes": 29400,
+      "text": "There is no internet. Please turn on mobile data and try again."
+    },
+    "network.offline.te": {
+      "key": "v1/te/1e2bb334941028899b76acefaef21ec550ff2aa5",
+      "bytes": 31560,
+      "text": "ఇంటర్నెట్ లేదు. దయచేసి మొబైల్ డేటా ఆన్ చేసి మళ్ళీ ప్రయత్నించండి."
+    },
+    "network.offline.hi": {
+      "key": "v1/hi/0ea57dfc0176570f8a62f2048e312da7a4ddc807",
+      "bytes": 28200,
+      "text": "इंटरनेट नहीं है। कृपया मोबाइल डेटा चालू करके फिर कोशिश कीजिए।"
+    },
+    "network.offline.kn": {
+      "key": "v1/kn/73258ed4aa3ec9243065a56a0a4c8daa369e663a",
+      "bytes": 28680,
+      "text": "ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ದಯವಿಟ್ಟು ಮೊಬೈಲ್ ಡೇಟಾ ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+    },
+    "name.prompt.en": {
+      "key": "v1/en/44974b8a13759b44ff87662327a4b0943ed5d077",
+      "bytes": 9240,
+      "text": "Please say your name."
+    },
+    "name.prompt.te": {
+      "key": "v1/te/01a4b22f633000d782982df55d0ff06d111be8f8",
+      "bytes": 8400,
+      "text": "మీ పేరు చెప్పండి."
+    },
+    "name.prompt.hi": {
+      "key": "v1/hi/d81da0e64e40abda86b31891d41cdf9a521c7bd9",
+      "bytes": 8160,
+      "text": "अपना नाम बोलिए।"
+    },
+    "name.prompt.kn": {
+      "key": "v1/kn/30a14f7eae910be41f827b8a3e6fe62f8875b35e",
+      "bytes": 6960,
+      "text": "ನಿಮ್ಮ ಹೆಸರು ಹೇಳಿ."
+    },
+    "name.mic_needed.en": {
+      "key": "v1/en/93c5db63f638d8428dc98ef2de02805cac0b8d38",
+      "bytes": 30120,
+      "text": "To hear your name, the app needs the microphone. Please tap the microphone button."
+    },
+    "name.mic_needed.te": {
+      "key": "v1/te/b01edff02678ae3c9528e03ec50ebb9901510a5c",
+      "bytes": 26160,
+      "text": "మీ పేరు వినడానికి మైక్ అనుమతి కావాలి. మైక్ బటన్ నొక్కండి."
+    },
+    "name.mic_needed.hi": {
+      "key": "v1/hi/a084882dcb2cf2a47c8ab60e3e836e2cc0dbe4cf",
+      "bytes": 28080,
+      "text": "आपका नाम सुनने के लिए माइक की अनुमति चाहिए। माइक बटन दबाइए।"
+    },
+    "name.mic_needed.kn": {
+      "key": "v1/kn/ee60d20b66cc2c7f28a5a79286b7543c5b31ccfc",
+      "bytes": 24120,
+      "text": "ನಿಮ್ಮ ಹೆಸರು ಕೇಳಲು ಮೈಕ್ ಅನುಮತಿ ಬೇಕು. ಮೈಕ್ ಬಟನ್ ಒತ್ತಿ."
+    },
+    "name.not_understood.en": {
+      "key": "v1/en/0bb4a2c90604cf2b2c686658d1a67043cebea13e",
+      "bytes": 24600,
+      "text": "Sorry, I could not hear that clearly. Please say your name again."
+    },
+    "name.not_understood.te": {
+      "key": "v1/te/3117065407056d79463cad0080bcbb2a993f11a5",
+      "bytes": 30240,
+      "text": "క్షమించండి, సరిగా వినిపించలేదు. దయచేసి మీ పేరు మళ్ళీ చెప్పండి."
+    },
+    "name.not_understood.hi": {
+      "key": "v1/hi/e93ca3edd576d35faa6e6fca7bf980f325408419",
+      "bytes": 28440,
+      "text": "माफ़ कीजिए, साफ़ सुनाई नहीं दिया। कृपया अपना नाम फिर से बोलिए।"
+    },
+    "name.not_understood.kn": {
+      "key": "v1/kn/9bcec1161657354abca0456347359a901a089c5d",
+      "bytes": 30120,
+      "text": "ಕ್ಷಮಿಸಿ, ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ಮತ್ತೆ ಹೇಳಿ."
+    },
+    "name.type_prompt.en": {
+      "key": "v1/en/16ec91e2bee20976fe25d62710d36fb53a6b413d",
+      "bytes": 9000,
+      "text": "Please type your name."
+    },
+    "name.type_prompt.te": {
+      "key": "v1/te/5444efdec126de2be31bb8e5043b15554465ef58",
+      "bytes": 11040,
+      "text": "మీ పేరును టైప్ చేయండి."
+    },
+    "name.type_prompt.hi": {
+      "key": "v1/hi/df1c8e4f822a5ef3f15bc002dafceb1199ed8978",
+      "bytes": 8880,
+      "text": "अपना नाम टाइप कीजिए।"
+    },
+    "name.type_prompt.kn": {
+      "key": "v1/kn/a253bc828207adadb15f3cc74382ad2d84949943",
+      "bytes": 12600,
+      "text": "ನಿಮ್ಮ ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ."
+    },
+    "name.confirm_generic.en": {
+      "key": "v1/en/9b4effe842227884efb7c42f435a1eac3a4d3dae",
+      "bytes": 11760,
+      "text": "Is this your name?"
+    },
+    "name.confirm_generic.te": {
+      "key": "v1/te/0d6a65850f3f89b5ef17e223caf217cdc5c73b34",
+      "bytes": 10680,
+      "text": "ఇది మీ పేరేనా?"
+    },
+    "name.confirm_generic.hi": {
+      "key": "v1/hi/99a57e7f830c70efcc768f1a6e6a8a4cd864bf69",
+      "bytes": 9840,
+      "text": "क्या यह आपका नाम है?"
+    },
+    "name.confirm_generic.kn": {
+      "key": "v1/kn/640cc92ecd8744d471d17d3e5a3eaef25cb44cf7",
+      "bytes": 9600,
+      "text": "ಇದು ನಿಮ್ಮ ಹೆಸರೇ?"
+    }
+  }
+}

@@ -2025,6 +2025,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back online'**
   String get backOnline;
+
+  /// After a wrong SMS login code
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code. {count} tries left.'**
+  String otpWrongTriesLeft(int count);
+
+  /// No description provided for @otpExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired. Please ask for a new code.'**
+  String get otpExpired;
+
+  /// No description provided for @otpLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong codes. Please ask for a new code.'**
+  String get otpLocked;
+
+  /// Asked for a new SMS code too soon
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait {seconds} seconds before asking for a new code.'**
+  String otpWaitSeconds(int seconds);
+
+  /// No description provided for @smsNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not send the SMS. Please try again in a minute.'**
+  String get smsNotSent;
+
+  /// No description provided for @tooManyTriesWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Please wait 10 minutes and try again.'**
+  String get tooManyTriesWait;
+
+  /// Splash screen tagline under KISSAN MITHAR
+  ///
+  /// In en, this message translates to:
+  /// **'Your Farming Companion'**
+  String get splashTagline;
+
+  /// Button: the voice guide says the screen again
+  ///
+  /// In en, this message translates to:
+  /// **'Listen again'**
+  String get voiceListenAgain;
+
+  /// Button: mute the voice guide
+  ///
+  /// In en, this message translates to:
+  /// **'Turn voice off'**
+  String get voiceTurnOff;
+
+  /// Button: unmute the voice guide
+  ///
+  /// In en, this message translates to:
+  /// **'Turn voice on'**
+  String get voiceTurnOn;
+
+  /// Name step: waiting for the farmer to tap the microphone
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the microphone and say your name'**
+  String get nameTapMic;
+
+  /// Name step: recording
+  ///
+  /// In en, this message translates to:
+  /// **'Listening… say your name'**
+  String get nameListening;
+
+  /// Name step: stop recording and use what was said
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get nameStop;
+
+  /// Name step: the recording is being understood
+  ///
+  /// In en, this message translates to:
+  /// **'Understanding your name…'**
+  String get nameUnderstanding;
+
+  /// Name step: confirm the name heard
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get nameYes;
+
+  /// Name step: discard the name heard and record again
+  ///
+  /// In en, this message translates to:
+  /// **'Say again'**
+  String get nameSayAgain;
+
+  /// Name step: type the name instead of saying it
+  ///
+  /// In en, this message translates to:
+  /// **'Type my name'**
+  String get nameTypeInstead;
+
+  /// Name step: go back from typing to saying the name
+  ///
+  /// In en, this message translates to:
+  /// **'Say my name instead'**
+  String get nameSpeakInstead;
+
+  /// Name step: hint in the name field
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get nameFieldHint;
+
+  /// Name step: the typed name is not a name
+  ///
+  /// In en, this message translates to:
+  /// **'Please write your name in letters.'**
+  String get nameInvalid;
+
+  /// Name step: saving the confirmed name
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get nameSaving;
+
+  /// Name step: saving failed
+  ///
+  /// In en, this message translates to:
+  /// **'We could not save your name. Please try again.'**
+  String get nameSaveFailed;
+
+  /// Name step: microphone permission refused
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is turned off for this app. Allow it in Settings, or type your name.'**
+  String get micBlocked;
+
+  /// Button: open the phone settings for this app
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
+
+  /// A request failed on the server
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get somethingWentWrong;
 }
 
 class _AppLocalizationsDelegate

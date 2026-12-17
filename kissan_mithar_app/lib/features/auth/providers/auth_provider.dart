@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/error/failures.dart';
+import '../../../core/localization/app_language.dart';
 import '../../../core/network/network_client.dart';
+import '../../../core/session/auth_status.dart';
+import '../../../core/session/session_manager.dart';
 import '../../notifications/services/notification_service.dart';
 import '../services/auth_service.dart';
 
@@ -53,100 +59,174 @@ class AuthState {
   }
 }
 
+/// Why sending or checking a login code did not work — each has its own message on screen.
+enum LoginProblem {
+  offline,
+  phoneInvalid,
+  smsFailed,
+  waitBeforeResend,
+  codeWrong,
+  codeExpired,
+  codeLocked,
+  tooManyTries,
+  unknown,
+}
+
+class LoginOutcome {
+  final LoginProblem? problem;
+
+  /// After a wrong code: how many tries are left.
+  final int? attemptsLeft;
+
+  /// When a new code can be asked for (after sending, or when asked too soon).
+  final int? waitSeconds;
+
+  const LoginOutcome.success({this.waitSeconds})
+      : problem = null,
+        attemptsLeft = null;
+
+  const LoginOutcome.failed(LoginProblem this.problem, {this.attemptsLeft, this.waitSeconds});
+
+  bool get ok => problem == null;
+
+  factory LoginOutcome.fromError(Object error) {
+    if (error is NetworkFailure) return const LoginOutcome.failed(LoginProblem.offline);
+    if (error is! Failure) return const LoginOutcome.failed(LoginProblem.unknown);
+    final details = error.details ?? const {};
+    int? number(String key) => details[key] is num ? (details[key] as num).toInt() : null;
+    switch (error.code) {
+      case 'PHONE_INVALID':
+        return const LoginOutcome.failed(LoginProblem.phoneInvalid);
+      case 'SMS_FAILED':
+        return const LoginOutcome.failed(LoginProblem.smsFailed);
+      case 'OTP_COOLDOWN':
+        return LoginOutcome.failed(LoginProblem.waitBeforeResend, waitSeconds: number('retryAfterSeconds'));
+      case 'OTP_INVALID':
+        return LoginOutcome.failed(LoginProblem.codeWrong, attemptsLeft: number('attemptsLeft'));
+      case 'OTP_EXPIRED':
+        return const LoginOutcome.failed(LoginProblem.codeExpired);
+      case 'OTP_LOCKED':
+        return const LoginOutcome.failed(LoginProblem.codeLocked);
+    }
+    if (error.statusCode == 429) return const LoginOutcome.failed(LoginProblem.tooManyTries);
+    return const LoginOutcome.failed(LoginProblem.unknown);
+  }
+}
+
 class AuthNotifier extends StateNotifier<AuthState> {
   static const String _prefUserIdKey = 'kissan_auth_user_id';
   static const String _prefPhoneKey = 'kissan_auth_phone';
   static const String _prefNameKey = 'kissan_auth_name';
   static const String _prefPhotoKey = 'kissan_auth_photo';
   static const String _prefLanguageKey = 'kissan_auth_language';
-  static const String _prefLoggedOutKey = 'kissan_auth_logged_out';
+  /// The first-run step still to do ('NAME'), kept so the app resumes there even offline.
+  static const String _prefOnboardingKey = 'kissan_onboarding_next';
+  /// Written by app builds that logged everyone in as a demo farmer; no longer used.
+  static const String _legacyLoggedOutKey = 'kissan_auth_logged_out';
 
   final AuthService _authService;
   final NetworkClient _networkClient;
+  StreamSubscription<SessionEndReason>? _sessionEnded;
 
   AuthNotifier({
     AuthService? authService,
     NetworkClient? networkClient,
-  })  : _authService = authService ?? AuthService(),
+  })  : _authService = authService ?? AuthService(networkClient: networkClient),
         _networkClient = networkClient ?? NetworkClient(),
         super(const AuthState()) {
-    _tryAutoLogin();
+    _sessionEnded = _networkClient.session.ended.listen((reason) {
+      // The server ended the session (logged out elsewhere, or unused for a year).
+      if (reason == SessionEndReason.serverEnded) _forgetUser();
+    });
+    _restore();
   }
 
-  /// Attempts to restore a persisted session on app startup
-  Future<void> _tryAutoLogin() async {
+  SessionManager get _session => _networkClient.session;
+
+  /// Reads the saved login (on the phone only, so the splash never waits for the network).
+  Future<void> _restore() async {
     state = state.copyWith(isLoading: true);
     try {
-      await _networkClient.loadPersistedToken();
-      if (_networkClient.hasToken) {
-        final prefs = await SharedPreferences.getInstance();
-        var userId = prefs.getString(_prefUserIdKey);
-        var phone = prefs.getString(_prefPhoneKey);
-        var name = prefs.getString(_prefNameKey);
-        var photo = prefs.getString(_prefPhotoKey);
-        var languageCode = prefs.getString(_prefLanguageKey) ?? state.languageCode;
-
-        // Immediately set state from cache so splash screen can proceed
-        state = state.copyWith(
-          isAuthenticated: true,
-          isLoading: false,
-          userId: userId,
-          phoneNumber: phone,
-          userName: name ?? 'farmer',
-          photoUrl: photo,
-          languageCode: languageCode,
-          token: _networkClient.authToken,
-        );
-        debugPrint('[AuthNotifier] Auto-login restored for $name ($phone)');
-
-        // Fetch latest profile from backend asynchronously to sync admin edits
-        Future.microtask(() async {
-          try {
-            final response = await _networkClient.get<dynamic>('/farmers/me');
-            final raw = response.data;
-            final data = raw is Map<String, dynamic> && raw['data'] is Map<String, dynamic>
-                ? raw['data'] as Map<String, dynamic>
-                : raw;
-            if (data is Map<String, dynamic>) {
-              final newName = data['name'] as String? ?? name;
-              final newPhoto = (data['photoUrl'] ?? data['photo_url']) as String? ?? photo;
-              final newPhone = (data['phoneNumber'] ?? data['phone_number']) as String? ?? phone;
-              var newLanguageCode = languageCode;
-              final remoteLang = (data['languageCode'] ?? data['language_code']) as String?;
-              if (remoteLang != null) {
-                newLanguageCode = remoteLang;
-              }
-
-              // Update prefs with latest
-              await prefs.setString(_prefNameKey, newName ?? 'farmer');
-              if (newPhoto != null) await prefs.setString(_prefPhotoKey, newPhoto);
-
-              // Update state with fresh data
-              if (mounted) {
-                state = state.copyWith(
-                  userName: newName ?? 'farmer',
-                  photoUrl: newPhoto,
-                  phoneNumber: newPhone,
-                  languageCode: newLanguageCode,
-                );
-              }
-            }
-          } catch (e) {
-            debugPrint('[AuthNotifier] Failed to sync profile on auto-login: $e');
-          }
-        });
-      } else {
-        final prefs = await SharedPreferences.getInstance();
-        final explicitlyLoggedOut = prefs.getBool(_prefLoggedOutKey) ?? false;
-        if (!explicitlyLoggedOut) {
-          final loggedIn = await loginWithRamAccount();
-          if (loggedIn) return;
-        }
+      await _session.restore();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_legacyLoggedOutKey);
+      languageChosen.value = (prefs.getString(_prefLanguageKey) ?? '').isNotEmpty;
+      if (!_session.hasSession) {
+        await _clearCachedUser(prefs);
         state = state.copyWith(isAuthenticated: false, isLoading: false);
+        authStatus.value = AuthStatus.signedOut;
+        return;
+      }
+
+      final name = prefs.getString(_prefNameKey);
+      final phone = prefs.getString(_prefPhoneKey);
+      final photo = prefs.getString(_prefPhotoKey);
+      final languageCode = prefs.getString(_prefLanguageKey) ?? state.languageCode;
+      state = state.copyWith(
+        isAuthenticated: true,
+        isLoading: false,
+        userId: prefs.getString(_prefUserIdKey),
+        phoneNumber: phone,
+        userName: name ?? 'farmer',
+        photoUrl: photo,
+        languageCode: languageCode,
+        token: _session.accessToken,
+      );
+      authStatus.value =
+          prefs.getString(_prefOnboardingKey) == null ? AuthStatus.signedIn : AuthStatus.onboarding;
+      debugPrint('[AuthNotifier] Session restored');
+
+      // Fetch the latest profile in the background so staff edits show up.
+      unawaited(_syncProfile(prefs, name: name, phone: phone, photo: photo, languageCode: languageCode));
+    } catch (e) {
+      debugPrint('[AuthNotifier] Restoring the session failed: $e');
+      state = state.copyWith(isAuthenticated: false, isLoading: false);
+      authStatus.value = AuthStatus.signedOut;
+    }
+  }
+
+  Future<void> _syncProfile(
+    SharedPreferences prefs, {
+    String? name,
+    String? phone,
+    String? photo,
+    String? languageCode,
+  }) async {
+    try {
+      final response = await _networkClient.get<dynamic>('/farmers/me');
+      final raw = response.data;
+      final data = raw is Map<String, dynamic> && raw['data'] is Map<String, dynamic>
+          ? raw['data'] as Map<String, dynamic>
+          : raw;
+      if (data is! Map<String, dynamic> || !mounted || !state.isAuthenticated) return;
+      final newName = data['name'] as String? ?? name;
+      final newPhoto = (data['photoUrl'] ?? data['photo_url']) as String? ?? photo;
+      final newPhone = (data['phoneNumber'] ?? data['phone_number']) as String? ?? phone;
+      final remoteLang = (data['languageCode'] ?? data['language_code']) as String?;
+
+      await prefs.setString(_prefNameKey, newName ?? 'farmer');
+      if (newPhoto != null) await prefs.setString(_prefPhotoKey, newPhoto);
+      if (data.containsKey('onboarding')) {
+        final step = onboardingStepOf(data['onboarding']);
+        if (step == null) {
+          await prefs.remove(_prefOnboardingKey);
+          // Finished elsewhere (another phone, or staff filled it in): nothing to resume here.
+          if (authStatus.value == AuthStatus.onboarding) authStatus.value = AuthStatus.signedIn;
+        } else {
+          // Asked at the next app start, never in the middle of what the farmer is doing now.
+          await prefs.setString(_prefOnboardingKey, step);
+        }
+      }
+      if (mounted && state.isAuthenticated) {
+        state = state.copyWith(
+          userName: newName ?? 'farmer',
+          photoUrl: newPhoto,
+          phoneNumber: newPhone,
+          languageCode: remoteLang ?? languageCode,
+        );
       }
     } catch (e) {
-      debugPrint('[AuthNotifier] Auto-login failed: $e');
-      state = state.copyWith(isAuthenticated: false, isLoading: false);
+      debugPrint('[AuthNotifier] Failed to sync profile after restoring the session: $e');
     }
   }
 
@@ -158,31 +238,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
     });
   }
 
-  /// Sends OTP to the given phone number via backend
-  Future<String?> sendOtp(String phoneNumber) async {
+  /// Asks the server to send a login code by SMS to [phoneNumber] (+91XXXXXXXXXX).
+  Future<LoginOutcome> sendOtp(String phoneNumber) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final devOtp = await _authService.sendPhoneOtp(phoneNumber: phoneNumber);
+      final sent = await _authService.sendPhoneOtp(phoneNumber: phoneNumber);
       state = state.copyWith(isLoading: false);
-      return devOtp;
+      return LoginOutcome.success(waitSeconds: sent.resendAfterSeconds);
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Failed to send OTP. Please try again.',
-      );
-      return null;
+      debugPrint('[AuthNotifier] Sending the login code failed: $e');
+      state = state.copyWith(isLoading: false, errorMessage: 'Failed to send OTP. Please try again.');
+      return LoginOutcome.fromError(e);
     }
   }
 
   Future<void> _persistAuthResult(AuthResult result) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefLoggedOutKey, false);
     await prefs.setString(_prefUserIdKey, result.userId);
     await prefs.setString(_prefPhoneKey, result.phoneNumber);
     await prefs.setString(_prefNameKey, result.name);
     await prefs.setString(_prefLanguageKey, state.languageCode ?? 'en');
+    languageChosen.value = true;
     if (result.photoUrl != null) {
       await prefs.setString(_prefPhotoKey, result.photoUrl!);
+    }
+    final step = result.onboardingStep;
+    if (step == null) {
+      await prefs.remove(_prefOnboardingKey);
+    } else {
+      await prefs.setString(_prefOnboardingKey, step);
     }
 
     state = state.copyWith(
@@ -194,6 +278,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       photoUrl: result.photoUrl,
       token: result.token,
     );
+    authStatus.value = step == null ? AuthStatus.signedIn : AuthStatus.onboarding;
 
     NotificationService().registerDeviceToken(
       userId: result.userId,
@@ -201,81 +286,75 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  /// Signs into the seeded real DB farmer account "RAM" (+919900112233)
-  Future<bool> loginWithRamAccount() async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
-    try {
-      final result = await _authService.loginWithSeededFarmer(
-        phoneNumber: '+919900112233',
-        name: 'RAM',
-        languageCode: state.languageCode,
-      );
-      await _persistAuthResult(result);
-      debugPrint('[AuthNotifier] Signed in as seeded farmer: ${result.name} (${result.userId})');
-      return true;
-    } catch (e) {
-      debugPrint('[AuthNotifier] RAM farmer login fallback: $e');
-      state = state.copyWith(isLoading: false);
-      return false;
-    }
-  }
-
-  /// Verifies OTP with backend and completes login
-  Future<bool> verifyOtpAndLogin({
+  /// Checks the SMS code; on success the farmer stays logged in until they log out.
+  Future<LoginOutcome> verifyOtpAndLogin({
     required String phoneNumber,
     required String otp,
     String? name,
   }) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    // The language the farmer chose at the start of the app (saved on their account).
+    final languageCode = LanguageProvider().currentLanguage.code;
+    state = state.copyWith(isLoading: true, errorMessage: null, languageCode: languageCode);
     try {
       final result = await _authService.verifyPhoneOtp(
         phoneNumber: phoneNumber,
         otp: otp,
         name: name,
-        languageCode: state.languageCode,
+        languageCode: languageCode,
       );
-
       await _persistAuthResult(result);
-      debugPrint('[AuthNotifier] Login successful: ${result.name}');
-      return true;
+      debugPrint('[AuthNotifier] Login successful');
+      return const LoginOutcome.success();
     } catch (e) {
       debugPrint('[AuthNotifier] Login failed: $e');
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Invalid OTP. Please try again.',
-      );
-      return false;
+      state = state.copyWith(isLoading: false, errorMessage: 'Invalid OTP. Please try again.');
+      return LoginOutcome.fromError(e);
     }
   }
 
-  /// Legacy login method (kept for backward compatibility)
-  void login(String phone, String name) {
-    state = state.copyWith(
-      isAuthenticated: true,
-      phoneNumber: phone,
-      userName: name,
-    );
-
-    NotificationService().registerDeviceToken(
-      userId: phone,
-      language: state.languageCode,
-    );
+  /// Logs out on this phone at once, and tells the server in the background.
+  Future<void> logout() async {
+    final userId = state.userId;
+    final refreshToken = _session.refreshToken;
+    await _session.end(SessionEndReason.loggedOut);
+    // The language stays: logging in again starts at the mobile number, in that language.
+    await _forgetUser();
+    debugPrint('[AuthNotifier] Logged out');
+    unawaited(_authService.logout(userId: userId, refreshToken: refreshToken));
   }
 
-  /// Logs out the user, clears all persisted data
-  Future<void> logout() async {
-    await _authService.logout(userId: state.userId);
+  /// Clears the farmer's details on this phone and shows the start of the app.
+  Future<void> _forgetUser() async {
+    try {
+      await _clearCachedUser(await SharedPreferences.getInstance());
+    } catch (_) {}
+    if (mounted) state = AuthState(isAuthenticated: false, languageCode: state.languageCode);
+    authStatus.value = AuthStatus.signedOut;
+  }
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefLoggedOutKey, true);
+  Future<void> _clearCachedUser(SharedPreferences prefs) async {
     await prefs.remove(_prefUserIdKey);
     await prefs.remove(_prefPhoneKey);
     await prefs.remove(_prefNameKey);
     await prefs.remove(_prefPhotoKey);
-    await prefs.remove(_prefLanguageKey);
+    await prefs.remove(_prefOnboardingKey);
+  }
 
-    state = const AuthState(isAuthenticated: false);
-    debugPrint('[AuthNotifier] Logged out');
+  /// The farmer confirmed their name (saved on the server): onboarding is done on this phone.
+  Future<void> nameConfirmed(String name) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefNameKey, name);
+      await prefs.remove(_prefOnboardingKey);
+    } catch (_) {}
+    if (mounted) state = state.copyWith(userName: name);
+    if (authStatus.value == AuthStatus.onboarding) authStatus.value = AuthStatus.signedIn;
+  }
+
+  @override
+  void dispose() {
+    _sessionEnded?.cancel();
+    super.dispose();
   }
 }
 

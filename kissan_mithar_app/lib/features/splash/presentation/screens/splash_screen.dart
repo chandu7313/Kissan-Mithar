@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/session/auth_status.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -51,18 +53,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _navigateWhenReady();
   }
 
-  /// Waits for both the minimum splash animation and auth state resolution,
-  /// then navigates to the appropriate screen.
+  /// Waits for the saved login (read on the phone, never the network) and the logo's short
+  /// fade-in, then opens home, the step to resume, or the first login step.
   Future<void> _navigateWhenReady() async {
-    // Minimum splash display time for the animation to play
-    final minSplashDelay = Future.delayed(const Duration(milliseconds: 2200));
+    // Just long enough for the logo to appear; a returning farmer is not kept waiting.
+    final minSplashDelay = Future.delayed(const Duration(milliseconds: 900));
 
-    // Wait for auth state to finish loading (auto-login check)
+    // Wait until the saved login has been read (on the phone only — no network).
+    ref.read(authProvider);
     final authReady = Future.doWhile(() async {
       await Future.delayed(const Duration(milliseconds: 100));
       if (!mounted) return false; // Stop polling if widget is disposed
-      final authState = ref.read(authProvider);
-      return authState.isLoading; // Keep polling while still loading
+      return authStatus.value == AuthStatus.unknown;
     });
 
     // Wait for both to complete
@@ -73,14 +75,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (widget.onSplashComplete != null) {
       widget.onSplashComplete!();
     } else {
-      final authState = ref.read(authProvider);
-      if (authState.isAuthenticated) {
-        // User has a persisted session — skip language/phone/OTP, go straight home
-        context.go('/home');
-      } else {
-        // No persisted session — start the login flow
-        context.go('/language');
-      }
+      // Logged in: home (or the first-run step left). Logged out: the language question, or
+      // straight to the mobile number when a language was chosen before.
+      context.go(startLocation(authStatus.value, languageChosen: languageChosen.value));
     }
   }
 
@@ -182,31 +179,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                                 ),
                               ),
 
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 18),
 
-                              // Tagline
-                              const Text(
-                                'Smart Farming, Simple Language.',
+                              // Tagline, in the farmer's language once one is chosen.
+                              Text(
+                                AppLocalizations.of(context)?.splashTagline ?? 'Your Farming Companion',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.secondaryBrown,
                                   letterSpacing: 0.2,
                                   height: 1.3,
-                                ),
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              const Text(
-                                'సులభమైన వ్యవసాయం • सरल खेती',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                  letterSpacing: 0.1,
                                 ),
                               ),
 

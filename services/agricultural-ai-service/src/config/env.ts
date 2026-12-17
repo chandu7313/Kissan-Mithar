@@ -41,6 +41,8 @@ export const env = {
   GEMINI_TTS_VOICE: process.env.GEMINI_TTS_VOICE || 'Sulafat',
   // How fast KM 360 talks: 'slow' (clear, with pauses; for first-time users) or 'normal'.
   TTS_PACE: process.env.TTS_PACE === 'slow' ? 'slow' : 'normal',
+  /** Private S3 bucket for the voice guide's clips (each sentence is voiced once). Empty: kept in memory. */
+  VOICE_BUCKET: process.env.VOICE_BUCKET || '',
   // Backup AI when Gemini is busy (OpenAI-compatible API), and its speech-to-text model.
   GROQ_API_KEY: process.env.GROQ_API_KEY || '',
   GROQ_MODEL: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',

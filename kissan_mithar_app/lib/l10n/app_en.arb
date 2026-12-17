@@ -356,5 +356,103 @@
   "orchardLandSizeRequired": "Please choose your land size before submitting.",
   "offlineTitle": "No internet connection",
   "offlineHint": "Check your mobile data or Wi-Fi",
-  "backOnline": "Back online"
+  "backOnline": "Back online",
+  "otpWrongTriesLeft": "Wrong code. {count} tries left.",
+  "@otpWrongTriesLeft": {
+    "description": "After a wrong SMS login code",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "otpExpired": "This code has expired. Please ask for a new code.",
+  "otpLocked": "Too many wrong codes. Please ask for a new code.",
+  "otpWaitSeconds": "Please wait {seconds} seconds before asking for a new code.",
+  "@otpWaitSeconds": {
+    "description": "Asked for a new SMS code too soon",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "smsNotSent": "We could not send the SMS. Please try again in a minute.",
+  "tooManyTriesWait": "Too many tries. Please wait 10 minutes and try again.",
+  "splashTagline": "Your Farming Companion",
+  "@splashTagline": {
+    "description": "Splash screen tagline under KISSAN MITHAR"
+  },
+  "voiceListenAgain": "Listen again",
+  "@voiceListenAgain": {
+    "description": "Button: the voice guide says the screen again"
+  },
+  "voiceTurnOff": "Turn voice off",
+  "@voiceTurnOff": {
+    "description": "Button: mute the voice guide"
+  },
+  "voiceTurnOn": "Turn voice on",
+  "@voiceTurnOn": {
+    "description": "Button: unmute the voice guide"
+  },
+  "nameTapMic": "Tap the microphone and say your name",
+  "@nameTapMic": {
+    "description": "Name step: waiting for the farmer to tap the microphone"
+  },
+  "nameListening": "Listening… say your name",
+  "@nameListening": {
+    "description": "Name step: recording"
+  },
+  "nameStop": "Stop",
+  "@nameStop": {
+    "description": "Name step: stop recording and use what was said"
+  },
+  "nameUnderstanding": "Understanding your name…",
+  "@nameUnderstanding": {
+    "description": "Name step: the recording is being understood"
+  },
+  "nameYes": "Yes",
+  "@nameYes": {
+    "description": "Name step: confirm the name heard"
+  },
+  "nameSayAgain": "Say again",
+  "@nameSayAgain": {
+    "description": "Name step: discard the name heard and record again"
+  },
+  "nameTypeInstead": "Type my name",
+  "@nameTypeInstead": {
+    "description": "Name step: type the name instead of saying it"
+  },
+  "nameSpeakInstead": "Say my name instead",
+  "@nameSpeakInstead": {
+    "description": "Name step: go back from typing to saying the name"
+  },
+  "nameFieldHint": "Your name",
+  "@nameFieldHint": {
+    "description": "Name step: hint in the name field"
+  },
+  "nameInvalid": "Please write your name in letters.",
+  "@nameInvalid": {
+    "description": "Name step: the typed name is not a name"
+  },
+  "nameSaving": "Saving…",
+  "@nameSaving": {
+    "description": "Name step: saving the confirmed name"
+  },
+  "nameSaveFailed": "We could not save your name. Please try again.",
+  "@nameSaveFailed": {
+    "description": "Name step: saving failed"
+  },
+  "micBlocked": "The microphone is turned off for this app. Allow it in Settings, or type your name.",
+  "@micBlocked": {
+    "description": "Name step: microphone permission refused"
+  },
+  "openSettings": "Open Settings",
+  "@openSettings": {
+    "description": "Button: open the phone settings for this app"
+  },
+  "somethingWentWrong": "Something went wrong. Please try again.",
+  "@somethingWentWrong": {
+    "description": "A request failed on the server"
+  }
 }

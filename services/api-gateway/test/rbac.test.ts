@@ -170,6 +170,22 @@ async function main() {
     ['Marketing → farm records (no farmer view)', P('MARKETING_MANAGER'), 'GET', '/farm-records/summary', {}, false],
     ['Finance → farm records list', P('FINANCE_COMPLIANCE'), 'GET', '/farm-records/farmers', {}, false],
     ['Staff → write a farm record book', P('SUPER_ADMIN'), 'PUT', '/farm-records/me', {}, false],
+    // The app renews its session and logs out with the refresh token, even after the access token expired.
+    ['Anonymous → renew app session', undefined, 'POST', '/auth/refresh', {}, true],
+    ['Anonymous → log out with refresh token', undefined, 'POST', '/auth/logout', {}, true],
+    ['Farmer → renew app session', farmer, 'POST', '/auth/refresh', {}, true],
+    // Onboarding: name and guide voice cost AI credits, so only signed-in farmers may call them.
+    ['Anonymous → spoken name', undefined, 'POST', '/ai/name', {}, false],
+    ['Farmer → spoken name', farmer, 'POST', '/ai/name', {}, true],
+    ['Staff → spoken name', P('SUPER_ADMIN'), 'POST', '/ai/name', {}, false],
+    ['Anonymous → guide voice', undefined, 'POST', '/ai/voice/say', {}, false],
+    ['Farmer → guide voice', farmer, 'POST', '/ai/voice/say', {}, true],
+    ['Farmer → read own onboarding', farmer, 'GET', '/farmers/me/onboarding', {}, true],
+    ['Farmer → save own onboarding', farmer, 'PUT', '/farmers/me/onboarding', {}, true],
+    ['Anonymous → save onboarding', undefined, 'PUT', '/farmers/me/onboarding', {}, false],
+    ['Staff → save a farmer\'s onboarding as "me"', P('SUPER_ADMIN'), 'PUT', '/farmers/me/onboarding', {}, false],
+    // KM 360 chat stays open to guests.
+    ['Anonymous → KM 360 chat', undefined, 'POST', '/ai/chat', {}, true],
   ];
   for (const [name, principal, method, path, body, expected] of cases) {
     const d = evaluatePolicy(method, path, principal, body);

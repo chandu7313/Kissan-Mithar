@@ -1027,4 +1027,89 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get backOnline => 'ఇంటర్నెట్ మళ్ళీ వచ్చింది';
+
+  @override
+  String otpWrongTriesLeft(int count) {
+    return 'కోడ్ తప్పు. ఇంకా $count ప్రయత్నాలు మిగిలి ఉన్నాయి.';
+  }
+
+  @override
+  String get otpExpired => 'ఈ కోడ్ గడువు ముగిసింది. దయచేసి కొత్త కోడ్ అడగండి.';
+
+  @override
+  String get otpLocked =>
+      'చాలా సార్లు తప్పు కోడ్ ఇచ్చారు. దయచేసి కొత్త కోడ్ అడగండి.';
+
+  @override
+  String otpWaitSeconds(int seconds) {
+    return 'కొత్త కోడ్ అడగడానికి $seconds సెకన్లు ఆగండి.';
+  }
+
+  @override
+  String get smsNotSent =>
+      'SMS పంపలేకపోయాము. దయచేసి ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి.';
+
+  @override
+  String get tooManyTriesWait =>
+      'చాలా ప్రయత్నాలు చేశారు. దయచేసి 10 నిమిషాలు ఆగి మళ్ళీ ప్రయత్నించండి.';
+
+  @override
+  String get splashTagline => 'మీ వ్యవసాయ సహచరుడు';
+
+  @override
+  String get voiceListenAgain => 'మళ్ళీ వినండి';
+
+  @override
+  String get voiceTurnOff => 'వాయిస్ ఆఫ్ చేయండి';
+
+  @override
+  String get voiceTurnOn => 'వాయిస్ ఆన్ చేయండి';
+
+  @override
+  String get nameTapMic => 'మైక్ నొక్కి మీ పేరు చెప్పండి';
+
+  @override
+  String get nameListening => 'వింటున్నాం… మీ పేరు చెప్పండి';
+
+  @override
+  String get nameStop => 'ఆపండి';
+
+  @override
+  String get nameUnderstanding => 'మీ పేరు అర్థం చేసుకుంటున్నాం…';
+
+  @override
+  String get nameYes => 'అవును';
+
+  @override
+  String get nameSayAgain => 'మళ్లీ చెప్పండి';
+
+  @override
+  String get nameTypeInstead => 'పేరు టైప్ చేయండి';
+
+  @override
+  String get nameSpeakInstead => 'పేరు మాటల్లో చెప్పండి';
+
+  @override
+  String get nameFieldHint => 'మీ పేరు';
+
+  @override
+  String get nameInvalid => 'దయచేసి మీ పేరును అక్షరాలతో రాయండి.';
+
+  @override
+  String get nameSaving => 'సేవ్ చేస్తున్నాం…';
+
+  @override
+  String get nameSaveFailed =>
+      'మీ పేరు సేవ్ కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.';
+
+  @override
+  String get micBlocked =>
+      'ఈ యాప్‌కు మైక్ అనుమతి లేదు. సెట్టింగ్స్‌లో అనుమతి ఇవ్వండి, లేదా మీ పేరు టైప్ చేయండి.';
+
+  @override
+  String get openSettings => 'సెట్టింగ్స్ తెరవండి';
+
+  @override
+  String get somethingWentWrong =>
+      'ఏదో పొరపాటు జరిగింది. దయచేసి మళ్ళీ ప్రయత్నించండి.';
 }

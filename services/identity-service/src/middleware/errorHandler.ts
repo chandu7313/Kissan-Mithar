@@ -99,14 +99,17 @@ export const errorHandler = (
 
   // In production: NEVER leak internal error details or stack traces
   const isProduction = process.env.NODE_ENV === 'production';
+  // For 500s in production only our own error code survives (e.g. SMS_FAILED), so the app
+  // can still show the right message.
+  const serverErrorCode =
+    err instanceof AppError && typeof details?.code === 'string' ? { code: details.code } : undefined;
 
   res.status(statusCode).json({
     success: false,
     error: {
       message,
       statusCode,
-      // Only include details for validation errors, never for 500s in production
-      details: isProduction && statusCode >= 500 ? undefined : details,
+      details: isProduction && statusCode >= 500 ? serverErrorCode : details,
       timestamp: new Date().toISOString(),
     },
   });

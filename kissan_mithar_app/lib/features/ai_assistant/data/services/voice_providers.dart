@@ -68,6 +68,9 @@ class LocalTTSProvider implements TTSProvider {
 /// by itself once they pause after speaking, or if they never start.
 /// In a browser there is no file to write to, so it records a WAV in memory instead.
 class DeviceVoiceRecorder implements VoiceRecorder {
+  /// [maxLength]: the recording stops by itself after this long (a name needs far less than a question).
+  DeviceVoiceRecorder({this.maxLength = defaultMaxLength});
+
   final AudioRecorder _recorder = AudioRecorder();
   StreamSubscription<Amplitude>? _levels;
   Timer? _maxTimer;
@@ -81,7 +84,8 @@ class DeviceVoiceRecorder implements VoiceRecorder {
   static const double speechLevel = -38;
   static const Duration pauseAfterSpeech = Duration(milliseconds: 1400);
   static const Duration waitForSpeech = Duration(seconds: 7);
-  static const Duration maxLength = Duration(seconds: 60);
+  static const Duration defaultMaxLength = Duration(seconds: 60);
+  final Duration maxLength;
 
   @override
   bool get isRecording => _recording;

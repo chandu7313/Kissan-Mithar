@@ -71,6 +71,11 @@ model Farmer {
   sourceType             String?
   sourceReference        String?
   demoBatchId            String?
+  /// The confirmed name in English letters (a transliteration, for staff search).
+  nameLatin              String?
+  /// How the name was given: VOICE (said and confirmed in onboarding) or TYPED.
+  nameSource             String?
+  nameConfirmedAt        DateTime?
 
   orchardRequests     OrchardRequest[]
   consultations       Consultation[]
@@ -331,6 +336,48 @@ model EmailOtp {
   @@index([email, purpose, isUsed, expiresAt])
   @@index([expiresAt])
   @@map("email_otps")
+}
+
+/// One-time SMS login codes, stored only as an HMAC. Owner: identity-service.
+model PhoneOtp {
+  id          String    @id @default(uuid())
+  /// Last 10 digits of the mobile number
+  phone       String
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  requestIp   String?
+  provider    String?
+  providerRef String?
+  createdAt   DateTime  @default(now())
+
+  @@index([phone, createdAt(sort: Desc)], map: "phone_otps_phone_created_idx")
+  @@index([expiresAt], map: "phone_otps_expires_idx")
+  @@map("phone_otps")
+}
+
+/// App sessions that keep a farmer logged in (refresh tokens, stored only as a hash).
+/// Each refresh replaces the row with a new one in the same family. Owner: identity-service.
+model AuthSession {
+  id               String    @id @default(uuid())
+  userId           String
+  role             String    @default("FARMER")
+  familyId         String
+  refreshTokenHash String    @unique(map: "auth_sessions_refresh_hash_key")
+  deviceLabel      String?
+  userAgent        String?
+  ipAddress        String?
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  revokeReason     String?
+  replacedById     String?
+
+  @@index([userId], map: "auth_sessions_user_idx")
+  @@index([familyId], map: "auth_sessions_family_idx")
+  @@map("auth_sessions")
 }
 
 model MandiPrice {

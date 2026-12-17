@@ -58,6 +58,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { id: 'auth.public', methods: '*', pattern: /^\/auth(\/|$)/, ...PUBLIC },
 
   { id: 'farmers.me', methods: ['GET', 'PATCH'], pattern: r('/farmers/me'), anon: false, farmer: true, staff: false },
+  { id: 'farmers.me.onboarding', methods: ['GET', 'PUT'], pattern: r('/farmers/me/onboarding'), anon: false, farmer: true, staff: false },
   { id: 'farmers.list', methods: ['GET'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.view'] },
   {
     id: 'farmers.create', methods: ['POST'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.create'],
@@ -416,6 +417,9 @@ export const ROUTE_RULES: RouteRule[] = [
   },
 
   // ---------------------------------------------------------------- KM 360 / AI
+  // First-run onboarding: the farmer's spoken name, and guide sentences with it (paid AI calls).
+  { id: 'ai.name', methods: ['POST'], pattern: r('/ai/name'), anon: false, farmer: true, staff: false },
+  { id: 'ai.voice.say', methods: ['POST'], pattern: r('/ai/voice/say'), anon: false, farmer: true, staff: false },
   { id: 'ai', methods: '*', pattern: /^\/ai(\/|$)/, anon: true, farmer: true, staff: ['km360.view'] },
   { id: 'weather', methods: ['GET'], pattern: /^\/weather(\/|$)/, ...PUBLIC },
   { id: 'advisories.read', methods: ['GET'], pattern: r('/advisories'), ...PUBLIC },

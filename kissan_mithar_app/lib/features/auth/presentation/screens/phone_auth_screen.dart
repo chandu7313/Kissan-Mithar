@@ -3,12 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/voice/voice_bar.dart';
+import '../../../../core/voice/voice_guide.dart';
 import '../../../../shared/widgets/farmer_app_bar.dart';
 import '../../../../shared/widgets/farmer_illustration_banner.dart';
 import '../../../../shared/widgets/large_button.dart';
 import '../../providers/auth_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../login_messages.dart';
 
 class PhoneAuthScreen extends ConsumerStatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -20,77 +24,84 @@ class PhoneAuthScreen extends ConsumerStatefulWidget {
 class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
   final TextEditingController _phoneController = TextEditingController();
   bool _isSending = false;
+  late final VoiceGuide _guide;
+
+  @override
+  void initState() {
+    super.initState();
+    _guide = ref.read(voiceGuideProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _say('phone.prompt');
+    });
+  }
 
   @override
   void dispose() {
+    _guide.stop(owner: this);
     _phoneController.dispose();
     super.dispose();
   }
 
+  void _say(String? prompt) {
+    if (prompt == null) return;
+    _guide.say([VoiceLine.prompt(prompt, ref.read(languageNotifierProvider).code)], owner: this);
+  }
+
   Future<void> _onSendOtp() async {
+    final l10n = AppLocalizations.of(context)!;
     final phone = _phoneController.text.trim();
-    if (phone.length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.enterValidMobile),
-          backgroundColor: Colors.red,
-        ),
-      );
+    if (!isValidIndianMobile(phone)) {
+      _showError(l10n.enterValidMobile);
+      _say('phone.invalid');
       return;
     }
+    await _guide.stop(owner: this);
 
     final displayNumber = '+91$phone';
     setState(() => _isSending = true);
 
-    // Call backend to send OTP
-    final devOtp = await ref.read(authProvider.notifier).sendOtp(displayNumber);
+    // The server sends the code by SMS; it never comes back to the app.
+    final outcome = await ref.read(authProvider.notifier).sendOtp(displayNumber);
 
     if (!mounted) return;
     setState(() => _isSending = false);
 
-    if (devOtp != null) {
+    // A code sent moments ago (asked again too soon) is still on its way: go and enter it.
+    if (outcome.ok || outcome.problem == LoginProblem.waitBeforeResend) {
+      if (!outcome.ok) _showError(loginProblemMessage(l10n, outcome, sendingCode: true));
       context.pushNamed(
         AppRoutes.otpVerify,
         extra: {
           'phoneNumber': displayNumber,
-          'devOtp': devOtp,
+          'resendAfterSeconds': outcome.waitSeconds ?? 30,
         },
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.failedToSendOtp),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showError(loginProblemMessage(l10n, outcome, sendingCode: true));
+      _say(loginProblemPrompt(outcome.problem));
     }
   }
 
-  Future<void> _onLoginAsRam() async {
-    setState(() => _isSending = true);
-    final ok = await ref.read(authProvider.notifier).loginWithRamAccount();
-    if (!mounted) return;
-    setState(() => _isSending = false);
-    if (ok) {
-      context.go('/home');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not connect to server to sign in as RAM.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final lang = ref.watch(languageNotifierProvider).code;
+    // The language was changed here (the language button): say it again in that language.
+    ref.listen(languageNotifierProvider, (before, now) {
+      if (before != now) _say('phone.prompt');
+    });
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: FarmerAppBar(
-        onBackTap: () => context.pop(),
+        // Opened straight from the splash screen (language chosen earlier): back is the language.
+        onBackTap: () => context.canPop() ? context.pop() : context.go('/language'),
         showTractorIcon: true,
         showBrandTitle: true,
         showLanguagePill: true,
@@ -109,7 +120,14 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                   // Farmer Illustration Banner
                   const FarmerIllustrationBanner(),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 18),
+
+                  VoiceBar(
+                    text: VoiceLine.prompt('phone.prompt', lang).words,
+                    onReplay: () => _guide.replay(owner: this),
+                  ),
+
+                  const SizedBox(height: 22),
 
                   // Headline
                   Center(
@@ -126,22 +144,8 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 10),
-
-                  // Subtitle
-                  Center(
-                    child: Text(
-                      l10n.weWillSendCode,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 32),
+                  // (Why the number is needed is in the voice guide's words above.)
+                  const SizedBox(height: 22),
 
                   // Label
                   Text(
@@ -230,7 +234,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 44),
+                  const SizedBox(height: 28),
 
                   // Send OTP Button
                   LargeButton(
@@ -241,30 +245,6 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                       size: 20,
                     ),
                     onPressed: _isSending ? null : _onSendOtp,
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton.icon(
-                      onPressed: _isSending ? null : _onLoginAsRam,
-                      icon: const Icon(Icons.agriculture_rounded, color: AppColors.primaryGreen),
-                      label: const Text(
-                        'Quick Login as RAM (+91 9900112233)',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryGreen,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
                   ),
 
                   const SizedBox(height: 24),

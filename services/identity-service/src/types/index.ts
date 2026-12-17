@@ -16,6 +16,8 @@ export interface AuthUserPayload {
   photoUrl?: string;
   /** Effective permissions resolved by the gateway (only present on HMAC-verified gateway calls). */
   permissions?: string[];
+  /** App session (refresh-token family) this access token belongs to — farmer phone logins only. */
+  sid?: string;
 }
 
 export interface AuthenticatedRequest extends Request {
