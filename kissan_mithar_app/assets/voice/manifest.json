@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "version": "v1",
-  "updatedAt": "2026-12-17T13:48:01.724Z",
+  "updatedAt": "2026-12-17T15:46:03.049Z",
   "ttsVoice": "Sulafat",
   "style": "warm, patient and friendly, like a helpful young person from the village guiding an elder who is new to smartphones; slow, very clear and unhurried, with a short natural pause after each sentence",
   "clips": {
@@ -1880,17 +1880,17 @@
     "home.welcome_lead.te": {
       "prompt": "home.welcome_lead",
       "lang": "te",
-      "text": "కిసాన్ మిత్రకు స్వాగతం,",
+      "text": "కిసాన్ మిథార్‌కు స్వాగతం,",
       "source": "tts",
       "voice": "gemini:Sulafat",
-      "key": "v1/te/7b42e023cbe23400e0021f09b2071cc791861ffe",
+      "key": "v1/te/3e0eb5e952ef78859c41313b727209f73978802b",
       "format": "audio/mpeg",
       "version": "v1",
       "file": "home.welcome_lead.te.mp3",
       "cache": "bundled",
-      "sha256": "23e32141a4d2fad3ae11ad7ff08d952a54841f1f5071964d0d8a29c09ed1bfec",
-      "bytes": 9720,
-      "durationMs": 1944,
+      "sha256": "7d6ae109ee46703d5ab9dec68fb6076ca2771fda2c6053c409b2e5dfb6e92609",
+      "bytes": 10560,
+      "durationMs": 2112,
       "approval": "pending"
     },
     "home.welcome_lead.hi": {
