@@ -91,11 +91,11 @@ export function reviewClip(library: VoiceLibrary, id: string, decision: { approv
   return library.clips[id];
 }
 
-/** What the app needs: approved clips only, without reviewer details. */
+/** What the app may play: every clip except those marked Needs fix, without reviewer details. */
 export function publicManifest(library: VoiceLibrary) {
   const clips: Record<string, Pick<LibraryClip, 'sha256' | 'bytes' | 'durationMs' | 'source' | 'version' | 'lang' | 'prompt' | 'format' | 'segments'>> = {};
   for (const clip of Object.values(library.clips).sort((a, b) => a.id.localeCompare(b.id))) {
-    if (clip.approval !== 'approved') continue;
+    if (clip.approval === 'needs_fix') continue;
     clips[clip.id] = {
       sha256: clip.sha256,
       bytes: clip.bytes,

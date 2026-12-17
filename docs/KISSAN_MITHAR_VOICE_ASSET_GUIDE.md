@@ -5,7 +5,7 @@ How the farmer app's spoken instructions are made, checked, stored, cached and r
 ## 1. Principles
 
 1. **Recorded first, then reviewed synthetic, then dynamic.** A recording by a native speaker always takes priority. When there is none, a neutral synthetic (TTS) clip is generated **once** and reviewed. Audio made on demand is used only for words that cannot be prepared in advance (the farmer's name).
-2. **Nothing unreviewed is played.** A clip plays only after a reviewer marks it **OK**. Until then the app shows its words without voice.
+2. **Reviewers can silence any clip.** Every clip plays unless a reviewer marks it **Needs fix**; then it is not played until new audio is published. **OK** records that a native speaker checked it. The voice guide's words are spoken, not shown on screen.
 3. **Synthetic audio is labelled.** Every clip records `source: tts | recorded` and its voice (`gemini:Sulafat` or `recorded:<speaker>`). The portal shows "Synthetic voice" or "Recorded voice".
 4. **Generated once, reused forever.** Clips are stored by content hash and never regenerated unless their words change.
 5. **Farmers' recordings are not kept.** Speech the farmer records (for example their name) is transcribed in memory and discarded.
@@ -48,9 +48,9 @@ How the farmer app's spoken instructions are made, checked, stored, cached and r
 
 ## 5. How the app decides what to play
 
-1. Before it has ever reached the server, the approvals bundled with the build decide.
-2. After that, the server's approved list decides (`GET /ai/voice/manifest`, checked at most every 6 hours, 304 when unchanged, saved on the phone so it works offline).
-3. A clip missing from the approved list is not played (its words still show).
+1. Before it has ever reached the server, every bundled clip plays except those marked Needs fix in the build.
+2. After that, the server's list of playable clips decides (`GET /ai/voice/manifest`, checked at most every 6 hours, 304 when unchanged, saved on the phone so it works offline).
+3. A clip missing from the list (marked Needs fix) is not played.
 4. If the approved audio is the bundled audio (same hash), it plays from the app with no download.
 5. If the server approved newer audio, only that clip is downloaded (`GET /ai/voice/clips/<sha256>`), checked against its hash, and kept on the phone. Two tries, 8 s each; after a failure it is not retried for 5 minutes.
 6. The phone keeps at most 15 MB of downloaded clips and drops the least recently used. A damaged file is detected by its hash, deleted, and downloaded again.

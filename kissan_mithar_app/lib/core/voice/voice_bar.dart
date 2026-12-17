@@ -23,13 +23,7 @@ class VoiceControls extends ConsumerWidget {
       direction: direction,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RoundButton(
-          key: const ValueKey('voice-replay'),
-          icon: Icons.replay_rounded,
-          label: l10n.voiceListenAgain,
-          active: guide.speaking,
-          onTap: onReplay,
-        ),
+        _RoundButton(key: const ValueKey('voice-replay'), icon: Icons.replay_rounded, label: l10n.voiceListenAgain, active: guide.speaking, onTap: onReplay),
         const SizedBox(width: 10, height: 8),
         _RoundButton(
           key: const ValueKey('voice-mute'),
@@ -43,7 +37,7 @@ class VoiceControls extends ConsumerWidget {
   }
 }
 
-/// The words the voice guide says on this screen, always shown as text too, with its controls.
+/// The voice guide's controls for this screen (its words are spoken, not shown).
 class VoiceBar extends ConsumerWidget {
   const VoiceBar({super.key, required this.text, required this.onReplay});
 
@@ -53,38 +47,27 @@ class VoiceBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final speaking = ref.watch(voiceGuideProvider.select((g) => g.speaking));
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: speaking ? const Color(0xFFE8F3E9) : AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: speaking ? AppColors.primaryGreen : AppColors.borderSubtle,
-          width: speaking ? 2 : 1.2,
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: speaking ? const Color(0xFFE8F3E9) : AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: speaking ? AppColors.primaryGreen : AppColors.borderSubtle, width: speaking ? 2 : 1.2),
         ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            speaking ? Icons.graphic_eq_rounded : Icons.record_voice_over_rounded,
-            color: AppColors.primaryGreen,
-            size: 26,
+        // The words are not shown on screen (only spoken); screen readers still get them.
+        child: Semantics(
+          label: text,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(speaking ? Icons.graphic_eq_rounded : Icons.record_voice_over_rounded, color: AppColors.primaryGreen, size: 26),
+              const SizedBox(width: 10),
+              VoiceControls(onReplay: onReplay),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-                height: 1.35,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          VoiceControls(onReplay: onReplay, direction: Axis.vertical),
-        ],
+        ),
       ),
     );
   }
@@ -111,11 +94,7 @@ class _RoundButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Icon(icon, size: 26, color: active ? Colors.white : AppColors.primaryGreen),
-            ),
+            child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 26, color: active ? Colors.white : AppColors.primaryGreen)),
           ),
         ),
       ),

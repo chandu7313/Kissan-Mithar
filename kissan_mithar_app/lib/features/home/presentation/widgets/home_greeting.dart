@@ -6,9 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/session/auth_status.dart';
 import '../../../../core/voice/greeting_voice.dart';
-import '../../../../core/voice/voice_bar.dart';
 import '../../../../core/voice/voice_guide.dart';
-import '../../../../core/voice/voice_prompts.g.dart';
 import '../../../auth/providers/auth_provider.dart';
 
 /// "Welcome to Kissan Mithar, Ramulu garu!" at the top of home: always shown, and said once
@@ -24,7 +22,6 @@ class HomeGreeting extends ConsumerStatefulWidget {
 }
 
 class _HomeGreetingState extends ConsumerState<HomeGreeting> {
-  List<VoiceLine> _lines = const [];
   late final VoiceGuide _guide = ref.read(voiceGuideProvider);
 
   static String? _farmerName(String? name) {
@@ -49,16 +46,7 @@ class _HomeGreetingState extends ConsumerState<HomeGreeting> {
         ? [VoiceLine.prompt('home.welcome', lang)]
         : await ref.read(greetingVoiceProvider).lines(name, lang);
     if (!mounted) return;
-    _lines = lines;
     await _guide.say(lines, owner: this);
-  }
-
-  Future<void> _replay() async {
-    if (_lines.isEmpty) {
-      await _greet();
-      return;
-    }
-    await _guide.say(_lines, owner: this);
   }
 
   @override
@@ -69,28 +57,7 @@ class _HomeGreetingState extends ConsumerState<HomeGreeting> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = ref.watch(languageNotifierProvider).code;
-    final name = _farmerName(ref.watch(authProvider.select((s) => s.userName)));
-    final text = name == null ? (VoicePromptTexts.prompts['home.welcome']?[lang] ?? '') : GreetingVoice.text(lang, name);
-    return Container(
-      key: const Key('home-greeting'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1B6327), height: 1.3),
-            ),
-          ),
-          VoiceControls(onReplay: () => unawaited(_replay())),
-        ],
-      ),
-    );
+    // Spoken only: the greeting's words are not shown on screen.
+    return const SizedBox.shrink(key: Key('home-greeting'));
   }
 }
