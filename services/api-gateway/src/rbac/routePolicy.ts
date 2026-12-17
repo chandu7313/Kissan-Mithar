@@ -72,6 +72,15 @@ export const ROUTE_RULES: RouteRule[] = [
     id: 'farmers.delete', methods: ['DELETE'], pattern: r(`/farmers/${ID}`), anon: false, farmer: false, staff: ['farmers.delete'],
     audit: { action: 'FARMER_DELETED', module: 'farmers', resourceType: 'farmer', idGroup: 1 },
   },
+  // Farm Records: the farmer's own book from the app; staff read it with farmer-view rights.
+  { id: 'farm-records.me', methods: ['GET', 'PUT'], pattern: r('/farm-records/me'), anon: false, farmer: true, staff: false },
+  { id: 'farm-records.summary', methods: ['GET'], pattern: r('/farm-records/summary'), anon: false, farmer: false, staff: ['farmers.view'] },
+  { id: 'farm-records.list', methods: ['GET'], pattern: r('/farm-records/farmers'), anon: false, farmer: false, staff: ['farmers.view'] },
+  {
+    id: 'farm-records.get', methods: ['GET'], pattern: r(`/farm-records/farmers/${ID}`), anon: false, farmer: false, staff: ['farmers.view'],
+    // Every look at one farmer's money records is logged.
+    audit: { action: 'FARM_RECORDS_VIEWED', module: 'farmers', resourceType: 'farm_record_book', idGroup: 1 },
+  },
   { id: 'devices', methods: '*', pattern: /^\/devices(\/|$)/, anon: false, farmer: true, staff: 'any' },
 
   // ---------------------------------------------------------------- media

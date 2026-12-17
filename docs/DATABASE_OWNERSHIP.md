@@ -48,6 +48,7 @@
 | `Consultation` | `consultations` | **Field Services & Booking** | Analytics | Scheduled consultations |
 | `LabourRequest` | `labour_requests` | **Field Services & Booking** | Analytics | Labour requests |
 | `LabourAllocation` | `labour_allocations` | **Field Services & Booking** | None | Assigned workers |
+| `FarmRecordBook` | `farm_record_books` | **Field Services & Booking** | None | The farmer app's farm record book (one latest snapshot per farmer); staff read it via `GET /api/farm-records/*` |
 | `CollaborationRequest` | `collaboration_requests` | **Field Services & Booking** *(Partnership Ops)* | Gateway Admin | B2B partnership intake |
 | `CollaborationAuditLog` | `collaboration_audit_logs` | **Field Services & Booking** | Gateway Admin | Partnership state transition log |
 | `CollaborationInternalNote` | `collaboration_internal_notes` | **Field Services & Booking** | Gateway Admin | Internal reviewer notes |

@@ -42,6 +42,7 @@ class FarmRecordsHomeScreen extends ConsumerWidget {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
+                const _SyncNotice(),
                 // A new farmer sees one clear first step, not four zeros.
                 if (isNew) ...[
                   _FirstStep(t: t),
@@ -588,6 +589,87 @@ class _DueCard extends StatelessWidget {
         const SizedBox(height: 8),
         ReceiveButtons(record: record),
       ],
+    );
+  }
+}
+
+/// One-time notice for logged-in farmers that their book is copied to their
+/// account. Nothing is sent before they have seen it. Opening Farm Records also
+/// sends any changes that could not be sent earlier (no signal).
+class _SyncNotice extends ConsumerStatefulWidget {
+  const _SyncNotice();
+
+  @override
+  ConsumerState<_SyncNotice> createState() => _SyncNoticeState();
+}
+
+class _SyncNoticeState extends ConsumerState<_SyncNotice> {
+  bool _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final sync = ref.read(farmRecordsSyncProvider);
+    if (sync.currentUserId() == null) return; // guests: records stay on the phone
+    final seen = await sync.noticeSeen();
+    if (!mounted) return;
+    if (seen) {
+      ref.read(farmRecordsProvider.notifier).syncNow();
+    } else {
+      setState(() => _show = true);
+    }
+  }
+
+  Future<void> _accept() async {
+    setState(() => _show = false);
+    await ref.read(farmRecordsSyncProvider).markNoticeSeen();
+    await ref.read(farmRecordsProvider.notifier).syncNow();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_show) return const SizedBox.shrink();
+    final t = ref.watch(frTextProvider);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        key: const Key('fr-sync-notice'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F5E9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFA5D6A7)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 2, right: 10),
+              child: Icon(Icons.cloud_done_outlined, color: Color(0xFF2E7D32)),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t('syncNotice'), style: const TextStyle(fontSize: 15, height: 1.4)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      SpeakButton(text: t('syncNotice')),
+                      const Spacer(),
+                      FilledButton(onPressed: _accept, child: Text(t('ok'))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

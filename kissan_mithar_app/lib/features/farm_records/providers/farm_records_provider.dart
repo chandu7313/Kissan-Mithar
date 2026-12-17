@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -5,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../auth/providers/auth_provider.dart';
+import '../data/farm_records_sync.dart';
 import '../domain/farm_record_models.dart';
 
 /// Offline-first storage for the farm record book. Everything is kept on the
@@ -49,7 +52,14 @@ String newId(String prefix) =>
 class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
   final FarmRecordsRepository _repo;
 
-  FarmRecordsNotifier(this._repo) : super(const FarmRecordsState()) {
+  /// Copies the book to the farmer's account (null in tests that only test the book).
+  final FarmRecordsSync? _sync;
+  Timer? _pushTimer;
+
+  /// How long after a change the book is sent, so a burst of edits is sent once.
+  static const pushDelay = Duration(seconds: 3);
+
+  FarmRecordsNotifier(this._repo, [this._sync]) : super(const FarmRecordsState()) {
     _load();
   }
 
@@ -57,11 +67,42 @@ class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
     final book = await _repo.load();
     if (!mounted) return;
     state = FarmRecordsState(book: book, loaded: true);
+    final restored = await _sync?.restoreIfEmpty(book);
+    if (!mounted) return;
+    // Restore only if the farmer has not started a new book meanwhile.
+    if (restored != null && state.book.fields.isEmpty && state.book.records.isEmpty) {
+      state = FarmRecordsState(book: restored, loaded: true);
+      await _repo.save(restored);
+    }
+    await syncNow();
   }
 
   Future<void> _commit(FarmBook book) async {
     state = FarmRecordsState(book: book, loaded: true);
     await _repo.save(book);
+    final sync = _sync;
+    if (sync == null) return;
+    await sync.markChanged();
+    _pushTimer?.cancel();
+    _pushTimer = Timer(pushDelay, () => syncNow());
+  }
+
+  /// Sends unsent changes now, if the farmer is logged in and has seen the notice.
+  /// Never throws: without signal the book stays unsent and is tried again later.
+  Future<void> syncNow() async {
+    final sync = _sync;
+    if (sync == null || !state.loaded) return;
+    try {
+      await sync.pushIfNeeded(state.book);
+    } catch (e) {
+      debugPrint('[FarmRecords] Sync error: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    super.dispose();
   }
 
   FarmBook get book => state.book;
@@ -274,7 +315,24 @@ class FarmRecordsNotifier extends StateNotifier<FarmRecordsState> {
 final farmRecordsRepositoryProvider =
     Provider<FarmRecordsRepository>((ref) => FarmRecordsRepository());
 
+final farmRecordsRemoteProvider =
+    Provider<FarmRecordsRemote>((ref) => ApiFarmRecordsRemote());
+
+/// Copies a logged-in farmer's book to their account; guests keep it on the phone.
+final farmRecordsSyncProvider = Provider<FarmRecordsSync>((ref) {
+  return FarmRecordsSync(
+    remote: ref.watch(farmRecordsRemoteProvider),
+    currentUserId: () {
+      final auth = ref.read(authProvider);
+      return auth.isAuthenticated ? auth.userId : null;
+    },
+  );
+});
+
 final farmRecordsProvider =
     StateNotifierProvider<FarmRecordsNotifier, FarmRecordsState>((ref) {
-  return FarmRecordsNotifier(ref.watch(farmRecordsRepositoryProvider));
+  return FarmRecordsNotifier(
+    ref.watch(farmRecordsRepositoryProvider),
+    ref.watch(farmRecordsSyncProvider),
+  );
 });

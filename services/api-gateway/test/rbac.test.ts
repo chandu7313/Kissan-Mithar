@@ -160,11 +160,23 @@ async function main() {
     ['Farmer → admin collaborations', farmer, 'GET', '/admin/collaborations', {}, false],
     ['Anonymous → public mandi prices', undefined, 'GET', '/mandi-prices', {}, true],
     ['Anonymous → farmer directory', undefined, 'GET', '/farmers', {}, false],
+    ['Farmer → save own farm records', farmer, 'PUT', '/farm-records/me', {}, true],
+    ['Farmer → read own farm records', farmer, 'GET', '/farm-records/me', {}, true],
+    ['Farmer → farm records summary', farmer, 'GET', '/farm-records/summary', {}, false],
+    ["Farmer → another farmer's farm records", farmer, 'GET', '/farm-records/farmers/f2', {}, false],
+    ['Anonymous → farm records', undefined, 'PUT', '/farm-records/me', {}, false],
+    ['Farmer Support → farm records summary', P('FARMER_SUPPORT'), 'GET', '/farm-records/summary', {}, true],
+    ["Farmer Support → a farmer's farm records", P('FARMER_SUPPORT'), 'GET', '/farm-records/farmers/f1', {}, true],
+    ['Marketing → farm records (no farmer view)', P('MARKETING_MANAGER'), 'GET', '/farm-records/summary', {}, false],
+    ['Finance → farm records list', P('FINANCE_COMPLIANCE'), 'GET', '/farm-records/farmers', {}, false],
+    ['Staff → write a farm record book', P('SUPER_ADMIN'), 'PUT', '/farm-records/me', {}, false],
   ];
   for (const [name, principal, method, path, body, expected] of cases) {
     const d = evaluatePolicy(method, path, principal, body);
     assert(d.allowed === expected, `${name}: ${expected ? 'ALLOW' : 'DENY'}`, d);
   }
+  const frRule = evaluatePolicy('GET', '/farm-records/farmers/f1', P('FARMER_SUPPORT'), {}).rule;
+  assert(frRule?.audit?.action === 'FARM_RECORDS_VIEWED' && frRule.audit.idGroup === 1, "Viewing one farmer's farm records is audited", frRule);
   const editOnly = { kind: 'staff' as const, permissions: new Set(['procurement.view', 'procurement.edit']) };
   assert(evaluatePolicy('PATCH', '/agri-bazaar/requests/r/status', editOnly, { status: 'SOURCING_IN_PROGRESS' }).allowed, 'procurement.edit can progress sourcing');
   assert(!evaluatePolicy('PATCH', '/agri-bazaar/requests/r/status', editOnly, { status: 'CANCELLED' }).allowed, 'procurement.edit alone cannot cancel (needs procurement.approve)');
