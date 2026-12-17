@@ -70,6 +70,7 @@ const EVENT_META: Record<string, { icon: typeof Leaf; color: string; soft: strin
   FERTILIZER_GUIDE: { icon: Leaf, color: '#0d9488', soft: '#e0f5f2', tab: 'services' },
   DISEASE_HELP: { icon: Bug, color: '#be123c', soft: '#fde8ec', tab: 'services' },
   LABOUR_REQUEST: { icon: HardHat, color: '#b45309', soft: '#fff3d6', tab: 'labour' },
+  CONSULTATION: { icon: PhoneCall, color: '#7c3aed', soft: '#f1eafe', tab: 'consultations' },
 };
 
 /** Collapse each service's status map into a common pipeline. */

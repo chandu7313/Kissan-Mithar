@@ -65,7 +65,7 @@ export const ServicesOverview: React.FC<{ onOpenTab?: (tab: 'fertilizer' | 'dise
         { label: 'Expert consultations', value: s.consultations.total },
       ]
     : [];
-  const total = s ? s.orchards.total + s.fertilizers.total + s.diseases.total + s.labour.total : 0;
+  const total = s ? s.orchards.total + s.fertilizers.total + s.diseases.total + s.labour.total + s.consultations.total : 0;
   const loading = !summary && !error;
 
   const recentCols: TableColumn<ExecutiveSummary['recentEvents'][number]>[] = [
@@ -119,7 +119,7 @@ export const ServicesOverview: React.FC<{ onOpenTab?: (tab: 'fertilizer' | 'dise
       </div>
 
       <Card padded>
-        <CardHeader title="Recent service requests" subtitle="Latest submissions across orchard, fertilizer, disease and labour services" />
+        <CardHeader title="Recent service requests" subtitle="Latest submissions across orchard, fertilizer, disease, labour and expert consultation services" />
         <Table
           columns={recentCols}
           rows={summary?.recentEvents ?? []}

@@ -2,6 +2,7 @@ import http from 'http';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { activeAndCompleted } from '../src/services/analytics.service.js';
 
 async function runAnalyticsServiceTests() {
   console.log('🧪 Starting Independent Analytics Service Test Suite...\n');
@@ -36,6 +37,16 @@ async function runAnalyticsServiceTests() {
       'Confirms analytics-service identity'
     );
     assert(health.headers.get('x-request-id') === 'req-analytics-001', 'Echoes x-request-id header');
+
+    // 1b. Services Desk totals: consultations count, and every open status is active
+    const totals = activeAndCompleted([
+      { byStatus: { SUBMITTED: 1, EXPERT_ASSIGNED: 2, PLAN_READY: 1 } },
+      { byStatus: { APPROVED: 1, LABOURERS_ASSIGNED: 1, IN_PROGRESS: 1, COMPLETED: 2, CANCELLED: 4 } },
+      { byStatus: { DIAGNOSED: 1, UNDER_REVIEW: 1 } },
+      { byStatus: { SCHEDULED: 1, COMPLETED: 1, CANCELLED: 1 } },
+    ]);
+    assert(totals.active === 8, 'Active counts every open status, including assigned, approved, in progress and scheduled consultations', totals);
+    assert(totals.completed === 5, 'Completed counts COMPLETED, PLAN_READY and DIAGNOSED, including consultations; cancelled is neither', totals);
 
     // 2. Service metrics endpoint
     const metrics = await fetch(`${baseUrl}/metrics`);
