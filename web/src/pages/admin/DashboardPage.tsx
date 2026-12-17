@@ -188,7 +188,7 @@ export const DashboardPage: React.FC<Props> = (props) => {
           minHeight: 190,
           color: '#fff',
           background:
-            'linear-gradient(100deg, rgba(6,32,18,0.94) 0%, rgba(10,48,28,0.82) 45%, rgba(10,48,28,0.35) 100%), url(/assets/farmer_hero_banner.jpg) center/cover, linear-gradient(135deg,#0b2b1a,#166534)',
+            'linear-gradient(100deg, rgba(6,32,18,0.92) 0%, rgba(10,48,28,0.78) 46%, rgba(10,48,28,0.34) 100%), url(/assets/dashboard_hero_bg.jpg) center 62%/cover no-repeat, linear-gradient(135deg,#0b2b1a,#166534)',
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', justifyContent: 'space-between', alignItems: 'stretch', padding: '1.6rem 1.75rem' }}>
