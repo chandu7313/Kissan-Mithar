@@ -53,6 +53,7 @@ export const env = {
    * Secret. Format: "<10-digit phone>:<6-digit code>,..." (no spaces) or a JSON object of the same.
    */
   AUTH_TEST_NUMBERS: process.env.AUTH_TEST_NUMBERS || '',
+  AUTH_FIXED_OTP: process.env.AUTH_FIXED_OTP || '',
   /** Farmer access token lifetime when the app also holds a refresh token. */
   FARMER_ACCESS_TOKEN_TTL: process.env.FARMER_ACCESS_TOKEN_TTL || '1d',
   /** A farmer stays logged in until this many days pass without opening the app (or they log out). */

@@ -494,6 +494,7 @@ jobs:
           SEC_WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
           SEC_SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
           SEC_AUTH_TEST_NUMBERS: ${{ secrets.AUTH_TEST_NUMBERS }}
+          SEC_AUTH_FIXED_OTP: ${{ secrets.AUTH_FIXED_OTP }}
           SEC_FAST2SMS_OTP_TEMPLATE_ID: ${{ secrets.FAST2SMS_OTP_TEMPLATE_ID }}
           SEC_FAST2SMS_DLT_SENDER_ID: ${{ secrets.FAST2SMS_DLT_SENDER_ID }}
           SEC_FAST2SMS_DLT_MESSAGE_ID: ${{ secrets.FAST2SMS_DLT_MESSAGE_ID }}
@@ -548,6 +549,7 @@ jobs:
               ("SmsApiKey", os.environ.get("SEC_SMS_API_KEY", "")),
               # SAM cuts values at spaces, so "<phone>:<code>, <phone>:<code>" would lose every number after the first.
               ("AuthTestNumbers", re.sub(r"\s+", "", os.environ.get("SEC_AUTH_TEST_NUMBERS", ""))),
+              ("AuthFixedOtp", re.sub(r"\s+", "", os.environ.get("SEC_AUTH_FIXED_OTP", ""))),
               # Fast2SMS route settings: whichever the account has set up (see services/identity-service/.env.example).
               ("Fast2SmsOtpTemplateId", re.sub(r"\s+", "", os.environ.get("SEC_FAST2SMS_OTP_TEMPLATE_ID", ""))),
               ("Fast2SmsDltSenderId", re.sub(r"\s+", "", os.environ.get("SEC_FAST2SMS_DLT_SENDER_ID", ""))),

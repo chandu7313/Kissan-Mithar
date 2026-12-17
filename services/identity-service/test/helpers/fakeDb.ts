@@ -1,7 +1,7 @@
 /**
  * A tiny in-memory stand-in for the Prisma tables the login code uses (phone_otps,
  * auth_sessions, farmers, auth_audit_logs). It understands only the query shapes that code
- * sends: equality, null, { lt }, OR, orderBy createdAt, and { increment }.
+ * sends: equality, null, { lt }, { gte }, OR, orderBy createdAt, and { increment }.
  */
 import crypto from 'crypto';
 
@@ -15,6 +15,9 @@ function matches(row: Row, where: Row = {}): boolean {
     if (condition instanceof Date) return value instanceof Date && value.getTime() === condition.getTime();
     if (condition && typeof condition === 'object' && 'lt' in condition) {
       return value instanceof Date && value.getTime() < (condition.lt as Date).getTime();
+    }
+    if (condition && typeof condition === 'object' && 'gte' in condition) {
+      return value instanceof Date && value.getTime() >= (condition.gte as Date).getTime();
     }
     return value === condition;
   });

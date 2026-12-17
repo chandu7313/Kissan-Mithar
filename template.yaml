@@ -108,6 +108,13 @@ Parameters:
     Description: >-
       Secret test logins (Play review, demos) that get no SMS - "<10-digit phone>:<6-digit code>,...",
       no spaces; pick your own codes. Set to "none" to switch them off.
+  AuthFixedOtp:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >-
+      No-SMS mode - one secret 6-digit code that logs in every mobile number, and no SMS is sent.
+      Empty or "none" sends real SMS codes.
   FarmerAccessTokenTtl:
     Type: String
     Default: 1d
@@ -222,6 +229,7 @@ Resources:
           FAST2SMS_DLT_MESSAGE_ID: !Ref Fast2SmsDltMessageId
           FAST2SMS_DLT_VARIABLES: !Ref Fast2SmsDltVariables
           AUTH_TEST_NUMBERS: !Ref AuthTestNumbers
+          AUTH_FIXED_OTP: !Ref AuthFixedOtp
           FARMER_ACCESS_TOKEN_TTL: !Ref FarmerAccessTokenTtl
           FARMER_SESSION_IDLE_DAYS: !Ref FarmerSessionIdleDays
           ALLOW_DEMO_LOGIN: !Ref AllowDemoLogin

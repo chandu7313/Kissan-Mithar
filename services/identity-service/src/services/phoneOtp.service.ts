@@ -3,7 +3,7 @@ import { prisma } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { getOtpSender } from './sms.service.js';
+import { getOtpSender, OtpSender } from './sms.service.js';
 
 /**
  * SMS login codes for farmers.
@@ -12,6 +12,10 @@ import { getOtpSender } from './sms.service.js';
  * - A code works once, for 5 minutes, and locks after 5 wrong tries.
  * - A new code can be asked for 30 seconds after the last one; it replaces the old one.
  * - Test numbers (AUTH_TEST_NUMBERS, a secret) log in with a fixed code and get no SMS.
+ * - No-SMS mode (AUTH_FIXED_OTP, a secret 6-digit code): every number logs in with that code and
+ *   no SMS is sent, for running without an SMS provider. Expiry, single use, the wait and the
+ *   lock still apply, and wrong codes across all numbers are capped per hour (they all guess
+ *   the same code).
  *
  * Errors carry `details.code` so the app can show and speak the right message:
  * PHONE_INVALID, OTP_COOLDOWN, SMS_FAILED, OTP_INVALID, OTP_EXPIRED, OTP_LOCKED.
@@ -20,6 +24,8 @@ import { getOtpSender } from './sms.service.js';
 export const OTP_TTL_MS = 5 * 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_RESEND_AFTER_MS = 30 * 1000;
+/** No-SMS mode: wrong codes allowed per hour across all numbers before every login there is refused. */
+export const FIXED_OTP_MAX_WRONG_PER_HOUR = 30;
 
 const isProduction = () => env.NODE_ENV === 'production';
 
@@ -91,6 +97,31 @@ function sameText(a: string, b: string): boolean {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
+/** The no-SMS mode's code (AUTH_FIXED_OTP), or null when the mode is off. */
+export function fixedOtp(): string | null {
+  const code = (env.AUTH_FIXED_OTP || '').trim();
+  if (!code || /^(none|off)$/i.test(code)) return null;
+  if (/^\d{6}$/.test(code)) return code;
+  logger.error('AUTH_FIXED_OTP must be 6 digits — no-SMS mode is off');
+  return null;
+}
+
+/** No-SMS mode: the farmer already knows the code, so nothing is sent. */
+const noSmsSender: OtpSender = {
+  name: 'fixed',
+  async sendOtp() {
+    return { success: true, message: 'No SMS: fixed login code' };
+  },
+};
+
+async function wrongFixedCodesLastHour(): Promise<number> {
+  const rows = await prisma.phoneOtp.findMany({
+    where: { provider: noSmsSender.name, createdAt: { gte: new Date(Date.now() - 3600 * 1000) } },
+    select: { attempts: true },
+  });
+  return rows.reduce((sum, row) => sum + (row.attempts || 0), 0);
+}
+
 const generateCode = () => crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
 
 const invalidPhone = () =>
@@ -128,8 +159,9 @@ export class PhoneOtpService {
       });
     }
 
-    const sender = getOtpSender();
-    const code = generateCode();
+    const fixed = fixedOtp();
+    const sender = fixed ? noSmsSender : getOtpSender();
+    const code = fixed ?? generateCode();
     // Only the newest code works; codes older than a day are removed.
     await prisma.phoneOtp.updateMany({ where: { phone, consumedAt: null }, data: { consumedAt: new Date() } });
     await prisma.phoneOtp.deleteMany({ where: { phone, createdAt: { lt: new Date(Date.now() - 24 * 3600 * 1000) } } });
@@ -183,6 +215,10 @@ export class PhoneOtpService {
     }
     if (row.attempts >= OTP_MAX_ATTEMPTS) {
       throw new AppError('Too many wrong codes. Please ask for a new code.', 429, { code: 'OTP_LOCKED' });
+    }
+    if (row.provider === noSmsSender.name && (await wrongFixedCodesLastHour()) >= FIXED_OTP_MAX_WRONG_PER_HOUR) {
+      logger.error({ phone: maskPhone(phone) }, 'No-SMS login paused: too many wrong codes in the last hour');
+      throw new AppError('Too many wrong codes. Please try again later.', 429, { code: 'OTP_LOCKED' });
     }
     if (!sameText(row.codeHash, hashOtp(phone, code))) {
       const updated = await prisma.phoneOtp.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
