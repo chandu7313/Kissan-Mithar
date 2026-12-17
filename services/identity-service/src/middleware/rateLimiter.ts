@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import type { Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
@@ -88,6 +89,24 @@ export const otpVerifyLimiter = rateLimit({
   max: 10,
   keyGenerator: (req) => otpTarget(req) ?? `ip:${clientIp(req)}`,
   message: message('Too many verification attempts. Please request a new OTP.'),
+});
+
+/**
+ * Session refreshes per refresh token — 20 per 10 minutes. Keyed by the token (hashed), not
+ * the IP: many farmers share one mobile-network IP, and an app refreshes at most a few times a day.
+ */
+export const refreshLimiter = rateLimit({
+  ...common,
+  store: sharedStore('refresh'),
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => {
+    const token = (req.body as Record<string, unknown> | undefined)?.refreshToken;
+    return typeof token === 'string' && token
+      ? `rt:${createHash('sha256').update(token).digest('hex').slice(0, 32)}`
+      : `ip:${clientIp(req)}`;
+  },
+  message: message('Too many session refreshes. Please try again shortly.'),
 });
 
 /** Password and token logins per IP — 60 per 10 minutes. */

@@ -170,6 +170,10 @@ async function main() {
     ['Marketing → farm records (no farmer view)', P('MARKETING_MANAGER'), 'GET', '/farm-records/summary', {}, false],
     ['Finance → farm records list', P('FINANCE_COMPLIANCE'), 'GET', '/farm-records/farmers', {}, false],
     ['Staff → write a farm record book', P('SUPER_ADMIN'), 'PUT', '/farm-records/me', {}, false],
+    // The app renews its session and logs out with the refresh token, even after the access token expired.
+    ['Anonymous → renew app session', undefined, 'POST', '/auth/refresh', {}, true],
+    ['Anonymous → log out with refresh token', undefined, 'POST', '/auth/logout', {}, true],
+    ['Farmer → renew app session', farmer, 'POST', '/auth/refresh', {}, true],
   ];
   for (const [name, principal, method, path, body, expected] of cases) {
     const d = evaluatePolicy(method, path, principal, body);

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/auth.service.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { env } from '../config/env.js';
+import { clientIp } from '../middleware/rateLimiter.js';
 
 export class AuthController {
   static async verify(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -125,7 +126,7 @@ export class AuthController {
 
   static async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { userId, role, userName, userEmail } = req.body;
+      const { userId, role, userName, userEmail, refreshToken } = req.body;
       const authUser = (req as any).user;
       const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
       const userAgent = req.headers['user-agent'] || 'Unknown Client';
@@ -138,6 +139,8 @@ export class AuthController {
         userEmail: authUser?.email || userEmail,
         ipAddress,
         userAgent,
+        refreshToken,
+        sessionId: authUser?.sid,
       });
 
       res.status(200).json({
@@ -190,7 +193,7 @@ export class AuthController {
   static async sendPhoneOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { phoneNumber } = req.body;
-      const result = await AuthService.sendPhoneOtp({ phoneNumber });
+      const result = await AuthService.sendPhoneOtp({ phoneNumber, ipAddress: clientIp(req) });
       res.status(200).json({
         success: true,
         data: result,
@@ -202,8 +205,8 @@ export class AuthController {
 
   static async verifyPhoneOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { phoneNumber, otp, name, languageCode } = req.body;
-      const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+      const { phoneNumber, otp, name, languageCode, session, deviceLabel } = req.body;
+      const ipAddress = clientIp(req);
       const userAgent = req.headers['user-agent'] || 'Unknown Client';
 
       const result = await AuthService.verifyPhoneOtp({
@@ -213,12 +216,29 @@ export class AuthController {
         languageCode,
         ipAddress,
         userAgent,
+        // Current app builds ask for a session that keeps the farmer logged in.
+        session: session === true ? { deviceLabel, userAgent, ip: ipAddress } : undefined,
       });
 
       res.status(200).json({
         success: true,
         data: result,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async refresh(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { refreshToken, deviceLabel } = req.body;
+      const result = await AuthService.refreshSession({
+        refreshToken,
+        deviceLabel,
+        ipAddress: clientIp(req),
+        userAgent: req.headers['user-agent'] || 'Unknown Client',
+      });
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

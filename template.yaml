@@ -85,6 +85,21 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  AuthTestNumbers:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >-
+      Secret test logins (Play review, demos) that get no SMS - "9900112233:246810,9800011122:135790",
+      no spaces. Set to "none" to switch them off.
+  FarmerAccessTokenTtl:
+    Type: String
+    Default: 1d
+    Description: Farmer access-token lifetime for app builds that also hold a refresh token.
+  FarmerSessionIdleDays:
+    Type: String
+    Default: "365"
+    Description: A farmer stays logged in until this many days pass without opening the app.
   SupabaseUrl:
     Type: String
     Default: ""
@@ -186,6 +201,9 @@ Resources:
           MOCK_FIREBASE_AUTH: !Ref MockFirebaseAuth
           SMS_PROVIDER: !Ref SmsProvider
           SMS_API_KEY: !Ref SmsApiKey
+          AUTH_TEST_NUMBERS: !Ref AuthTestNumbers
+          FARMER_ACCESS_TOKEN_TTL: !Ref FarmerAccessTokenTtl
+          FARMER_SESSION_IDLE_DAYS: !Ref FarmerSessionIdleDays
           ALLOW_DEMO_LOGIN: !Ref AllowDemoLogin
     Metadata:
       Dockerfile: Dockerfile.lambda

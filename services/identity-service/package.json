@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
-    "test": "tsx test/identity.test.ts"
+    "test": "tsx test/identity.test.ts && tsx test/phoneAuth.test.ts && tsx test/phoneAuth.production.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",

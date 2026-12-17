@@ -5,7 +5,8 @@ import { prisma } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { getFirebaseAuth } from '../config/firebase.js';
-import { SmsService } from './sms.service.js';
+import { PhoneOtpService } from './phoneOtp.service.js';
+import { SessionContext, SessionService } from './session.service.js';
 import { AuthUserPayload, UserRole } from '../types/index.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -30,6 +31,11 @@ export interface VerifyAuthDto {
   ipAddress?: string;
   userAgent?: string;
   preloadedRecord?: { role: 'EXPERT' | 'ADMIN'; record: any };
+  /** Farmer phone login: also start an app session (refresh token + short access token). */
+  session?: SessionContext;
+  /** Logged in with a test number: a new account is created as demo data. */
+  testAccount?: boolean;
+  loginMethod?: string;
 }
 
 export interface RecordLogoutDto {
@@ -39,6 +45,10 @@ export interface RecordLogoutDto {
   userEmail?: string;
   ipAddress?: string;
   userAgent?: string;
+  /** The app's refresh token: logging out ends that session on the server too. */
+  refreshToken?: string;
+  /** Session id from the access token (`sid`), when no refresh token is sent. */
+  sessionId?: string;
 }
 
 export class AuthService {
@@ -76,12 +86,36 @@ export class AuthService {
   /**
    * Issues a signed JWT for the authenticated user
    */
-  static generateJwt(payload: AuthUserPayload): string {
-    // Staff sessions are short-lived; farmers keep the long-lived mobile session.
+  static generateJwt(payload: AuthUserPayload, options: { sessionId?: string } = {}): string {
+    // Staff sessions are short-lived. Farmers with an app session get a short access token
+    // (the app renews it with its refresh token); older app builds keep the long-lived token.
     const isStaff = payload.role === 'ADMIN' || payload.role === 'EXPERT';
-    return jwt.sign(payload, env.JWT_SECRET, {
-      expiresIn: (isStaff ? env.STAFF_JWT_EXPIRES_IN : env.JWT_EXPIRES_IN) as any,
-    });
+    const expiresIn = isStaff
+      ? env.STAFF_JWT_EXPIRES_IN
+      : options.sessionId
+        ? env.FARMER_ACCESS_TOKEN_TTL
+        : env.JWT_EXPIRES_IN;
+    const claims = options.sessionId ? { ...payload, sid: options.sessionId } : payload;
+    return jwt.sign(claims, env.JWT_SECRET, { expiresIn: expiresIn as any });
+  }
+
+  /** Seconds until a token we just signed expires. */
+  static secondsLeft(token: string): number {
+    const decoded = jwt.decode(token) as { exp?: number } | null;
+    return decoded?.exp ? Math.max(0, decoded.exp - Math.floor(Date.now() / 1000)) : 0;
+  }
+
+  /** Token claims for a farmer record. */
+  static farmerPayload(farmer: any): AuthUserPayload {
+    return {
+      userId: farmer.id,
+      firebaseUid: farmer.firebaseUid,
+      phoneNumber: farmer.phoneNumber,
+      role: 'FARMER',
+      farmerId: farmer.id,
+      name: farmer.name,
+      photoUrl: farmer.photoUrl ?? undefined,
+    };
   }
 
   /**
@@ -126,6 +160,15 @@ export class AuthService {
     const purpose = params.purpose || 'LOGIN';
     const role = params.role || 'EXPERT';
 
+    // No e-mail provider is connected yet, so in production a code could only ever be
+    // delivered by returning it to the caller — which would let anyone sign in as any staff
+    // member. Staff sign in with their password until e-mail delivery exists.
+    if (isProduction) {
+      throw new AppError('E-mail codes are not available yet. Please sign in with your password.', 503, {
+        code: 'EMAIL_OTP_UNAVAILABLE',
+      });
+    }
+
     const otp = this.generateOtp();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes expiry
 
@@ -167,14 +210,13 @@ export class AuthService {
       console.log(`======================================================\n`);
     }
 
-    // TODO: Send actual email via SendGrid/SES in production
+    // Development only (production returned above): the code is shown for local testing.
     return {
       success: true,
       message: `A 6-digit verification code has been dispatched to ${email}`,
       email,
       purpose,
       expiresInMinutes: 10,
-      // TEMPORARY: Returning devOtp in production as requested by user
       devOtp: otp,
     };
   }
@@ -453,7 +495,16 @@ export class AuthService {
     let role: UserRole = dto.role || 'FARMER';
     const email: string = dto.email || '';
 
-    const auth = getFirebaseAuth();
+    const auth = dto.idToken ? getFirebaseAuth() : null;
+
+    // In production a Firebase token must really be checked. If the Admin SDK did not start
+    // (bad or missing key), refuse instead of trusting the token unchecked.
+    if (dto.idToken && isProduction && (!auth || env.MOCK_FIREBASE_AUTH)) {
+      logger.error('Firebase sign-in refused: Firebase Admin is not available in production');
+      throw new AppError('This sign-in method is not available. Please sign in with your mobile number.', 503, {
+        code: 'FIREBASE_UNAVAILABLE',
+      });
+    }
 
     if (auth && dto.idToken && !env.MOCK_FIREBASE_AUTH) {
       try {
@@ -492,6 +543,8 @@ export class AuthService {
             phoneNumber,
             name: 'farmer',
             languageCode: dto.languageCode || 'en',
+            // Accounts created by test numbers (Play Store review, demos) stay out of production figures.
+            ...(dto.testAccount ? { dataEnvironment: 'DEMO', sourceType: 'TEST_NUMBER' } : {}),
           },
         });
       } else if (dto.preloadedRecord) {
@@ -555,7 +608,16 @@ export class AuthService {
       photoUrl: farmerRecord?.photoUrl || expertRecord?.photoUrl || adminRecord?.photoUrl,
     };
 
-    const token = this.generateJwt(payload);
+    // Farmer phone logins from the current app also get a session that keeps them logged in.
+    let refreshToken: string | undefined;
+    let sessionId: string | undefined;
+    if (dto.session && role === 'FARMER') {
+      const started = await SessionService.start(userId, 'FARMER', dto.session);
+      refreshToken = started.refreshToken;
+      sessionId = started.session.familyId;
+    }
+
+    const token = this.generateJwt(payload, { sessionId });
 
     // Record LOGIN event in database audit table (await on Lambda so context isn't frozen; async locally)
     const auditPromise = this.recordAuthAudit({
@@ -567,9 +629,11 @@ export class AuthService {
       ipAddress: dto.ipAddress,
       userAgent: dto.userAgent,
       metadata: {
-        loginMethod: dto.idToken ? 'firebase_token' : 'email_auth',
+        loginMethod: dto.loginMethod || (dto.idToken ? 'firebase_token' : 'email_auth'),
         role,
         staffRole: authoritativeStaffRole,
+        ...(dto.testAccount ? { testNumber: true } : {}),
+        ...(refreshToken ? { session: true } : {}),
       },
     }).catch((err) => logger.warn({ err }, 'Async LOGIN audit failed'));
     if (isLambda) {
@@ -578,6 +642,7 @@ export class AuthService {
 
     return {
       token,
+      ...(refreshToken ? { refreshToken, expiresIn: this.secondsLeft(token) } : {}),
       user: {
         ...payload,
         email: expertRecord?.email || adminRecord?.email || email,
@@ -592,6 +657,13 @@ export class AuthService {
    */
   static async recordLogout(dto: RecordLogoutDto) {
     const role: UserRole = dto.role || 'EXPERT';
+    // End the app session first, so the refresh token stops working even if the audit write fails.
+    try {
+      if (dto.refreshToken) await SessionService.revokeByToken(dto.refreshToken, 'LOGOUT');
+      else if (dto.sessionId) await SessionService.revokeFamily(dto.sessionId, 'LOGOUT');
+    } catch (err) {
+      logger.warn({ err }, 'Could not end the app session on logout');
+    }
     const auditPromise = this.recordAuthAudit({
       userId: dto.userId,
       userType: role,
@@ -673,75 +745,26 @@ export class AuthService {
   }
 
   /**
-   * Sends a 6-digit OTP to a phone number for Farmer login/signup
+   * Sends a 6-digit login code by SMS (Fast2SMS in production). The code itself is
+   * never returned or logged in production — see PhoneOtpService.
    */
-  static async sendPhoneOtp(params: { phoneNumber: string }) {
-    const phoneNumber = params.phoneNumber.replace(/\D/g, '');
-    const number10Digit = phoneNumber.length > 10
-      ? phoneNumber.substring(phoneNumber.length - 10)
-      : phoneNumber;
-
-    const otp = this.generateOtp();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    // Store in DB using EmailOtp table (reuse for phone OTPs)
-    try {
-      if ((prisma as any).emailOtp) {
-        await (prisma as any).emailOtp.create({
-          data: {
-            email: `phone_${number10Digit}`, // Use phone as identifier
-            otp,
-            purpose: 'LOGIN',
-            expiresAt,
-            isUsed: false,
-          },
-        });
-      }
-    } catch (err) {
-      logger.warn({ err }, 'DB phone OTP save fallback');
-    }
-
-    // In-memory fallback — DEVELOPMENT ONLY
-    if (!isProduction) {
-      memoryOtpStore.set(`phone_${number10Digit}_LOGIN`, {
-        otp,
-        purpose: 'LOGIN',
-        expiresAt: expiresAt.getTime(),
-        isUsed: false,
-        attempts: 0,
-      });
-    }
-
-    // Send SMS via configured provider (Fast2SMS in production)
-    if (isProduction) {
-      /* TEMPORARILY DISABLED: User wants to use devOtp in production for now
-      const smsResult = await SmsService.sendOtp(number10Digit, otp);
-      if (!smsResult.success) {
-        logger.error({ phone: `***${number10Digit.slice(-4)}`, error: smsResult.message }, 'SMS delivery failed');
-        // Don't expose internal failure details to client
-        throw new AppError('Failed to send OTP. Please try again.', 500);
-      }
-      */
-      console.log(`[Prod-Simulated] OTP FOR: +91 ${number10Digit} -> ${otp}`);
-    } else {
-      console.log(`\n======================================================`);
-      console.log(`📱 [KISAN MITHAR] PHONE OTP FOR: +91 ${number10Digit}`);
-      console.log(`🔑 6-DIGIT CODE: [ ${otp} ] (Valid for 10 minutes)`);
-      console.log(`======================================================\n`);
-    }
-
+  static async sendPhoneOtp(params: { phoneNumber: string; ipAddress?: string }) {
+    const issued = await PhoneOtpService.issue(params.phoneNumber, { ip: params.ipAddress });
     return {
       success: true,
-      message: `OTP sent to +91 ${number10Digit}`,
-      phoneNumber: `+91 ${number10Digit}`,
-      expiresInMinutes: 10,
-      // TEMPORARY: Returning devOtp in production as requested by user
-      devOtp: otp,
+      message: `OTP sent to +91 ${issued.phone}`,
+      phoneNumber: `+91 ${issued.phone}`,
+      expiresInSeconds: issued.expiresInSeconds,
+      resendAfterSeconds: issued.resendAfterSeconds,
+      // Kept for app builds that still read it.
+      expiresInMinutes: Math.round(issued.expiresInSeconds / 60),
+      ...(issued.devOtp ? { devOtp: issued.devOtp } : {}),
     };
   }
 
   /**
-   * Verifies phone OTP and returns JWT token + farmer profile
+   * Verifies the SMS code and logs the farmer in (creating the account on first login).
+   * With `session`, the farmer also gets a refresh token that keeps them logged in.
    */
   static async verifyPhoneOtp(params: {
     phoneNumber: string;
@@ -750,70 +773,45 @@ export class AuthService {
     languageCode?: string;
     ipAddress?: string;
     userAgent?: string;
+    session?: SessionContext;
   }) {
-    const phoneNumber = params.phoneNumber.replace(/\D/g, '');
-    const number10Digit = phoneNumber.length > 10
-      ? phoneNumber.substring(phoneNumber.length - 10)
-      : phoneNumber;
-    const otp = params.otp.trim();
-
-    let isValid = false;
-
-    // Check DB
-    try {
-      if ((prisma as any).emailOtp) {
-        const otpRecord = await (prisma as any).emailOtp.findFirst({
-          where: {
-            email: `phone_${number10Digit}`,
-            otp,
-            purpose: 'LOGIN',
-            isUsed: false,
-            expiresAt: { gt: new Date() },
-          },
-          orderBy: { createdAt: 'desc' },
-        });
-
-        if (otpRecord) {
-          isValid = true;
-          await (prisma as any).emailOtp.update({
-            where: { id: otpRecord.id },
-            data: { isUsed: true },
-          });
-        }
-      }
-    } catch (err) {
-      logger.warn({ err }, 'DB phone OTP verify fallback');
-    }
-
-    // Memory fallback — DEVELOPMENT ONLY
-    if (!isValid && !isProduction) {
-      const memRecord = memoryOtpStore.get(`phone_${number10Digit}_LOGIN`);
-      if (memRecord) {
-        memRecord.attempts = (memRecord.attempts || 0) + 1;
-        if (memRecord.attempts > MAX_OTP_ATTEMPTS) {
-          throw new AppError('Too many OTP attempts. Please request a new code.', 429);
-        }
-        if (memRecord.otp === otp && !memRecord.isUsed && Date.now() < memRecord.expiresAt) {
-          isValid = true;
-          memRecord.isUsed = true;
-        }
-      }
-    }
-
-    if (!isValid) {
-      throw new AppError('Invalid or expired OTP. Please request a new code.', 400);
-    }
-
-    // Upsert farmer and issue JWT
-    const fullPhone = `+91${number10Digit}`;
+    const { phone, testNumber } = await PhoneOtpService.verify(params.phoneNumber, params.otp);
     return await this.verifyAndAuthenticate({
-      phoneNumber: fullPhone,
+      phoneNumber: `+91${phone}`,
       name: params.name || 'farmer',
       languageCode: params.languageCode,
       role: 'FARMER',
       ipAddress: params.ipAddress,
       userAgent: params.userAgent,
+      session: params.session,
+      testAccount: testNumber,
+      loginMethod: testNumber ? 'phone_otp_test_number' : 'phone_otp',
     });
+  }
+
+  /**
+   * Renews a farmer's app session: a new refresh token and a fresh access token with the
+   * farmer's current name and photo. Fails with 401 (coded) when the session has ended.
+   */
+  static async refreshSession(params: { refreshToken: string; ipAddress?: string; userAgent?: string; deviceLabel?: string }) {
+    const { session, refreshToken } = await SessionService.rotate(params.refreshToken, {
+      ip: params.ipAddress,
+      userAgent: params.userAgent,
+      deviceLabel: params.deviceLabel,
+    });
+    const farmer = session.role === 'FARMER' ? await prisma.farmer.findUnique({ where: { id: session.userId } }) : null;
+    if (!farmer) {
+      await SessionService.revokeFamily(session.familyId, 'ACCOUNT_GONE');
+      throw new AppError('Please log in again.', 401, { code: 'SESSION_REVOKED' });
+    }
+    const payload = this.farmerPayload(farmer);
+    const token = this.generateJwt(payload, { sessionId: session.familyId });
+    return {
+      token,
+      refreshToken,
+      expiresIn: this.secondsLeft(token),
+      user: { ...payload, profile: farmer },
+    };
   }
 
   /**

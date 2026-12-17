@@ -39,4 +39,15 @@ export const env = {
   SMS_PROVIDER: process.env.SMS_PROVIDER || 'mock',
   SMS_API_KEY: process.env.SMS_API_KEY || '',
   ALLOW_DEMO_LOGIN: process.env.ALLOW_DEMO_LOGIN === 'true',
+  /** Key for hashing SMS codes. Optional: without it a key derived from JWT_SECRET is used. */
+  OTP_HASH_PEPPER: process.env.OTP_HASH_PEPPER || '',
+  /**
+   * Phone numbers that log in with a fixed code and get no SMS (Play Store review, demos).
+   * Secret. Format: "9900112233:246810,9800011122:135790" or a JSON object of the same.
+   */
+  AUTH_TEST_NUMBERS: process.env.AUTH_TEST_NUMBERS || '',
+  /** Farmer access token lifetime when the app also holds a refresh token. */
+  FARMER_ACCESS_TOKEN_TTL: process.env.FARMER_ACCESS_TOKEN_TTL || '1d',
+  /** A farmer stays logged in until this many days pass without opening the app (or they log out). */
+  FARMER_SESSION_IDLE_DAYS: Math.max(1, parseInt(process.env.FARMER_SESSION_IDLE_DAYS || '365', 10) || 365),
 };

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AuthController } from '../controllers/auth.controller.js';
 import { validateRequest } from '../middleware/validate.js';
-import { authLimiter, otpSendIpLimiter, otpSendLimiter, otpVerifyLimiter } from '../middleware/rateLimiter.js';
+import { authLimiter, otpSendIpLimiter, otpSendLimiter, otpVerifyLimiter, refreshLimiter } from '../middleware/rateLimiter.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
 import { ROLE_KEYS } from '../rbac/catalog.js';
@@ -60,6 +60,7 @@ const logoutSchema = z.object({
     role: z.enum(['FARMER', 'EXPERT', 'ADMIN']).optional(),
     userName: z.string().optional(),
     userEmail: z.string().optional(),
+    refreshToken: z.string().max(200).optional(),
   }),
 });
 
@@ -80,6 +81,17 @@ const verifyPhoneOtpSchema = z.object({
     phoneNumber: z.string().min(10),
     otp: z.string().min(4).max(10),
     name: z.string().optional(),
+    languageCode: z.enum(['en', 'te', 'hi', 'kn']).optional(),
+    /** Current app builds: also return a refresh token that keeps the farmer logged in. */
+    session: z.boolean().optional(),
+    deviceLabel: z.string().max(120).optional(),
+  }),
+});
+
+const refreshSchema = z.object({
+  body: z.object({
+    refreshToken: z.string().min(10).max(200),
+    deviceLabel: z.string().max(120).optional(),
   }),
 });
 
@@ -101,5 +113,6 @@ router.get('/audit-logs', requireAuth, requirePermission('audit_logs.view'), Aut
 // Phone OTP routes for Farmer mobile app
 router.post('/send-phone-otp', otpSendIpLimiter, otpSendLimiter, validateRequest(sendPhoneOtpSchema), AuthController.sendPhoneOtp);
 router.post('/verify-phone-otp', otpVerifyLimiter, validateRequest(verifyPhoneOtpSchema), AuthController.verifyPhoneOtp);
+router.post('/refresh', refreshLimiter, validateRequest(refreshSchema), AuthController.refresh);
 
 export default router;
