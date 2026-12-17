@@ -71,6 +71,11 @@ model Farmer {
   sourceType             String?
   sourceReference        String?
   demoBatchId            String?
+  /// The confirmed name in English letters (a transliteration, for staff search).
+  nameLatin              String?
+  /// How the name was given: VOICE (said and confirmed in onboarding) or TYPED.
+  nameSource             String?
+  nameConfirmedAt        DateTime?
 
   orchardRequests     OrchardRequest[]
   consultations       Consultation[]

@@ -7,6 +7,7 @@ import { logger } from '../config/logger.js';
 import { getFirebaseAuth } from '../config/firebase.js';
 import { PhoneOtpService } from './phoneOtp.service.js';
 import { SessionContext, SessionService } from './session.service.js';
+import { onboardingStatus } from './onboarding.service.js';
 import { AuthUserPayload, UserRole } from '../types/index.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -643,6 +644,8 @@ export class AuthService {
     return {
       token,
       ...(refreshToken ? { refreshToken, expiresIn: this.secondsLeft(token) } : {}),
+      // What a farmer still has to do before home (the app goes straight there).
+      ...(farmerRecord ? { onboarding: onboardingStatus(farmerRecord) } : {}),
       user: {
         ...payload,
         email: expertRecord?.email || adminRecord?.email || email,

@@ -88,7 +88,7 @@ export function installFakeDb(prisma: any) {
   const db = {
     phoneOtp: new FakeTable(() => ({ attempts: 0, consumedAt: null, providerRef: null })),
     authSession: new FakeTable(() => ({ lastUsedAt: new Date(), revokedAt: null, revokeReason: null, replacedById: null })),
-    farmer: new FakeTable(() => ({ photoUrl: null, dataEnvironment: 'PRODUCTION', sourceType: null })),
+    farmer: new FakeTable(() => ({ photoUrl: null, dataEnvironment: 'PRODUCTION', sourceType: null, nameLatin: null, nameSource: null, nameConfirmedAt: null })),
     authAuditLog: new FakeTable(() => ({ timestamp: new Date() })),
   };
   for (const [name, table] of Object.entries(db)) prisma[name] = table;
