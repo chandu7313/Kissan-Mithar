@@ -85,13 +85,29 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  Fast2SmsOtpTemplateId:
+    Type: String
+    Default: ""
+    Description: Fast2SMS OTP Message API template ID ("otp_id"). When set, codes go through POST /dev/otp/send.
+  Fast2SmsDltSenderId:
+    Type: String
+    Default: ""
+    Description: Fast2SMS DLT route (used when no OTP template ID is set) - approved sender ID.
+  Fast2SmsDltMessageId:
+    Type: String
+    Default: ""
+    Description: Fast2SMS DLT route - approved message ID from DLT Manager.
+  Fast2SmsDltVariables:
+    Type: String
+    Default: "{code}"
+    Description: Fast2SMS DLT route - template values separated by "|"; {code} and {minutes} are filled in.
   AuthTestNumbers:
     Type: String
     NoEcho: true
     Default: ""
     Description: >-
-      Secret test logins (Play review, demos) that get no SMS - "9900112233:246810,9800011122:135790",
-      no spaces. Set to "none" to switch them off.
+      Secret test logins (Play review, demos) that get no SMS - "<10-digit phone>:<6-digit code>,...",
+      no spaces; pick your own codes. Set to "none" to switch them off.
   FarmerAccessTokenTtl:
     Type: String
     Default: 1d
@@ -201,6 +217,10 @@ Resources:
           MOCK_FIREBASE_AUTH: !Ref MockFirebaseAuth
           SMS_PROVIDER: !Ref SmsProvider
           SMS_API_KEY: !Ref SmsApiKey
+          FAST2SMS_OTP_TEMPLATE_ID: !Ref Fast2SmsOtpTemplateId
+          FAST2SMS_DLT_SENDER_ID: !Ref Fast2SmsDltSenderId
+          FAST2SMS_DLT_MESSAGE_ID: !Ref Fast2SmsDltMessageId
+          FAST2SMS_DLT_VARIABLES: !Ref Fast2SmsDltVariables
           AUTH_TEST_NUMBERS: !Ref AuthTestNumbers
           FARMER_ACCESS_TOKEN_TTL: !Ref FarmerAccessTokenTtl
           FARMER_SESSION_IDLE_DAYS: !Ref FarmerSessionIdleDays

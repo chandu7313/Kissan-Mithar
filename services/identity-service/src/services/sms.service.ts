@@ -11,37 +11,100 @@ export interface SmsResult {
 /** Sends a one-time login code by SMS. Swap the provider with SMS_PROVIDER. */
 export interface OtpSender {
   readonly name: string;
-  sendOtp(phone10: string, code: string): Promise<SmsResult>;
+  sendOtp(phone10: string, code: string, opts?: { validMinutes?: number }): Promise<SmsResult>;
 }
 
-/** Fast2SMS "otp" route: Fast2SMS's own approved OTP message, sent to Indian mobile numbers. */
+/**
+ * Which Fast2SMS API carries the code. Each needs something set up in the Fast2SMS account first,
+ * so it is chosen by the settings present:
+ * - otp_api: the OTP Message API (POST /dev/otp/send) with an OTP template from the panel
+ *   (FAST2SMS_OTP_TEMPLATE_ID). Needs website verification in Fast2SMS.
+ * - dlt: the DLT SMS route with an approved sender ID and message (FAST2SMS_DLT_SENDER_ID and
+ *   FAST2SMS_DLT_MESSAGE_ID; FAST2SMS_DLT_VARIABLES fills the template's values).
+ * - otp_route: the older bulkV2 "otp" route, for accounts that still have it.
+ */
+export type Fast2SmsRoute = 'otp_api' | 'dlt' | 'otp_route';
+
+export interface Fast2SmsConfig {
+  apiKey: string;
+  otpTemplateId?: string;
+  dltSenderId?: string;
+  dltMessageId?: string;
+  /** DLT template values separated by "|"; {code} and {minutes} are filled in. Default "{code}". */
+  dltVariables?: string;
+}
+
+type Http = Pick<typeof axios, 'get' | 'post'>;
+
+export function fast2SmsRoute(config: Fast2SmsConfig): Fast2SmsRoute {
+  if (config.otpTemplateId) return 'otp_api';
+  if (config.dltSenderId && config.dltMessageId) return 'dlt';
+  return 'otp_route';
+}
+
+/** Fast2SMS, Indian mobile numbers only. Logs never hold the code or the full number. */
 export class Fast2SmsOtpSender implements OtpSender {
   readonly name = 'fast2sms';
-  static readonly URL = 'https://www.fast2sms.com/dev/bulkV2';
+  static readonly OTP_API_URL = 'https://www.fast2sms.com/dev/otp/send';
+  static readonly BULK_URL = 'https://www.fast2sms.com/dev/bulkV2';
+  static readonly TIMEOUT_MS = 10000;
 
-  constructor(private readonly apiKey: string) {}
+  readonly route: Fast2SmsRoute;
 
-  async sendOtp(phone10: string, code: string): Promise<SmsResult> {
-    if (!this.apiKey) {
-      logger.error('SMS_API_KEY not configured — cannot send OTP');
+  constructor(private readonly config: Fast2SmsConfig, private readonly http: Http = axios) {
+    this.route = fast2SmsRoute(config);
+  }
+
+  private request(phone10: string, code: string, minutes: number) {
+    const timeout = Fast2SmsOtpSender.TIMEOUT_MS;
+    const headers = { authorization: this.config.apiKey };
+    const json = { headers: { ...headers, 'Content-Type': 'application/json' }, timeout };
+    switch (this.route) {
+      case 'otp_api':
+        return this.http.post(Fast2SmsOtpSender.OTP_API_URL, {
+          mobile: phone10,
+          otp_id: this.config.otpTemplateId,
+          otp: code,
+          otp_length: code.length,
+          otp_expiry: minutes,
+        }, json);
+      case 'dlt':
+        return this.http.get(Fast2SmsOtpSender.BULK_URL, {
+          params: {
+            route: 'dlt',
+            sender_id: this.config.dltSenderId,
+            message: this.config.dltMessageId,
+            variables_values: (this.config.dltVariables || '{code}').replace(/\{code\}/g, code).replace(/\{minutes\}/g, String(minutes)),
+            numbers: phone10,
+            flash: 0,
+          },
+          headers,
+          timeout,
+        });
+      default:
+        return this.http.post(Fast2SmsOtpSender.BULK_URL, { route: 'otp', variables_values: code, numbers: phone10, flash: 0 }, json);
+    }
+  }
+
+  async sendOtp(phone10: string, code: string, opts: { validMinutes?: number } = {}): Promise<SmsResult> {
+    const phone = `***${phone10.slice(-4)}`;
+    if (!this.config.apiKey) {
+      logger.error({ route: this.route }, 'SMS_API_KEY not configured — cannot send OTP');
       return { success: false, message: 'SMS service not configured' };
     }
     try {
-      const response = await axios.post(
-        Fast2SmsOtpSender.URL,
-        { route: 'otp', variables_values: code, numbers: phone10, flash: 0 },
-        { headers: { authorization: this.apiKey, 'Content-Type': 'application/json' }, timeout: 10000 }
-      );
-      if (response.data?.return === true || response.data?.status_code === 200) {
-        logger.info({ phone: `***${phone10.slice(-4)}` }, 'OTP SMS sent');
-        return { success: true, message: 'OTP sent', requestId: response.data?.request_id };
+      const { data } = await this.request(phone10, code, Math.max(1, Math.round(opts.validMinutes ?? 5)));
+      if (data?.return === true) {
+        logger.info({ phone, route: this.route, requestId: data.request_id }, 'OTP SMS sent');
+        return { success: true, message: 'OTP sent', requestId: data.request_id };
       }
-      logger.error({ response: response.data, phone: `***${phone10.slice(-4)}` }, 'Fast2SMS returned failure');
-      return { success: false, message: response.data?.message || 'SMS delivery failed' };
+      logger.error({ phone, route: this.route, fast2smsCode: data?.status_code, reason: data?.message }, 'Fast2SMS refused the OTP SMS');
+      return { success: false, message: String(data?.message || 'SMS delivery failed') };
     } catch (error: any) {
-      // Fast2SMS explains rejections (wallet, route not enabled, invalid number) in the body.
-      const reason = error?.response?.data?.message || error.message;
-      logger.error({ err: reason, status: error?.response?.status, phone: `***${phone10.slice(-4)}` }, 'Fast2SMS API call failed');
+      // Fast2SMS explains refusals in the body: website verification, wallet, blocked route, DND, bad number.
+      const data = error?.response?.data;
+      const reason = data?.message || error?.message;
+      logger.error({ phone, route: this.route, status: error?.response?.status, fast2smsCode: data?.status_code, reason }, 'Fast2SMS API call failed');
       return { success: false, message: `SMS API error: ${reason}` };
     }
   }
@@ -80,7 +143,15 @@ export function setOtpSenderForTests(sender: OtpSender | null): void {
 export function getOtpSender(): OtpSender {
   if (testOverride) return testOverride;
   const provider = (env.SMS_PROVIDER || '').trim().toUpperCase();
-  if (provider === 'FAST2SMS') return new Fast2SmsOtpSender(env.SMS_API_KEY);
+  if (provider === 'FAST2SMS') {
+    return new Fast2SmsOtpSender({
+      apiKey: env.SMS_API_KEY,
+      otpTemplateId: env.FAST2SMS_OTP_TEMPLATE_ID,
+      dltSenderId: env.FAST2SMS_DLT_SENDER_ID,
+      dltMessageId: env.FAST2SMS_DLT_MESSAGE_ID,
+      dltVariables: env.FAST2SMS_DLT_VARIABLES,
+    });
+  }
   if (env.NODE_ENV === 'production') return new UnavailableOtpSender(provider || 'none');
   return new ConsoleOtpSender();
 }

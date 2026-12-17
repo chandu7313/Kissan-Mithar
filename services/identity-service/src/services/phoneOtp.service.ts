@@ -36,7 +36,7 @@ export function normalizePhone(raw: unknown): string | null {
 /** Real Indian mobile numbers start with 6, 7, 8 or 9. */
 export const isIndianMobile = (phone10: string) => /^[6-9]\d{9}$/.test(phone10);
 
-/** "9900112233:246810,9800011122:135790" or {"9900112233":"246810"} → Map(phone → code). */
+/** "<phone>:<code>,<phone>:<code>" or {"<phone>":"<code>"} → Map(phone → code). */
 export function parseTestNumbers(raw: string): Map<string, string> {
   const result = new Map<string, string>();
   const text = (raw || '').trim();
@@ -143,7 +143,7 @@ export class PhoneOtpService {
       },
     });
 
-    const sent = await sender.sendOtp(phone, code);
+    const sent = await sender.sendOtp(phone, code, { validMinutes: OTP_TTL_MS / 60000 });
     if (!sent.success) {
       // Nothing reached the farmer, so this attempt neither counts for the wait nor stays valid.
       await prisma.phoneOtp.delete({ where: { id: row.id } }).catch(() => undefined);
