@@ -73,6 +73,38 @@ export function mp3SampleRate(mp3: Buffer): number {
   return rates[(mp3[1] >> 3) & 3]?.[(mp3[2] >> 2) & 3] ?? 0;
 }
 
+/**
+ * Length of an MP3 in milliseconds, from its frame headers (skips an ID3 tag; tolerates junk).
+ * Works for the guide's own clips and for recordings dropped in by hand.
+ */
+export function mp3DurationMs(mp3: Buffer): number {
+  const kbpsV1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const kbpsV2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  let offset = 0;
+  if (mp3.length > 10 && mp3.subarray(0, 3).toString('latin1') === 'ID3') {
+    offset = 10 + ((mp3[6] & 0x7f) << 21 | (mp3[7] & 0x7f) << 14 | (mp3[8] & 0x7f) << 7 | (mp3[9] & 0x7f));
+  }
+  let samples = 0;
+  let rate = 0;
+  while (offset + 4 <= mp3.length) {
+    const b1 = mp3[offset + 1];
+    const b2 = mp3[offset + 2];
+    const version = (b1 >> 3) & 3; // 3 = MPEG-1, 2 = MPEG-2, 0 = MPEG-2.5
+    const isLayer3 = ((b1 >> 1) & 3) === 1;
+    const sr = mp3SampleRate(mp3.subarray(offset, offset + 4));
+    const kbps = (version === 3 ? kbpsV1 : kbpsV2)[(b2 >> 4) & 15];
+    if (mp3[offset] !== 0xff || (b1 & 0xe0) !== 0xe0 || version === 1 || !isLayer3 || !sr || !kbps) {
+      offset++;
+      continue;
+    }
+    const length = Math.floor(((version === 3 ? 144000 : 72000) * kbps) / sr) + ((b2 >> 1) & 1);
+    samples += version === 3 ? 1152 : 576;
+    rate = sr;
+    offset += length;
+  }
+  return rate ? Math.round((samples * 1000) / rate) : 0;
+}
+
 /** 16-bit mono PCM to MP3 (about 5 KB a second). Refuses output LAME resampled (it would be silent). */
 export async function encodeMp3(pcm: Buffer, sampleRate: number, kbps = MP3_KBPS): Promise<Buffer> {
   // ESM-only package; loaded when first needed.
@@ -91,6 +123,27 @@ export async function encodeMp3(pcm: Buffer, sampleRate: number, kbps = MP3_KBPS
   const outRate = mp3SampleRate(mp3);
   if (outRate !== sampleRate) throw new Error(`MP3 encoder changed the sample rate (${sampleRate} -> ${outRate} Hz); its resampled audio is silent`);
   return mp3;
+}
+
+const plainLetters = (t: string) => t.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\d]/gu, '');
+
+/**
+ * Share of the expected letters found in what speech-to-text heard (order-free). Enough to
+ * catch a wrong language, silence or a badly mispronounced name; not a grammar check.
+ */
+export function heardSimilarity(expected: string, heard: string): number {
+  const want = [...plainLetters(expected)];
+  const got = new Map<string, number>();
+  for (const ch of plainLetters(heard)) got.set(ch, (got.get(ch) ?? 0) + 1);
+  let hit = 0;
+  for (const ch of want) {
+    const n = got.get(ch) ?? 0;
+    if (n > 0) {
+      hit++;
+      got.set(ch, n - 1);
+    }
+  }
+  return want.length ? hit / want.length : 0;
 }
 
 /** Gemini's voice (the same models and voice as KM 360), with the guide's slower style. */

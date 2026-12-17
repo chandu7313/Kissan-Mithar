@@ -1,48 +1,63 @@
 /**
  * Builds the app's bundled voice guide from src/services/voice/prompts.ts:
  *   kissan_mithar_app/assets/voice/<prompt>.<lang>.mp3   one clip per prompt and language
- *   kissan_mithar_app/assets/voice/manifest.json         which clips exist and the words they hold
- * (One flat folder, so the app's asset list never names a folder that is not there yet.)
+ *   kissan_mithar_app/assets/voice/manifest.json         every clip: words, source, hash, length, approval
  *   kissan_mithar_app/lib/core/voice/voice_prompts.g.dart the same words for the screens
  *
- * A clip is voiced only when its words, language, voice or style changed (the manifest keeps
- * each clip's key), so running this again costs nothing. Needs GEMINI_API_KEY.
+ * Where a clip's audio comes from, best first:
+ *   1. a person's recording: voice-recordings/<prompt>.<lang>.mp3 (optional <same>.json {"speaker": "..."})
+ *   2. the synthetic voice (Gemini TTS), made once and kept until its words, voice or style change
+ * Synthetic clips are labelled "tts" everywhere; they are never presented as recordings.
  *
- *   npm run voice:build             make missing or changed clips
- *   npm run voice:build -- --check  also play each new clip back through speech-to-text
- *   npm run voice:build -- --dry    list what would be made
+ * New or changed audio is "pending": the app plays a clip only after a native speaker approved
+ * it in the admin portal (Voice Clips). See docs/KISSAN_MITHAR_VOICE_ASSET_GUIDE.md.
+ *
+ *   npm run voice:build                      make missing or changed clips (needs GEMINI_API_KEY)
+ *   npm run voice:build -- --check           also play each new clip back through speech-to-text
+ *   npm run voice:build -- --dry             list what would be made
+ *   npm run voice:build -- --publish         upload clips to the voice bucket for review (new/changed = pending)
+ *   npm run voice:build -- --sync            copy review decisions from the bucket into the app's manifest
+ *   --bucket=<name>                          the voice bucket (default VOICE_BUCKET); --publish and --sync need it
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { env } from '../src/config/env.js';
 import { SpeechService } from '../src/services/ai/speech.service.js';
+import { Approval, ClipSource, upsertClip, VoiceLibraryStore } from '../src/services/voice/library.js';
+import { S3ObjectStore, sha256Hex } from '../src/services/voice/objectStore.js';
 import { PROMPTS, TEMPLATES, VOICE_LANGS, VOICE_VERSION, GUIDE_VOICE_STYLE, VoiceLang } from '../src/services/voice/prompts.js';
-import { MemoryAudioStore, VoiceService, GeminiTts } from '../src/services/voice/voice.service.js';
+import { GeminiTts, heardSimilarity, MemoryAudioStore, mp3DurationMs, VoiceService } from '../src/services/voice/voice.service.js';
 
 const args = new Set(process.argv.slice(2));
-const appArg = process.argv.find((a) => a.startsWith('--app='));
-const APP = path.resolve(appArg ? appArg.slice(6) : path.join(process.cwd(), '../../kissan_mithar_app'));
+const argValue = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const APP = path.resolve(argValue('app') ?? path.join(process.cwd(), '../../kissan_mithar_app'));
+const RECORDINGS = path.resolve(argValue('recordings') ?? path.join(process.cwd(), 'voice-recordings'));
 const ASSETS = path.join(APP, 'assets/voice');
 const MANIFEST = path.join(ASSETS, 'manifest.json');
 const DART = path.join(APP, 'lib/core/voice/voice_prompts.g.dart');
+const BUCKET = argValue('bucket') ?? env.VOICE_BUCKET;
 
-interface Entry { key: string; bytes: number; text: string }
-interface Manifest { version: string; voice: string; style: string; clips: Record<string, Entry> }
-
-const plain = (t: string) => t.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\d]/gu, '');
-
-/** Share of the expected letters heard back (order-free; enough to catch a wrong language). */
-function similarity(expected: string, heard: string): number {
-  const want = [...plain(expected)];
-  const got = new Map<string, number>();
-  for (const ch of plain(heard)) got.set(ch, (got.get(ch) ?? 0) + 1);
-  let hit = 0;
-  for (const ch of want) {
-    const n = got.get(ch) ?? 0;
-    if (n > 0) { hit++; got.set(ch, n - 1); }
-  }
-  return want.length ? hit / want.length : 0;
+interface Entry {
+  prompt: string;
+  lang: VoiceLang;
+  text: string;
+  source: ClipSource;
+  voice: string;
+  /** What the audio was made from (words, voice, style, encoding); a change means new audio. */
+  key: string;
+  sha256: string;
+  bytes: number;
+  durationMs: number;
+  format: 'audio/mpeg';
+  version: string;
+  file: string;
+  /** Bundled in the app (works offline). */
+  cache: 'bundled';
+  approval: Approval;
+  reviewNote?: string;
+  reviewedAt?: string;
 }
+interface Manifest { schema: 2; version: string; updatedAt: string; ttsVoice: string; style: string; clips: Record<string, Entry> }
 
 const dartString = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\$/g, '\\$')}'`;
 
@@ -77,21 +92,78 @@ function writeDart() {
   fs.writeFileSync(DART, lines.join('\n'));
 }
 
+/** Reads the manifest, upgrading the first format ({key, bytes, text}) without new voice calls. */
+function loadManifest(): Manifest {
+  const fresh: Manifest = { schema: 2, version: VOICE_VERSION, updatedAt: new Date().toISOString(), ttsVoice: env.GEMINI_TTS_VOICE, style: GUIDE_VOICE_STYLE, clips: {} };
+  if (!fs.existsSync(MANIFEST)) return fresh;
+  const raw = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+  if (raw.schema === 2) return raw as Manifest;
+  for (const [id, old] of Object.entries<any>(raw.clips ?? {})) {
+    const file = path.join(ASSETS, `${id}.mp3`);
+    if (!fs.existsSync(file)) continue;
+    const audio = fs.readFileSync(file);
+    const lang = id.slice(id.lastIndexOf('.') + 1) as VoiceLang;
+    fresh.clips[id] = {
+      prompt: id.slice(0, id.lastIndexOf('.')), lang, text: old.text, source: 'tts', voice: `gemini:${raw.voice ?? env.GEMINI_TTS_VOICE}`,
+      key: old.key, sha256: sha256Hex(audio), bytes: audio.length, durationMs: mp3DurationMs(audio), format: 'audio/mpeg',
+      version: raw.version ?? VOICE_VERSION, file: `${id}.mp3`, cache: 'bundled', approval: 'pending',
+    };
+  }
+  return fresh;
+}
+
 async function main() {
   if (!fs.existsSync(APP)) throw new Error(`App folder not found: ${APP}`);
-  const manifest: Manifest = fs.existsSync(MANIFEST)
-    ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8'))
-    : { version: VOICE_VERSION, voice: env.GEMINI_TTS_VOICE, style: GUIDE_VOICE_STYLE, clips: {} };
+  process.env.AWS_REGION ||= 'ap-southeast-2';
+  const manifest = loadManifest();
   const service = new VoiceService({ tts: GeminiTts, store: new MemoryAudioStore(), voice: env.GEMINI_TTS_VOICE });
+  const saveManifest = () => {
+    manifest.updatedAt = new Date().toISOString();
+    manifest.version = VOICE_VERSION;
+    manifest.ttsVoice = env.GEMINI_TTS_VOICE;
+    manifest.style = GUIDE_VOICE_STYLE;
+    fs.mkdirSync(ASSETS, { recursive: true });
+    fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
+  };
+  /** New audio for a clip: unchanged audio keeps its review, changed audio waits for one. */
+  const setAudio = (id: string, base: Omit<Entry, 'sha256' | 'bytes' | 'durationMs' | 'approval' | 'reviewNote' | 'reviewedAt'>, audio: Buffer) => {
+    const sha256 = sha256Hex(audio);
+    const old = manifest.clips[id];
+    const same = old?.sha256 === sha256;
+    fs.writeFileSync(path.join(ASSETS, base.file), audio);
+    manifest.clips[id] = {
+      ...base, sha256, bytes: audio.length, durationMs: mp3DurationMs(audio),
+      approval: same ? old.approval : 'pending',
+      ...(same && old.reviewNote ? { reviewNote: old.reviewNote } : {}),
+      ...(same && old.reviewedAt ? { reviewedAt: old.reviewedAt } : {}),
+    };
+  };
 
-  const todo: Array<{ id: string; lang: VoiceLang; text: string; key: string; file: string }> = [];
+  const todo: Array<{ id: string; prompt: string; lang: VoiceLang; text: string; key: string }> = [];
+  let recorded = 0;
   for (const [prompt, texts] of Object.entries(PROMPTS)) {
     for (const lang of VOICE_LANGS) {
       const id = `${prompt}.${lang}`;
-      const key = service.keyFor(texts[lang].trim().replace(/\s+/g, ' '), lang);
-      const file = path.join(ASSETS, `${id}.mp3`);
-      if (manifest.clips[id]?.key === key && fs.existsSync(file)) continue;
-      todo.push({ id, lang, text: texts[lang], key, file });
+      const text = texts[lang].trim().replace(/\s+/g, ' ');
+      const file = `${id}.mp3`;
+      const recording = path.join(RECORDINGS, file);
+      if (fs.existsSync(recording)) {
+        // A person's recording always wins over the synthetic voice.
+        const audio = fs.readFileSync(recording);
+        if (!mp3DurationMs(audio)) throw new Error(`${recording} is not an MP3 file`);
+        const infoFile = recording.replace(/\.mp3$/, '.json');
+        const speaker = fs.existsSync(infoFile) ? String(JSON.parse(fs.readFileSync(infoFile, 'utf8')).speaker || 'unnamed') : 'unnamed';
+        if (manifest.clips[id]?.sha256 !== sha256Hex(audio)) {
+          setAudio(id, { prompt, lang, text, source: 'recorded', voice: `recorded:${speaker}`, key: `recorded:${sha256Hex(audio)}`, format: 'audio/mpeg', version: VOICE_VERSION, file, cache: 'bundled' }, audio);
+          console.log(`  recording used for ${id} (${speaker})`);
+        }
+        recorded++;
+        continue;
+      }
+      const key = service.keyFor(text, lang);
+      const entry = manifest.clips[id];
+      if (entry?.source === 'tts' && entry.key === key && fs.existsSync(path.join(ASSETS, file))) continue;
+      todo.push({ id, prompt, lang, text, key });
     }
   }
   // Clips of prompts that no longer exist.
@@ -104,12 +176,8 @@ async function main() {
   }
 
   writeDart();
-  const saveManifest = () => {
-    fs.mkdirSync(ASSETS, { recursive: true });
-    fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
-  };
   saveManifest();
-  console.log(`${todo.length} clip(s) to make, ${wanted.size - todo.length} up to date.`);
+  console.log(`${todo.length} synthetic clip(s) to make, ${recorded} recording(s), ${wanted.size - todo.length - recorded} up to date.`);
   if (args.has('--dry')) {
     for (const t of todo) console.log(`  would make ${t.id}`);
     return;
@@ -130,19 +198,18 @@ async function main() {
         await new Promise((r) => setTimeout(r, wait));
       }
     }
-    fs.writeFileSync(t.file, clip.audio);
-    manifest.clips[t.id] = { key: t.key, bytes: clip.audio.length, text: t.text };
+    setAudio(t.id, {
+      prompt: t.prompt, lang: t.lang, text: t.text, source: 'tts', voice: `gemini:${env.GEMINI_TTS_VOICE}`, key: t.key,
+      format: 'audio/mpeg', version: VOICE_VERSION, file: `${t.id}.mp3`, cache: 'bundled',
+    }, clip.audio);
     // Saved after every clip, so a stopped run keeps what it made.
-    manifest.version = VOICE_VERSION;
-    manifest.voice = env.GEMINI_TTS_VOICE;
-    manifest.style = GUIDE_VOICE_STYLE;
     saveManifest();
 
     let note = '';
     if (args.has('--check')) {
       try {
         const heard = await SpeechService.transcribe(clip.audio.toString('base64'), 'audio/mpeg', t.lang);
-        const score = similarity(t.text, heard.text);
+        const score = heardSimilarity(t.text, heard.text);
         note = ` heard back ${Math.round(score * 100)}% (${heard.languageCode})`;
         if (score < 0.6 || heard.languageCode !== t.lang) doubtful.push(`${t.id}: "${heard.text}"`);
       } catch (err: any) {
@@ -155,6 +222,51 @@ async function main() {
     console.log('\nCheck these clips by ear (speech-to-text heard something different):');
     for (const d of doubtful) console.log(`  ${d}`);
   }
+
+  if (args.has('--publish') || args.has('--sync')) {
+    if (!BUCKET) throw new Error('No voice bucket: pass --bucket=<name> or set VOICE_BUCKET');
+    const library = new VoiceLibraryStore(new S3ObjectStore(BUCKET), 0);
+    if (args.has('--publish')) {
+      const outcome = { added: 0, changed: 0, same: 0 };
+      for (const entry of Object.values(manifest.clips)) {
+        const audio = fs.readFileSync(path.join(ASSETS, entry.file));
+        if (sha256Hex(audio) !== entry.sha256) throw new Error(`${entry.file} does not match the manifest; run the build again`);
+        await library.putClip(audio);
+      }
+      await library.update((lib) => {
+        for (const [id, e] of Object.entries(manifest.clips)) {
+          outcome[upsertClip(lib, {
+            id, prompt: e.prompt, lang: e.lang, text: e.text, source: e.source, voice: e.voice, sha256: e.sha256,
+            bytes: e.bytes, durationMs: e.durationMs, format: e.format, version: e.version,
+          })]++;
+        }
+      });
+      console.log(`Published to ${BUCKET}: ${outcome.added} new, ${outcome.changed} changed (both need review), ${outcome.same} unchanged.`);
+    }
+    // Review decisions back into the app's manifest, only for the exact audio that was reviewed.
+    const { library: lib } = await library.read({ fresh: true });
+    const counts: Record<string, number> = { approved: 0, needs_fix: 0, pending: 0, unpublished: 0 };
+    for (const [id, entry] of Object.entries(manifest.clips)) {
+      const reviewed = lib.clips[id];
+      if (!reviewed || reviewed.sha256 !== entry.sha256) {
+        entry.approval = 'pending';
+        delete entry.reviewNote;
+        delete entry.reviewedAt;
+        counts.unpublished++;
+        continue;
+      }
+      entry.approval = reviewed.approval;
+      if (reviewed.reviewNote) entry.reviewNote = reviewed.reviewNote; else delete entry.reviewNote;
+      if (reviewed.reviewedAt) entry.reviewedAt = reviewed.reviewedAt; else delete entry.reviewedAt;
+      counts[reviewed.approval]++;
+    }
+    console.log(`Review status in the app: ${counts.approved} approved, ${counts.needs_fix} need fixing, ${counts.pending} waiting, ${counts.unpublished} not published.`);
+    for (const [id, entry] of Object.entries(manifest.clips)) {
+      if (entry.approval === 'needs_fix') console.log(`  needs fix: ${id}${entry.reviewNote ? ` — ${entry.reviewNote}` : ''}`);
+    }
+  }
+
+  saveManifest();
   const total = Object.values(manifest.clips).reduce((s, c) => s + c.bytes, 0);
   console.log(`\nDone: ${Object.keys(manifest.clips).length} clips, ${(total / 1024).toFixed(0)} KB in ${path.relative(process.cwd(), ASSETS)}`);
 }

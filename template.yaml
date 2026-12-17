@@ -316,6 +316,14 @@ Resources:
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          # Farmers' name audio (personal data): kept at most 180 days, then made again on next
+          # use if still needed. Deleted earlier when the farmer asks or the name changes.
+          - Id: farmer-voice-retention
+            Status: Enabled
+            Prefix: voice/farmers/
+            ExpirationInDays: 180
 
   VoiceBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -460,6 +468,10 @@ Resources:
                 - s3:GetObject
                 - s3:PutObject
               Resource: !Sub ${VoiceBucket.Arn}/voice/*
+            # Only farmers' own name audio may be deleted (replaced name, farmer's request).
+            - Effect: Allow
+              Action: s3:DeleteObject
+              Resource: !Sub ${VoiceBucket.Arn}/voice/farmers/*
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt VoiceBucket.Arn

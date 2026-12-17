@@ -7,6 +7,7 @@ import '../../../notifications/providers/notifications_provider.dart';
 import '../../../weather/providers/weather_provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../farm_records/presentation/widgets/farm_records_home_card.dart';
+import '../widgets/home_greeting.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -204,6 +205,9 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+
+              // Greeting with the farmer's name (said once per app start).
+              const SliverToBoxAdapter(child: HomeGreeting()),
 
               // Scrollable Content
               SliverPadding(

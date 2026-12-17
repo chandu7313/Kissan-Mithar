@@ -1,5 +1,6 @@
 import {
   Activity,
+  AudioLines,
   BarChart3,
   Bell,
   BookOpen,
@@ -40,6 +41,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   experts: GraduationCap,
   'access-control': KeyRound,
   staff: ShieldCheck,
+  'voice-clips': AudioLines,
   system: Activity,
 };
 
@@ -49,7 +51,7 @@ export const NAV_GROUPS: Array<{ label: string; ids: string[] }> = [
   { label: 'Field Operations', ids: ['labour', 'machinery'] },
   { label: 'Markets & Partners', ids: ['agri-bazaar', 'collaborations'] },
   { label: 'Business', ids: ['finance', 'notifications', 'reports'] },
-  { label: 'Administration', ids: ['districts', 'access-control', 'staff', 'system'] },
+  { label: 'Administration', ids: ['districts', 'access-control', 'staff', 'voice-clips', 'system'] },
 ];
 
 export const groupOf = (tabId: string) => NAV_GROUPS.find((g) => g.ids.includes(tabId))?.label ?? 'Workspace';

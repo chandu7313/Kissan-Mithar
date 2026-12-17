@@ -72,17 +72,53 @@ abstract final class VoicePromptTexts {
       'hi': 'हमने नया OTP भेज दिया है।',
       'kn': 'ಹೊಸ OTP ಕಳುಹಿಸಿದ್ದೇವೆ.',
     },
+    'otp.verified': {
+      'en': 'Your number is verified.',
+      'te': 'మీ నంబర్ నిర్ధారణ అయింది.',
+      'hi': 'आपका नंबर पक्का हो गया है।',
+      'kn': 'ನಿಮ್ಮ ನಂಬರ್ ಖಚಿತವಾಗಿದೆ.',
+    },
+    'common.try_again': {
+      'en': 'Please try again.',
+      'te': 'దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      'hi': 'कृपया फिर से कोशिश कीजिए।',
+      'kn': 'ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    },
     'network.offline': {
       'en': 'There is no internet. Please turn on mobile data and try again.',
       'te': 'ఇంటర్నెట్ లేదు. దయచేసి మొబైల్ డేటా ఆన్ చేసి మళ్ళీ ప్రయత్నించండి.',
       'hi': 'इंटरनेट नहीं है। कृपया मोबाइल डेटा चालू करके फिर कोशिश कीजिए।',
       'kn': 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ದಯವಿಟ್ಟು ಮೊಬೈಲ್ ಡೇಟಾ ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     },
+    'network.retry': {
+      'en': 'When the internet is back, tap the Try again button.',
+      'te': 'ఇంటర్నెట్ వచ్చాక మళ్ళీ ప్రయత్నించండి బటన్ నొక్కండి.',
+      'hi': 'इंटरनेट आने के बाद फिर से कोशिश करें बटन दबाइए।',
+      'kn': 'ಇಂಟರ್ನೆಟ್ ಬಂದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಬಟನ್ ಒತ್ತಿ.',
+    },
     'name.prompt': {
       'en': 'Please say your name.',
       'te': 'మీ పేరు చెప్పండి.',
       'hi': 'अपना नाम बोलिए।',
       'kn': 'ನಿಮ್ಮ ಹೆಸರು ಹೇಳಿ.',
+    },
+    'name.listening': {
+      'en': 'Listening.',
+      'te': 'వింటున్నాను.',
+      'hi': 'सुन रहे हैं।',
+      'kn': 'ಕೇಳುತ್ತಿದ್ದೇನೆ.',
+    },
+    'name.processing': {
+      'en': 'One moment, understanding your name.',
+      'te': 'ఒక్క క్షణం, మీ పేరు అర్థం చేసుకుంటున్నాను.',
+      'hi': 'एक पल रुकिए, आपका नाम समझ रहे हैं।',
+      'kn': 'ಒಂದು ಕ್ಷಣ, ನಿಮ್ಮ ಹೆಸರನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ.',
+    },
+    'name.again': {
+      'en': 'Please say your name again.',
+      'te': 'దయచేసి మీ పేరు మళ్ళీ చెప్పండి.',
+      'hi': 'कृपया अपना नाम फिर से बोलिए।',
+      'kn': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ಮತ್ತೆ ಹೇಳಿ.',
     },
     'name.mic_needed': {
       'en': 'To hear your name, the app needs the microphone. Please tap the microphone button.',
@@ -108,6 +144,60 @@ abstract final class VoicePromptTexts {
       'hi': 'क्या यह आपका नाम है?',
       'kn': 'ಇದು ನಿಮ್ಮ ಹೆಸರೇ?',
     },
+    'name.confirmed': {
+      'en': 'Thank you. Your name is saved.',
+      'te': 'ధన్యవాదాలు. మీ పేరు నమోదు అయింది.',
+      'hi': 'धन्यवाद। आपका नाम दर्ज हो गया है।',
+      'kn': 'ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಹೆಸರು ದಾಖಲಾಗಿದೆ.',
+    },
+    'location.detecting': {
+      'en': 'Finding your location.',
+      'te': 'మీ ప్రాంతాన్ని గుర్తిస్తున్నాము.',
+      'hi': 'आपकी जगह का पता लगा रहे हैं।',
+      'kn': 'ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆ ಮಾಡುತ್ತಿದ್ದೇವೆ.',
+    },
+    'location.allow': {
+      'en': 'Please allow location access so we can find your village.',
+      'te': 'మీ గ్రామాన్ని తెలుసుకోవడానికి లొకేషన్ అనుమతి ఇవ్వండి.',
+      'hi': 'आपका गाँव जानने के लिए लोकेशन की अनुमति दीजिए।',
+      'kn': 'ನಿಮ್ಮ ಗ್ರಾಮವನ್ನು ತಿಳಿಯಲು ಲೊಕೇಶನ್ ಅನುಮತಿ ನೀಡಿ.',
+    },
+    'location.found': {
+      'en': 'We found your area.',
+      'te': 'మీ ప్రాంతం దొరికింది.',
+      'hi': 'आपकी जगह मिल गई है।',
+      'kn': 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಕ್ಕಿದೆ.',
+    },
+    'location.confirm_generic': {
+      'en': 'Is this your location?',
+      'te': 'ఇది మీ ప్రాంతమేనా?',
+      'hi': 'क्या यह आपकी जगह है?',
+      'kn': 'ಇದು ನಿಮ್ಮ ಸ್ಥಳವೇ?',
+    },
+    'location.retry': {
+      'en': 'We could not find your location. Please try again.',
+      'te': 'మీ ప్రాంతం దొరకలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      'hi': 'आपकी जगह नहीं मिली। कृपया फिर से कोशिश कीजिए।',
+      'kn': 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    },
+    'home.welcome_lead': {
+      'en': 'Welcome to Kissan Mithar,',
+      'te': 'కిసాన్ మిత్రకు స్వాగతం,',
+      'hi': 'किसान मित्र में आपका स्वागत है,',
+      'kn': 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ,',
+    },
+    'home.welcome': {
+      'en': 'Welcome to Kissan Mithar!',
+      'te': 'కిసాన్ మిత్రకు స్వాగతం!',
+      'hi': 'किसान मित्र में आपका स्वागत है!',
+      'kn': 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ!',
+    },
+    'home.help': {
+      'en': 'If you need any help, tap the microphone button and ask your question.',
+      'te': 'ఏదైనా సహాయం కావాలంటే, మైక్ బటన్ నొక్కి మీ ప్రశ్న అడగండి.',
+      'hi': 'कोई भी मदद चाहिए तो माइक बटन दबाकर अपना सवाल पूछिए।',
+      'kn': 'ಯಾವುದೇ ಸಹಾಯ ಬೇಕಿದ್ದರೆ, ಮೈಕ್ ಬಟನ್ ಒತ್ತಿ ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
+    },
   };
 
   /// Sentences the server voices with the farmer's own words ({name}).
@@ -117,6 +207,12 @@ abstract final class VoicePromptTexts {
       'te': 'మీ పేరు {name} గారేనా?',
       'hi': 'क्या आपका नाम {name} है?',
       'kn': 'ನಿಮ್ಮ ಹೆಸರು {name}, ಸರಿಯೇ?',
+    },
+    'home.greeting_name': {
+      'en': '{name}!',
+      'te': '{name} గారు!',
+      'hi': '{name} जी!',
+      'kn': '{name} ಅವರೇ!',
     },
   };
 }

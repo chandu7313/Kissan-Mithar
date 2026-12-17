@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
-    "test": "tsx test/agricultural-ai.test.ts && tsx test/tools.test.ts && tsx test/sessions.test.ts && tsx test/limits.test.ts && tsx test/orchestrator.test.ts && tsx test/weather-audit.test.ts && tsx test/orchard.test.ts && tsx test/km360-chat.test.ts && tsx test/gemini.test.ts && tsx test/voice.test.ts && tsx test/service-actions.test.ts && tsx test/rag.test.ts && tsx test/pronunciation.test.ts && tsx test/voice-bench.test.ts && tsx test/grounded-amounts.test.ts && tsx test/agent.test.ts && tsx test/agent-workflows.test.ts && tsx test/onboarding.test.ts",
+    "test": "tsx test/agricultural-ai.test.ts && tsx test/tools.test.ts && tsx test/sessions.test.ts && tsx test/limits.test.ts && tsx test/orchestrator.test.ts && tsx test/weather-audit.test.ts && tsx test/orchard.test.ts && tsx test/km360-chat.test.ts && tsx test/gemini.test.ts && tsx test/voice.test.ts && tsx test/service-actions.test.ts && tsx test/rag.test.ts && tsx test/pronunciation.test.ts && tsx test/voice-bench.test.ts && tsx test/grounded-amounts.test.ts && tsx test/agent.test.ts && tsx test/agent-workflows.test.ts && tsx test/onboarding.test.ts && tsx test/voice-library.test.ts",
     "test:tools": "tsx test/tools.test.ts",
     "test:sessions": "tsx test/sessions.test.ts",
     "test:limits": "tsx test/limits.test.ts",
@@ -28,7 +28,8 @@
     "test:agent-workflows": "tsx test/agent-workflows.test.ts",
     "test:onboarding": "tsx test/onboarding.test.ts",
     "voice:build": "tsx scripts/voice-build.ts",
-    "bench:voice": "tsx bench/voice/run.ts"
+    "bench:voice": "tsx bench/voice/run.ts",
+    "test:voice-library": "tsx test/voice-library.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1192.0",

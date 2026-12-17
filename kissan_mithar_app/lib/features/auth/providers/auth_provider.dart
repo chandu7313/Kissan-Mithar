@@ -7,6 +7,7 @@ import '../../../core/error/failures.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/network/network_client.dart';
 import '../../../core/session/auth_status.dart';
+import '../../../core/voice/greeting_voice.dart';
 import '../../../core/session/session_manager.dart';
 import '../../notifications/services/notification_service.dart';
 import '../services/auth_service.dart';
@@ -338,6 +339,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove(_prefNameKey);
     await prefs.remove(_prefPhotoKey);
     await prefs.remove(_prefOnboardingKey);
+    // The farmer's spoken name greeting is personal: it goes with the rest.
+    unawaited(GreetingVoice.forgetOnThisPhone());
   }
 
   /// The farmer confirmed their name (saved on the server): onboarding is done on this phone.

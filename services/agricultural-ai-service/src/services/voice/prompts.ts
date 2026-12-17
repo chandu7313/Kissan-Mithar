@@ -3,8 +3,9 @@
  * `npm run voice:build` turns the fixed prompts into the MP3 files bundled in the app (and the
  * matching Dart text table), and the server fills in the templates (a farmer's name) on demand.
  *
- * The texts must be checked by native speakers before release. Change a text, then run
- * `npm run voice:build`: only clips whose words changed are made again.
+ * Change a text, then run `npm run voice:build`: only clips whose words changed are made again.
+ * New or changed clips are published as "pending" and farmers hear them only after a native
+ * speaker approves them (docs/KISSAN_MITHAR_VOICE_ASSET_GUIDE.md).
  */
 
 export const VOICE_LANGS = ['en', 'te', 'hi', 'kn'] as const;
@@ -101,6 +102,20 @@ export const PROMPTS: Record<string, Texts> = {
     kn: 'ಹೊಸ OTP ಕಳುಹಿಸಿದ್ದೇವೆ.',
     en: 'We have sent a new OTP.',
   },
+  'otp.verified': {
+    te: 'మీ నంబర్ నిర్ధారణ అయింది.',
+    hi: 'आपका नंबर पक्का हो गया है।',
+    kn: 'ನಿಮ್ಮ ನಂಬರ್ ಖಚಿತವಾಗಿದೆ.',
+    en: 'Your number is verified.',
+  },
+
+  // Said after any failed step that the farmer can simply repeat.
+  'common.try_again': {
+    te: 'దయచేసి మళ్ళీ ప్రయత్నించండి.',
+    hi: 'कृपया फिर से कोशिश कीजिए।',
+    kn: 'ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    en: 'Please try again.',
+  },
 
   // No internet (any screen that needs the server).
   'network.offline': {
@@ -109,6 +124,12 @@ export const PROMPTS: Record<string, Texts> = {
     kn: 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ದಯವಿಟ್ಟು ಮೊಬೈಲ್ ಡೇಟಾ ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     en: 'There is no internet. Please turn on mobile data and try again.',
   },
+  'network.retry': {
+    te: 'ఇంటర్నెట్ వచ్చాక మళ్ళీ ప్రయత్నించండి బటన్ నొక్కండి.',
+    hi: 'इंटरनेट आने के बाद फिर से कोशिश करें बटन दबाइए।',
+    kn: 'ಇಂಟರ್ನೆಟ್ ಬಂದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಬಟನ್ ಒತ್ತಿ.',
+    en: 'When the internet is back, tap the Try again button.',
+  },
 
   // The farmer's name, by voice.
   'name.prompt': {
@@ -116,6 +137,26 @@ export const PROMPTS: Record<string, Texts> = {
     hi: 'अपना नाम बोलिए।',
     kn: 'ನಿಮ್ಮ ಹೆಸರು ಹೇಳಿ.',
     en: 'Please say your name.',
+  },
+  // Shown while recording; not played then (the microphone would hear it). Kept for screens
+  // that announce the recording before it starts.
+  'name.listening': {
+    te: 'వింటున్నాను.',
+    hi: 'सुन रहे हैं।',
+    kn: 'ಕೇಳುತ್ತಿದ್ದೇನೆ.',
+    en: 'Listening.',
+  },
+  'name.processing': {
+    te: 'ఒక్క క్షణం, మీ పేరు అర్థం చేసుకుంటున్నాను.',
+    hi: 'एक पल रुकिए, आपका नाम समझ रहे हैं।',
+    kn: 'ಒಂದು ಕ್ಷಣ, ನಿಮ್ಮ ಹೆಸರನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ.',
+    en: 'One moment, understanding your name.',
+  },
+  'name.again': {
+    te: 'దయచేసి మీ పేరు మళ్ళీ చెప్పండి.',
+    hi: 'कृपया अपना नाम फिर से बोलिए।',
+    kn: 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ಮತ್ತೆ ಹೇಳಿ.',
+    en: 'Please say your name again.',
   },
   'name.mic_needed': {
     te: 'మీ పేరు వినడానికి మైక్ అనుమతి కావాలి. మైక్ బటన్ నొక్కండి.',
@@ -142,6 +183,66 @@ export const PROMPTS: Record<string, Texts> = {
     kn: 'ಇದು ನಿಮ್ಮ ಹೆಸರೇ?',
     en: 'Is this your name?',
   },
+  'name.confirmed': {
+    te: 'ధన్యవాదాలు. మీ పేరు నమోదు అయింది.',
+    hi: 'धन्यवाद। आपका नाम दर्ज हो गया है।',
+    kn: 'ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಹೆಸರು ದಾಖಲಾಗಿದೆ.',
+    en: 'Thank you. Your name is saved.',
+  },
+
+  // Location (screens come with the location step).
+  'location.detecting': {
+    te: 'మీ ప్రాంతాన్ని గుర్తిస్తున్నాము.',
+    hi: 'आपकी जगह का पता लगा रहे हैं।',
+    kn: 'ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪತ್ತೆ ಮಾಡುತ್ತಿದ್ದೇವೆ.',
+    en: 'Finding your location.',
+  },
+  'location.allow': {
+    te: 'మీ గ్రామాన్ని తెలుసుకోవడానికి లొకేషన్ అనుమతి ఇవ్వండి.',
+    hi: 'आपका गाँव जानने के लिए लोकेशन की अनुमति दीजिए।',
+    kn: 'ನಿಮ್ಮ ಗ್ರಾಮವನ್ನು ತಿಳಿಯಲು ಲೊಕೇಶನ್ ಅನುಮತಿ ನೀಡಿ.',
+    en: 'Please allow location access so we can find your village.',
+  },
+  'location.found': {
+    te: 'మీ ప్రాంతం దొరికింది.',
+    hi: 'आपकी जगह मिल गई है।',
+    kn: 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಕ್ಕಿದೆ.',
+    en: 'We found your area.',
+  },
+  'location.confirm_generic': {
+    te: 'ఇది మీ ప్రాంతమేనా?',
+    hi: 'क्या यह आपकी जगह है?',
+    kn: 'ಇದು ನಿಮ್ಮ ಸ್ಥಳವೇ?',
+    en: 'Is this your location?',
+  },
+  'location.retry': {
+    te: 'మీ ప్రాంతం దొరకలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+    hi: 'आपकी जगह नहीं मिली। कृपया फिर से कोशिश कीजिए।',
+    kn: 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    en: 'We could not find your location. Please try again.',
+  },
+
+  // Home.
+  // The personal greeting is this lead-in, then the farmer's name (template home.greeting_name).
+  'home.welcome_lead': {
+    te: 'కిసాన్ మిత్రకు స్వాగతం,',
+    hi: 'किसान मित्र में आपका स्वागत है,',
+    kn: 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ,',
+    en: 'Welcome to Kissan Mithar,',
+  },
+  // Said instead when the name cannot be spoken reliably (the name is shown on screen).
+  'home.welcome': {
+    te: 'కిసాన్ మిత్రకు స్వాగతం!',
+    hi: 'किसान मित्र में आपका स्वागत है!',
+    kn: 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ!',
+    en: 'Welcome to Kissan Mithar!',
+  },
+  'home.help': {
+    te: 'ఏదైనా సహాయం కావాలంటే, మైక్ బటన్ నొక్కి మీ ప్రశ్న అడగండి.',
+    hi: 'कोई भी मदद चाहिए तो माइक बटन दबाकर अपना सवाल पूछिए।',
+    kn: 'ಯಾವುದೇ ಸಹಾಯ ಬೇಕಿದ್ದರೆ, ಮೈಕ್ ಬಟನ್ ಒತ್ತಿ ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
+    en: 'If you need any help, tap the microphone button and ask your question.',
+  },
 };
 
 /** Sentences with the farmer's own words in them: voiced by the server once, then kept. */
@@ -153,6 +254,17 @@ export const TEMPLATES: Record<string, { vars: readonly string[]; text: Texts }>
       hi: 'क्या आपका नाम {name} है?',
       kn: 'ನಿಮ್ಮ ಹೆಸರು {name}, ಸರಿಯೇ?',
       en: 'Is your name {name}?',
+    },
+  },
+  // The name part of the home greeting, said after 'home.welcome_lead'. Made once per farmer
+  // and kept privately (see greeting.ts), not through the shared clip store.
+  'home.greeting_name': {
+    vars: ['name'],
+    text: {
+      te: '{name} గారు!',
+      hi: '{name} जी!',
+      kn: '{name} ಅವರೇ!',
+      en: '{name}!',
     },
   },
 };
