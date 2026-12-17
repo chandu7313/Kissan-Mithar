@@ -119,6 +119,7 @@ router.use('/labour-requests', optionalAuth, policy, fieldProxy);
 router.use('/labour-help', optionalAuth, policy, fieldProxy);
 router.use('/machinery', requireAuth, policy, fieldProxy);
 router.use('/labour-groups', requireAuth, policy, fieldProxy);
+router.use('/farm-records', requireAuth, policy, fieldProxy);
 router.use('/collaborations', optionalAuth, policy, fieldProxy);
 router.use('/partnerships', optionalAuth, policy, fieldProxy);
 router.use('/admin/collaborations', requireAuth, policy, fieldProxy);

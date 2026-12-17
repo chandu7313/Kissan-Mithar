@@ -97,6 +97,7 @@ model Farmer {
   fieldVisits       FieldVisit[]
   supportTickets    SupportTicket[]
   machineryBookings MachineryBooking[]
+  farmRecordBook    FarmRecordBook?
 
   @@index([districtId, mandalId, villageId], map: "farmers_geo_idx")
   @@index([dataEnvironment], map: "farmers_data_env_idx")
@@ -1063,4 +1064,31 @@ model MachineryBooking {
   @@index([dataEnvironment], map: "machinery_bookings_data_env_idx")
   @@index([demoBatchId], map: "machinery_bookings_demo_batch_idx")
   @@map("machinery_bookings")
+}
+
+/// Owned by Field Services & Booking. The farmer app's farm record book (latest snapshot per farmer).
+model FarmRecordBook {
+  id                String    @id @default(uuid())
+  farmerId          String    @unique
+  book              Json
+  schemaVersion     Int       @default(1)
+  clientUpdatedAt   DateTime
+  fieldsCount       Int       @default(0)
+  acres             Float     @default(0)
+  recordsCount      Int       @default(0)
+  investment        Float     @default(0)
+  income            Float     @default(0)
+  received          Float     @default(0)
+  pendingFromBuyers Float     @default(0)
+  owedToShops       Float     @default(0)
+  lastRecordAt      DateTime?
+  crops             Json      @default("[]")
+  byCategory        Json      @default("{}")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@index([updatedAt])
+  @@map("farm_record_books")
 }

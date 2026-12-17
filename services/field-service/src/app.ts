@@ -15,6 +15,7 @@ import adminCollaborationRoutes from './routes/adminCollaboration.routes.js';
 import { geoRouter } from './modules/districtOps/geo.routes.js';
 import { districtsRouter } from './modules/districtOps/districts.routes.js';
 import { opsRouter } from './modules/districtOps/ops.routes.js';
+import { farmRecordsRouter } from './modules/farmRecords/farmRecords.routes.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -82,6 +83,7 @@ export const createApp = (): Express => {
   api.use('/geo', geoRouter);
   api.use('/districts', districtsRouter);
   api.use('/district-ops', opsRouter);
+  api.use('/farm-records', farmRecordsRouter);
   app.use(env.API_PREFIX, api);
 
   // Internal machinery availability inquiry endpoint for Agricultural AI Service
