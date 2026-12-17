@@ -22,7 +22,6 @@ import { AnalyticsApi, ExecutiveSummary, InsightsApi } from '../../api/analytics
 import { apiClient } from '../../api/client.js';
 import { useAccess } from '../../context/AccessContext.js';
 import { FarmRecordBook } from '../../components/farmers/FarmRecordBook.js';
-import { FarmRecordsOverview } from '../../components/farmers/FarmRecordsOverview.js';
 import {
   Avatar,
   Badge,
@@ -93,8 +92,6 @@ export const FarmersPage: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>(null);
   const [dossier, setDossier] = useState<FarmerDossier | null>(null);
   const [dossierTab, setDossierTab] = useState<'overview' | 'history' | 'records'>('overview');
-  // Directory, or the farm record books farmers keep in the app
-  const [pageTab, setPageTab] = useState<'directory' | 'records'>('directory');
 
   // create / edit
   const [formMode, setFormMode] = useState<'create' | 'edit' | null>(null);
@@ -155,10 +152,10 @@ export const FarmersPage: React.FC = () => {
   useEffect(loadMeta, [loadMeta]);
 
   const openDossier = useCallback(
-    async (id: string) => {
+    async (id: string, tab: 'overview' | 'records' = 'overview') => {
       setOpenId(id);
       setDossier(null);
-      setDossierTab('overview');
+      setDossierTab(tab);
       try {
         setDossier(await FarmerApi.getDossier(id));
       } catch (err) {
@@ -176,7 +173,7 @@ export const FarmersPage: React.FC = () => {
   }, []);
 
   useIntent('farmers:add', () => can('farmers.create') && openCreate());
-  useIntent('farmers:open', (i) => void openDossier(i.id));
+  useIntent('farmers:open', (i) => void openDossier(i.id, i.tab));
 
   const openEdit = () => {
     if (!dossier) return;
@@ -315,103 +312,87 @@ export const FarmersPage: React.FC = () => {
         }
       />
 
-      <Tabs
-        ariaLabel="Farmer views"
-        value={pageTab}
-        onChange={setPageTab}
-        items={[
-          { key: 'directory', label: 'Directory' },
-          { key: 'records', label: 'Farm Records' },
-        ]}
-      />
+      <div className="ui-grid ui-grid--kpi">
+        <KpiCard label="Registered farmers" value={formatNumber(summary?.farmers.total)} icon={Users} loading={!summary} />
+        <KpiCard label="Joined in 30 days" value={newIn30 ?? '—'} icon={UserPlus} color="#2563eb" soft="#e6effd" loading={newIn30 === null} />
+        <KpiCard label="App devices registered" value={formatNumber(summary?.farmers.totalDevices)} icon={Smartphone} color="#7c3aed" soft="#efe8fd" loading={!summary} />
+        <KpiCard label="Active on app (30d)" value={formatNumber(summary?.farmers.activeDevices30d)} icon={Sprout} color="#b45309" soft="#fff3d6" loading={!summary} />
+      </div>
 
-      {pageTab === 'records' ? (
-        <FarmRecordsOverview onOpenFarmer={(id) => void openDossier(id)} />
-      ) : (
-        <>
-        <div className="ui-grid ui-grid--kpi">
-          <KpiCard label="Registered farmers" value={formatNumber(summary?.farmers.total)} icon={Users} loading={!summary} />
-          <KpiCard label="Joined in 30 days" value={newIn30 ?? '—'} icon={UserPlus} color="#2563eb" soft="#e6effd" loading={newIn30 === null} />
-          <KpiCard label="App devices registered" value={formatNumber(summary?.farmers.totalDevices)} icon={Smartphone} color="#7c3aed" soft="#efe8fd" loading={!summary} />
-          <KpiCard label="Active on app (30d)" value={formatNumber(summary?.farmers.activeDevices30d)} icon={Sprout} color="#b45309" soft="#fff3d6" loading={!summary} />
+      <Card>
+        <div className="ui-toolbar" style={{ padding: '1rem 1.25rem' }}>
+          <SearchInput value={search} onChange={setSearch} placeholder="Search name, phone or village" />
+          <Select value={district} onChange={(e) => setDistrict(e.target.value)} aria-label="District" style={{ width: 180 }}>
+            <option value="">All districts</option>
+            {districts.map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </Select>
+          <Select value={crop} onChange={(e) => setCrop(e.target.value)} aria-label="Primary crop" style={{ width: 160 }}>
+            <option value="">All crops</option>
+            {(cropOptions.length ? cropOptions : CROPS.filter((c) => c !== 'Other')).map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+          <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort" style={{ width: 170, marginLeft: 'auto' }}>
+            <option value="newest">Newest first</option>
+            <option value="name">Name A–Z</option>
+            <option value="land">Largest land holding</option>
+          </Select>
         </div>
-
-        <Card>
-          <div className="ui-toolbar" style={{ padding: '1rem 1.25rem' }}>
-            <SearchInput value={search} onChange={setSearch} placeholder="Search name, phone or village" />
-            <Select value={district} onChange={(e) => setDistrict(e.target.value)} aria-label="District" style={{ width: 180 }}>
-              <option value="">All districts</option>
-              {districts.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </Select>
-            <Select value={crop} onChange={(e) => setCrop(e.target.value)} aria-label="Primary crop" style={{ width: 160 }}>
-              <option value="">All crops</option>
-              {(cropOptions.length ? cropOptions : CROPS.filter((c) => c !== 'Other')).map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-            <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort" style={{ width: 170, marginLeft: 'auto' }}>
-              <option value="newest">Newest first</option>
-              <option value="name">Name A–Z</option>
-              <option value="land">Largest land holding</option>
-            </Select>
-          </div>
-          <Table
-            rows={rows}
-            rowKey={(f) => f.id}
-            loading={loading && rows.length === 0}
-            onRowClick={(f) => void openDossier(f.id)}
-            pageSize={PAGE_SIZE}
-            empty={{
-              title: debounced || district || crop ? 'No farmers match these filters' : 'No farmers registered yet',
-              text: debounced || district || crop ? 'Try a different search or clear the filters.' : 'Register the first farmer to get started.',
-              icon: Users,
-              action: can('farmers.create') && !debounced ? <Button variant="primary" icon={Plus} onClick={openCreate}>Register farmer</Button> : undefined,
-            }}
-            columns={[
-              {
-                key: 'name',
-                header: 'Farmer',
-                render: (f) => (
-                  <div className="ui-row">
-                    <Avatar name={f.name} size={34} />
-                    <div style={{ minWidth: 0 }}>
-                      <div className="ui-cell-primary">{f.name}</div>
-                      <div className="ui-cell-sub">{f.phoneNumber}</div>
-                    </div>
+        <Table
+          rows={rows}
+          rowKey={(f) => f.id}
+          loading={loading && rows.length === 0}
+          onRowClick={(f) => void openDossier(f.id)}
+          pageSize={PAGE_SIZE}
+          empty={{
+            title: debounced || district || crop ? 'No farmers match these filters' : 'No farmers registered yet',
+            text: debounced || district || crop ? 'Try a different search or clear the filters.' : 'Register the first farmer to get started.',
+            icon: Users,
+            action: can('farmers.create') && !debounced ? <Button variant="primary" icon={Plus} onClick={openCreate}>Register farmer</Button> : undefined,
+          }}
+          columns={[
+            {
+              key: 'name',
+              header: 'Farmer',
+              render: (f) => (
+                <div className="ui-row">
+                  <Avatar name={f.name} size={34} />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="ui-cell-primary">{f.name}</div>
+                    <div className="ui-cell-sub">{f.phoneNumber}</div>
                   </div>
-                ),
-              },
-              { key: 'loc', header: 'Location', render: (f) => (<div><div>{f.village || '—'}</div><div className="ui-cell-sub">{[f.district, f.state].filter(Boolean).join(', ')}</div></div>) },
-              { key: 'crop', header: 'Crop', render: (f) => (f.primaryCrop ? <Badge tone="success">{f.primaryCrop}</Badge> : '—') },
-              { key: 'land', header: 'Land', align: 'right', render: (f) => (f.landAcres ? `${f.landAcres} ac` : '—') },
-              { key: 'services', header: 'Services', align: 'right', render: (f) => serviceCount(f) || <span className="ui-muted">0</span> },
-              { key: 'app', header: 'App', render: (f) => (f.devices?.length ? <Badge tone="info" dot>Active {timeAgo(f.devices[0].lastActive)}</Badge> : <Badge tone="neutral">No app</Badge>) },
-              { key: 'joined', header: 'Joined', render: (f) => <span className="ui-muted">{formatDate(f.createdAt)}</span> },
-            ]}
-          />
-          {total > PAGE_SIZE && (
-            <div className="ui-row ui-row--between" style={{ padding: '0.75rem 1.25rem', borderTop: '1px solid var(--ui-border)', fontSize: '0.8rem', color: 'var(--ui-text-3)' }}>
-              <span>
-                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {formatNumber(total)} farmers
+                </div>
+              ),
+            },
+            { key: 'loc', header: 'Location', render: (f) => (<div><div>{f.village || '—'}</div><div className="ui-cell-sub">{[f.district, f.state].filter(Boolean).join(', ')}</div></div>) },
+            { key: 'crop', header: 'Crop', render: (f) => (f.primaryCrop ? <Badge tone="success">{f.primaryCrop}</Badge> : '—') },
+            { key: 'land', header: 'Land', align: 'right', render: (f) => (f.landAcres ? `${f.landAcres} ac` : '—') },
+            { key: 'services', header: 'Services', align: 'right', render: (f) => serviceCount(f) || <span className="ui-muted">0</span> },
+            { key: 'app', header: 'App', render: (f) => (f.devices?.length ? <Badge tone="info" dot>Active {timeAgo(f.devices[0].lastActive)}</Badge> : <Badge tone="neutral">No app</Badge>) },
+            { key: 'joined', header: 'Joined', render: (f) => <span className="ui-muted">{formatDate(f.createdAt)}</span> },
+          ]}
+        />
+        {total > PAGE_SIZE && (
+          <div className="ui-row ui-row--between" style={{ padding: '0.75rem 1.25rem', borderTop: '1px solid var(--ui-border)', fontSize: '0.8rem', color: 'var(--ui-text-3)' }}>
+            <span>
+              {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {formatNumber(total)} farmers
+            </span>
+            <span className="ui-row" style={{ gap: 4 }}>
+              <Button size="sm" variant="secondary" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>
+                Previous
+              </Button>
+              <span style={{ padding: '0 0.5rem', fontWeight: 600, color: 'var(--ui-text-2)' }}>
+                {page} / {pages}
               </span>
-              <span className="ui-row" style={{ gap: 4 }}>
-                <Button size="sm" variant="secondary" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>
-                  Previous
-                </Button>
-                <span style={{ padding: '0 0.5rem', fontWeight: 600, color: 'var(--ui-text-2)' }}>
-                  {page} / {pages}
-                </span>
-                <Button size="sm" variant="secondary" disabled={page >= pages || loading} onClick={() => setPage(page + 1)}>
-                  Next
-                </Button>
-              </span>
-            </div>
-          )}
-        </Card>
-        </>
-      )}
+              <Button size="sm" variant="secondary" disabled={page >= pages || loading} onClick={() => setPage(page + 1)}>
+                Next
+              </Button>
+            </span>
+          </div>
+        )}
+      </Card>
 
       {/* Dossier */}
       <SideDrawer

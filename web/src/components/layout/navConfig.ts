@@ -2,6 +2,7 @@ import {
   Activity,
   BarChart3,
   Bell,
+  BookOpen,
   FileText,
   GraduationCap,
   Handshake,
@@ -23,6 +24,7 @@ import type { LucideIcon } from 'lucide-react';
 export const NAV_ICONS: Record<string, LucideIcon> = {
   dashboard: BarChart3,
   farmers: Users,
+  'farm-records': BookOpen,
   'district-ops': MapPinned,
   districts: Landmark,
   services: Sprout,
@@ -43,7 +45,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
 
 export const NAV_GROUPS: Array<{ label: string; ids: string[] }> = [
   { label: 'Overview', ids: ['dashboard'] },
-  { label: 'Farmers & Advisory', ids: ['farmers', 'district-ops', 'services', 'requests', 'consultations', 'experts'] },
+  { label: 'Farmers & Advisory', ids: ['farmers', 'farm-records', 'district-ops', 'services', 'requests', 'consultations', 'experts'] },
   { label: 'Field Operations', ids: ['labour', 'machinery'] },
   { label: 'Markets & Partners', ids: ['agri-bazaar', 'collaborations'] },
   { label: 'Business', ids: ['finance', 'notifications', 'reports'] },

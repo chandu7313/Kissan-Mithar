@@ -13,6 +13,7 @@ import { ExpertsPage } from './pages/admin/ExpertsPage.js';
 import { AgriBazaarAdminPage } from './pages/admin/AgriBazaarAdminPage.js';
 import { AgriBazaarPage } from './pages/bazaar/AgriBazaarPage.js';
 import { FarmersPage } from './pages/admin/FarmersPage.js';
+import { FarmRecordsPage } from './pages/admin/FarmRecordsPage.js';
 import { ServicesPage } from './pages/admin/ServicesPage.js';
 import { LabourAdminPage } from './pages/admin/LabourAdminPage.js';
 import { MachineryAdminPage } from './pages/admin/MachineryAdminPage.js';
@@ -33,6 +34,7 @@ import { FarmerChatDrawer } from './components/chat/FarmerChatDrawer.js';
 import { AccessProvider, useAccess } from './context/AccessContext.js';
 import { AccessDenied, AccessLoading, PaneErrorBoundary } from './components/rbac/Can.js';
 import { canOpenTab } from './rbac/catalog.js';
+import { emitIntent } from './components/ui/intents.js';
 import { AccessControlPage } from './pages/admin/AccessControlPage.js';
 import { FinancePage } from './pages/admin/FinancePage.js';
 import { DistrictOperationsPage } from './pages/admin/DistrictOperationsPage.js';
@@ -488,6 +490,15 @@ const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
           />
         )}
         {pane('farmers', <FarmersPage />)}
+        {pane(
+          'farm-records',
+          <FarmRecordsPage
+            onOpenFarmer={(id) => {
+              go('farmers');
+              emitIntent({ type: 'farmers:open', id, tab: 'records' });
+            }}
+          />
+        )}
         {pane('services', <ServicesPage onNavigateToOrchards={() => go('requests')} />)}
         {pane('consultations', <ConsultationsPage />)}
         {pane('labour', <LabourAdminPage onNavigateToMachinery={() => go('machinery')} />)}
