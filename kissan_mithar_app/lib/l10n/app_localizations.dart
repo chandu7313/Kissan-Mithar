@@ -2025,6 +2025,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back online'**
   String get backOnline;
+
+  /// After a wrong SMS login code
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code. {count} tries left.'**
+  String otpWrongTriesLeft(int count);
+
+  /// No description provided for @otpExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired. Please ask for a new code.'**
+  String get otpExpired;
+
+  /// No description provided for @otpLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong codes. Please ask for a new code.'**
+  String get otpLocked;
+
+  /// Asked for a new SMS code too soon
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait {seconds} seconds before asking for a new code.'**
+  String otpWaitSeconds(int seconds);
+
+  /// No description provided for @smsNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not send the SMS. Please try again in a minute.'**
+  String get smsNotSent;
+
+  /// No description provided for @tooManyTriesWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Please wait 10 minutes and try again.'**
+  String get tooManyTriesWait;
 }
 
 class _AppLocalizationsDelegate

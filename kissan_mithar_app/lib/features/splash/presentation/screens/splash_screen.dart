@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/session/auth_status.dart';
 import '../../../auth/providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -57,12 +58,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // Minimum splash display time for the animation to play
     final minSplashDelay = Future.delayed(const Duration(milliseconds: 2200));
 
-    // Wait for auth state to finish loading (auto-login check)
+    // Wait until the saved login has been read (on the phone only — no network).
+    ref.read(authProvider);
     final authReady = Future.doWhile(() async {
       await Future.delayed(const Duration(milliseconds: 100));
       if (!mounted) return false; // Stop polling if widget is disposed
-      final authState = ref.read(authProvider);
-      return authState.isLoading; // Keep polling while still loading
+      return authStatus.value == AuthStatus.unknown;
     });
 
     // Wait for both to complete
@@ -73,8 +74,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (widget.onSplashComplete != null) {
       widget.onSplashComplete!();
     } else {
-      final authState = ref.read(authProvider);
-      if (authState.isAuthenticated) {
+      if (authStatus.value == AuthStatus.signedIn) {
         // User has a persisted session — skip language/phone/OTP, go straight home
         context.go('/home');
       } else {

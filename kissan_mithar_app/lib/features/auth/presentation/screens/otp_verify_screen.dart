@@ -8,15 +8,18 @@ import '../../../../shared/widgets/farmer_app_bar.dart';
 import '../../../../shared/widgets/large_button.dart';
 import '../../providers/auth_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../login_messages.dart';
 
 class OtpVerifyScreen extends ConsumerStatefulWidget {
   final String phoneNumber;
-  final String? devOtp; // Dev convenience — shows in console
+
+  /// Seconds until a new code may be asked for (from the server).
+  final int resendAfterSeconds;
 
   const OtpVerifyScreen({
     super.key,
     this.phoneNumber = '+91 98765 43210',
-    this.devOtp,
+    this.resendAfterSeconds = 30,
   });
 
   @override
@@ -28,21 +31,24 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
 
-  int _remainingSeconds = 43;
+  int _remainingSeconds = 0;
   Timer? _timer;
   bool _isVerifying = false;
+  bool _isResending = false;
 
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    _startTimer(widget.resendAfterSeconds);
   }
 
-  void _startTimer() {
+  void _startTimer(int seconds) {
     _timer?.cancel();
-    _remainingSeconds = 43;
+    _remainingSeconds = seconds;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds > 0) {
+      if (!mounted) {
+        timer.cancel();
+      } else if (_remainingSeconds > 0) {
         setState(() {
           _remainingSeconds--;
         });
@@ -53,17 +59,28 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
   }
 
   Future<void> _resendOtp() async {
-    _startTimer();
-    final devOtp = await ref.read(authProvider.notifier).sendOtp(widget.phoneNumber);
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _isResending = true);
+    final outcome = await ref.read(authProvider.notifier).sendOtp(widget.phoneNumber);
     if (!mounted) return;
+    setState(() => _isResending = false);
+    if (outcome.ok || outcome.problem == LoginProblem.waitBeforeResend) {
+      setState(() => _startTimer(outcome.waitSeconds ?? 30));
+    }
+    _clearCode();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(devOtp != null
-            ? '${AppLocalizations.of(context)!.newOtpSent} (Dev: $devOtp)'
-            : AppLocalizations.of(context)!.newOtpSent),
-        backgroundColor: AppColors.primaryGreen,
+        content: Text(outcome.ok ? l10n.newOtpSent : loginProblemMessage(l10n, outcome, sendingCode: true)),
+        backgroundColor: outcome.ok ? AppColors.primaryGreen : Colors.red,
       ),
     );
+  }
+
+  void _clearCode() {
+    for (final c in _controllers) {
+      c.clear();
+    }
+    _focusNodes.first.requestFocus();
   }
 
   @override
@@ -92,8 +109,8 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
 
     setState(() => _isVerifying = true);
 
-    // Call backend to verify OTP and get JWT token
-    final success = await ref.read(authProvider.notifier).verifyOtpAndLogin(
+    // The server checks the code; on success the farmer stays logged in on this phone.
+    final outcome = await ref.read(authProvider.notifier).verifyOtpAndLogin(
       phoneNumber: widget.phoneNumber,
       otp: enteredOtp,
     );
@@ -101,23 +118,28 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
     if (!mounted) return;
     setState(() => _isVerifying = false);
 
-    if (success) {
+    if (outcome.ok) {
       context.go('/notification-permission');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.invalidOtpTryAgain),
-          backgroundColor: Colors.red,
-        ),
-      );
+      return;
     }
+    if (outcome.problem != LoginProblem.offline) _clearCode();
+    // An expired or locked code cannot be fixed by typing: offer a new code at once.
+    if (outcome.problem == LoginProblem.codeExpired || outcome.problem == LoginProblem.codeLocked) {
+      setState(() => _startTimer(0));
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(loginProblemMessage(AppLocalizations.of(context)!, outcome, sendingCode: false)),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final timerText =
-        '00:${_remainingSeconds.toString().padLeft(2, '0')}';
+    final timerText = '${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:'
+        '${(_remainingSeconds % 60).toString().padLeft(2, '0')}';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -203,26 +225,6 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                     ),
                   ),
 
-                  // Dev OTP hint
-                  if (widget.devOtp != null) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF3E0),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Dev OTP: ${widget.devOtp}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFE65100),
-                        ),
-                      ),
-                    ),
-                  ],
-
                   const SizedBox(height: 36),
 
                   // 6 OTP Digit Boxes
@@ -297,27 +299,30 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                           color: AppColors.secondaryBrown,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          l10n.resendOtpIn,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.secondaryBrown,
-                          ),
-                        ),
-                        Text(
-                          timerText,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.secondaryBrown,
+                        // Wraps instead of overflowing on narrow phones and long translations.
+                        Flexible(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: l10n.resendOtpIn,
+                                  style: const TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                                TextSpan(
+                                  text: timerText,
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 16, color: AppColors.secondaryBrown),
                           ),
                         ),
                       ],
                     )
                   else
                     TextButton.icon(
-                      onPressed: _resendOtp,
+                      onPressed: _isResending ? null : _resendOtp,
                       icon: const Icon(Icons.refresh_rounded, color: AppColors.primaryGreen),
                       label: Text(
                         l10n.resendOtpNow,

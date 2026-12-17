@@ -451,7 +451,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onPressed: () async {
               Navigator.pop(ctx);
               await ref.read(profileProvider.notifier).logout();
-              ref.read(authProvider.notifier).logout();
+              await ref.read(authProvider.notifier).logout();
               if (mounted) {
                 context.go('/language');
               }

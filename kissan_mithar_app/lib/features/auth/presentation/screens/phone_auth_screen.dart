@@ -9,6 +9,7 @@ import '../../../../shared/widgets/farmer_illustration_banner.dart';
 import '../../../../shared/widgets/large_button.dart';
 import '../../providers/auth_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../login_messages.dart';
 
 class PhoneAuthScreen extends ConsumerStatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -28,59 +29,41 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
   }
 
   Future<void> _onSendOtp() async {
+    final l10n = AppLocalizations.of(context)!;
     final phone = _phoneController.text.trim();
-    if (phone.length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.enterValidMobile),
-          backgroundColor: Colors.red,
-        ),
-      );
+    if (!isValidIndianMobile(phone)) {
+      _showError(l10n.enterValidMobile);
       return;
     }
 
     final displayNumber = '+91$phone';
     setState(() => _isSending = true);
 
-    // Call backend to send OTP
-    final devOtp = await ref.read(authProvider.notifier).sendOtp(displayNumber);
+    // The server sends the code by SMS; it never comes back to the app.
+    final outcome = await ref.read(authProvider.notifier).sendOtp(displayNumber);
 
     if (!mounted) return;
     setState(() => _isSending = false);
 
-    if (devOtp != null) {
+    // A code sent moments ago (asked again too soon) is still on its way: go and enter it.
+    if (outcome.ok || outcome.problem == LoginProblem.waitBeforeResend) {
+      if (!outcome.ok) _showError(loginProblemMessage(l10n, outcome, sendingCode: true));
       context.pushNamed(
         AppRoutes.otpVerify,
         extra: {
           'phoneNumber': displayNumber,
-          'devOtp': devOtp,
+          'resendAfterSeconds': outcome.waitSeconds ?? 30,
         },
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.failedToSendOtp),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showError(loginProblemMessage(l10n, outcome, sendingCode: true));
     }
   }
 
-  Future<void> _onLoginAsRam() async {
-    setState(() => _isSending = true);
-    final ok = await ref.read(authProvider.notifier).loginWithRamAccount();
-    if (!mounted) return;
-    setState(() => _isSending = false);
-    if (ok) {
-      context.go('/home');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not connect to server to sign in as RAM.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   @override
@@ -241,30 +224,6 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                       size: 20,
                     ),
                     onPressed: _isSending ? null : _onSendOtp,
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton.icon(
-                      onPressed: _isSending ? null : _onLoginAsRam,
-                      icon: const Icon(Icons.agriculture_rounded, color: AppColors.primaryGreen),
-                      label: const Text(
-                        'Quick Login as RAM (+91 9900112233)',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryGreen,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
                   ),
 
                   const SizedBox(height: 24),

@@ -356,5 +356,27 @@
   "orchardLandSizeRequired": "Please choose your land size before submitting.",
   "offlineTitle": "No internet connection",
   "offlineHint": "Check your mobile data or Wi-Fi",
-  "backOnline": "Back online"
+  "backOnline": "Back online",
+  "otpWrongTriesLeft": "Wrong code. {count} tries left.",
+  "@otpWrongTriesLeft": {
+    "description": "After a wrong SMS login code",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "otpExpired": "This code has expired. Please ask for a new code.",
+  "otpLocked": "Too many wrong codes. Please ask for a new code.",
+  "otpWaitSeconds": "Please wait {seconds} seconds before asking for a new code.",
+  "@otpWaitSeconds": {
+    "description": "Asked for a new SMS code too soon",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "smsNotSent": "We could not send the SMS. Please try again in a minute.",
+  "tooManyTriesWait": "Too many tries. Please wait 10 minutes and try again."
 }

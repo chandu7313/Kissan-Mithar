@@ -1,5 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../../core/network/network_client.dart';
+import '../../../core/session/session_store.dart';
 
 class AuthResult {
   final String token;
@@ -31,103 +33,92 @@ class AuthResult {
   }
 }
 
+/// An SMS code is on its way.
+class OtpSent {
+  /// The farmer may ask for another code after this many seconds.
+  final int resendAfterSeconds;
+
+  /// The code works for this many seconds.
+  final int expiresInSeconds;
+
+  const OtpSent({this.resendAfterSeconds = 30, this.expiresInSeconds = 300});
+}
+
 class AuthService {
   final NetworkClient _networkClient;
 
   AuthService({NetworkClient? networkClient})
       : _networkClient = networkClient ?? NetworkClient();
 
-  /// Sends OTP to a phone number via backend
-  /// Returns the OTP in dev mode for convenience
-  Future<String?> sendPhoneOtp({required String phoneNumber}) async {
-    try {
-      final response = await _networkClient.post<dynamic>(
-        '/auth/send-phone-otp',
-        data: {'phoneNumber': phoneNumber},
-      );
+  /// Sending a code or checking it must happen once per tap: never retried automatically.
+  static Options get _once => Options(extra: {NetworkClient.noRetry: true});
 
-      final data = response.data;
-      if (data is Map<String, dynamic> && data['success'] == true) {
-        final result = data['data'] as Map<String, dynamic>?;
-        debugPrint('[AuthService] OTP sent successfully to $phoneNumber');
-        // Return devOtp for local testing (backend sends it in dev mode)
-        return result?['devOtp'] as String?;
-      }
-      return null;
-    } catch (e) {
-      debugPrint('[AuthService] Failed to send phone OTP: $e');
-      rethrow;
-    }
+  /// Asks the server to send a login code by SMS. Throws a [Failure] when it cannot.
+  Future<OtpSent> sendPhoneOtp({required String phoneNumber}) async {
+    final response = await _networkClient.post<dynamic>(
+      '/auth/send-phone-otp',
+      data: {'phoneNumber': phoneNumber},
+      options: _once,
+    );
+    final body = response.data;
+    final data = body is Map ? body['data'] : null;
+    debugPrint('[AuthService] Login code sent');
+    return OtpSent(
+      resendAfterSeconds: _seconds(data, 'resendAfterSeconds', 30),
+      expiresInSeconds: _seconds(data, 'expiresInSeconds', 300),
+    );
   }
 
-  /// Verifies OTP and returns AuthResult with JWT token
+  /// Checks the code. On success the farmer is logged in on this phone until they log out.
   Future<AuthResult> verifyPhoneOtp({
     required String phoneNumber,
     required String otp,
     String? name,
     String? languageCode,
   }) async {
-    try {
-      final response = await _networkClient.post<dynamic>(
-        '/auth/verify-phone-otp',
-        data: {
-          'phoneNumber': phoneNumber,
-          'otp': otp,
-          if (name != null && name.isNotEmpty) 'name': name,
-          if (languageCode != null && languageCode.isNotEmpty) 'languageCode': languageCode,
-        },
-      );
-
-      final data = response.data;
-      if (data is Map<String, dynamic> && data['success'] == true) {
-        final resultData = data['data'] as Map<String, dynamic>;
-        final authResult = AuthResult.fromJson(resultData);
-
-        // Set the token on the network client for all subsequent API calls
-        await _networkClient.setAuthToken(authResult.token);
-
-        debugPrint('[AuthService] Login successful: ${authResult.name} (${authResult.userId})');
-        return authResult;
-      }
-
-      throw Exception('Unexpected response format from verify-phone-otp');
-    } catch (e) {
-      debugPrint('[AuthService] Failed to verify phone OTP: $e');
-      rethrow;
-    }
-  }
-
-  /// Signs in using a real seeded farmer account via backend OTP flow and stores the JWT.
-  Future<AuthResult> loginWithSeededFarmer({
-    String phoneNumber = '+919900112233',
-    String name = 'RAM',
-    String? languageCode,
-  }) async {
-    final otp = await sendPhoneOtp(phoneNumber: phoneNumber);
-    if (otp == null || otp.isEmpty) {
-      throw Exception('OTP code was not returned by backend for $phoneNumber');
-    }
-    return await verifyPhoneOtp(
-      phoneNumber: phoneNumber,
-      otp: otp,
-      name: name,
-      languageCode: languageCode,
+    final response = await _networkClient.post<dynamic>(
+      '/auth/verify-phone-otp',
+      data: {
+        'phoneNumber': phoneNumber,
+        'otp': otp,
+        if (name != null && name.isNotEmpty) 'name': name,
+        if (languageCode != null && languageCode.isNotEmpty) 'languageCode': languageCode,
+        'session': true,
+        'deviceLabel': _networkClient.session.deviceLabel,
+      },
+      options: _once,
     );
+
+    final body = response.data;
+    final data = body is Map<String, dynamic> && body['success'] == true ? body['data'] : null;
+    final tokens = SessionTokens.fromServer(data);
+    if (data is! Map<String, dynamic> || tokens == null) {
+      throw Exception('Unexpected response format from verify-phone-otp');
+    }
+    final authResult = AuthResult.fromJson(data);
+    await _networkClient.session.start(tokens);
+    debugPrint('[AuthService] Login successful: ${authResult.userId}');
+    return authResult;
   }
 
-  /// Logs out the user and clears the token
-  Future<void> logout({String? userId}) async {
+  /// Ends the session on the server (best effort: the phone forgets it either way).
+  Future<void> logout({String? userId, String? refreshToken}) async {
     try {
       await _networkClient.post<dynamic>(
         '/auth/logout',
         data: {
           'userId': ?userId,
+          'refreshToken': ?refreshToken,
           'role': 'FARMER',
         },
       );
     } catch (e) {
       debugPrint('[AuthService] Logout API call failed (non-blocking): $e');
     }
-    await _networkClient.clearAuthToken();
+  }
+
+  static int _seconds(Object? data, String key, int fallback) {
+    final value = data is Map ? data[key] : null;
+    return value is num && value > 0 ? value.toInt() : fallback;
   }
 }

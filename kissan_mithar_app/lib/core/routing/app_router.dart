@@ -40,6 +40,7 @@ import '../../features/farm_machinery/presentation/screens/provider/provider_reg
 import '../../features/farm_machinery/presentation/screens/provider/add_machine_screen.dart';
 import '../../features/farm_machinery/presentation/screens/provider/provider_dashboard_screen.dart';
 import '../../shared/location/screens/location_selector_screen.dart';
+import '../session/auth_status.dart';
 
 import '../../features/fertilizer_guide/presentation/screens/fertilizer_photos_screen.dart';
 import '../../features/fertilizer_guide/presentation/screens/fertilizer_location_screen.dart';
@@ -101,7 +102,10 @@ class AppRoutes {
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
-  initialLocation: '/home',
+  // The splash screen reads the saved login, then opens home or the language step.
+  initialLocation: '/',
+  refreshListenable: authStatus,
+  redirect: (context, state) => authRedirect(authStatus.value, state.matchedLocation),
   routes: <RouteBase>[
     // 1. Initial Flow (Splash, Language, & Notification Permission)
     GoRoute(
@@ -141,8 +145,8 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final extra = state.extra as Map<String, dynamic>?;
         final phoneNumber = extra?['phoneNumber'] as String? ?? '';
-        final devOtp = extra?['devOtp'] as String?;
-        return OtpVerifyScreen(phoneNumber: phoneNumber, devOtp: devOtp);
+        final resendAfterSeconds = extra?['resendAfterSeconds'] as int? ?? 30;
+        return OtpVerifyScreen(phoneNumber: phoneNumber, resendAfterSeconds: resendAfterSeconds);
       },
     ),
 

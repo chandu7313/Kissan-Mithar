@@ -1032,4 +1032,29 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get backOnline => 'ಇಂಟರ್ನೆಟ್ ಮರಳಿ ಬಂದಿದೆ';
+
+  @override
+  String otpWrongTriesLeft(int count) {
+    return 'ಕೋಡ್ ತಪ್ಪಾಗಿದೆ. ಇನ್ನೂ $count ಪ್ರಯತ್ನಗಳು ಉಳಿದಿವೆ.';
+  }
+
+  @override
+  String get otpExpired => 'ಈ ಕೋಡ್‌ನ ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ ಕೋಡ್ ಕೇಳಿ.';
+
+  @override
+  String get otpLocked =>
+      'ತುಂಬಾ ಬಾರಿ ತಪ್ಪು ಕೋಡ್ ಹಾಕಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಹೊಸ ಕೋಡ್ ಕೇಳಿ.';
+
+  @override
+  String otpWaitSeconds(int seconds) {
+    return 'ಹೊಸ ಕೋಡ್ ಕೇಳುವ ಮೊದಲು $seconds ಸೆಕೆಂಡ್ ಕಾಯಿರಿ.';
+  }
+
+  @override
+  String get smsNotSent =>
+      'SMS ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get tooManyTriesWait =>
+      'ತುಂಬಾ ಪ್ರಯತ್ನಗಳಾಗಿವೆ. ದಯವಿಟ್ಟು 10 ನಿಮಿಷ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 }

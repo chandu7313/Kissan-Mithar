@@ -1022,4 +1022,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backOnline => 'Back online';
+
+  @override
+  String otpWrongTriesLeft(int count) {
+    return 'Wrong code. $count tries left.';
+  }
+
+  @override
+  String get otpExpired => 'This code has expired. Please ask for a new code.';
+
+  @override
+  String get otpLocked => 'Too many wrong codes. Please ask for a new code.';
+
+  @override
+  String otpWaitSeconds(int seconds) {
+    return 'Please wait $seconds seconds before asking for a new code.';
+  }
+
+  @override
+  String get smsNotSent =>
+      'We could not send the SMS. Please try again in a minute.';
+
+  @override
+  String get tooManyTriesWait =>
+      'Too many tries. Please wait 10 minutes and try again.';
 }
