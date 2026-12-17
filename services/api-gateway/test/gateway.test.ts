@@ -23,6 +23,12 @@ import { createApp as createAiApp } from '../../agricultural-ai-service/src/app.
 // @ts-ignore
 import { env as aiEnv } from '../../agricultural-ai-service/src/config/env.js';
 // @ts-ignore
+import { setVoiceLibraryForTests } from '../../agricultural-ai-service/src/controllers/voiceLibrary.controller.js';
+// @ts-ignore
+import { VoiceLibraryStore, upsertClip, reviewClip } from '../../agricultural-ai-service/src/services/voice/library.js';
+// @ts-ignore
+import { MemoryObjectStore } from '../../agricultural-ai-service/src/services/voice/objectStore.js';
+// @ts-ignore
 import { createApp as createIdentityApp } from '../../identity-service/src/app.js';
 // @ts-ignore
 import { createApp as createAnalyticsApp } from '../../analytics-service/src/app.js';
@@ -173,6 +179,26 @@ async function runGatewayTests() {
         aiChatJson.data.uiCards.length > 0,
       'Gateway routes /api/ai/chat -> agricultural-ai-service'
     );
+
+    // 6b. Binary bodies (voice clips) pass through the gateway byte for byte
+    const voiceStore = new VoiceLibraryStore(new MemoryObjectStore(), 0);
+    setVoiceLibraryForTests(voiceStore);
+    const clipBytes = Buffer.from([0xff, 0xf3, 0x64, 0xc4, 0x00, 0x80, 0xfe, 0x00, 0xe9, 0xff, 0x0a, 0x0d, 0xc3, 0x28]);
+    const clipSha = await voiceStore.putClip(clipBytes);
+    await voiceStore.update((lib: any) => {
+      upsertClip(lib, { id: 'common.try_again.te', prompt: 'common.try_again', lang: 'te', text: 'x', source: 'tts', voice: 'gemini:Sulafat', sha256: clipSha, bytes: clipBytes.length, durationMs: 1000, format: 'mp3', version: 1 });
+      return reviewClip(lib, 'common.try_again.te', { approval: 'approved', by: 'test', sha256: clipSha });
+    });
+    const clipRes = await fetch(`${gateway.url}/api/ai/voice/clips/${clipSha}`);
+    const gotClip = Buffer.from(await clipRes.arrayBuffer());
+    assert(
+      clipRes.status === 200 &&
+        (clipRes.headers.get('content-type') || '').startsWith('audio/mpeg') &&
+        gotClip.equals(clipBytes) &&
+        (clipRes.headers.get('cache-control') || '').includes('immutable'),
+      'Gateway passes voice clip audio through unchanged (bytes, type, caching)'
+    );
+    setVoiceLibraryForTests(null);
 
     // 7. Internal Realtime Relay Endpoint on Gateway
     const ts = String(Date.now());

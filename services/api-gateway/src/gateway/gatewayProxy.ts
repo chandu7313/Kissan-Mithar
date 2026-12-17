@@ -93,18 +93,25 @@ export const createGatewayProxy = (options: GatewayProxyOptions) => {
         res.setHeader('Content-Type', contentType);
       }
       res.setHeader('x-served-by', options.serviceName);
+      // Caching headers of byte responses (voice clips): immutable, ETag-checked.
+      for (const name of ['cache-control', 'etag', 'content-disposition']) {
+        const value = upstream.headers.get(name);
+        if (value && Buffer.isBuffer(upstream.data)) res.setHeader(name, value);
+      }
 
       await auditRouteSuccess(authReq, upstream.status);
 
       // Field-level data protection for staff (farmers only ever receive their own data)
       const isAuthRoute = req.originalUrl.split('?')[0].startsWith(`${env.API_PREFIX}/auth`);
       let body = upstream.data;
-      if (principal?.kind === 'staff' && !isAuthRoute && body && typeof body === 'object') {
+      if (principal?.kind === 'staff' && !isAuthRoute && body && typeof body === 'object' && !Buffer.isBuffer(body)) {
         body = applyFieldPolicies(body, principal.permissions);
       }
 
       if (body === null || body === undefined) {
         res.status(upstream.status).end();
+      } else if (Buffer.isBuffer(body)) {
+        res.status(upstream.status).send(body);
       } else if (typeof body === 'string') {
         res.status(upstream.status).send(body);
       } else {
