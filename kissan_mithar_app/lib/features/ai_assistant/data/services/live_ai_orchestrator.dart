@@ -24,6 +24,7 @@ class LiveAIOrchestrator implements AIOrchestrator {
     String? sessionId,
     String? imageBase64,
     bool byVoice = false,
+    Map<String, dynamic>? state,
   }) async {
     final response = await _client.post(
       '/ai/chat',
@@ -33,6 +34,7 @@ class LiveAIOrchestrator implements AIOrchestrator {
         'sessionId': ?sessionId,
         'imageBase64': ?imageBase64,
         'inputMode': byVoice ? 'voice' : 'text',
+        'state': ?state,
       },
     );
 
@@ -49,6 +51,9 @@ class LiveAIOrchestrator implements AIOrchestrator {
           ? id
           : null,
       languageCode: data['languageCode']?.toString(),
+      state: data['state'] is Map
+          ? Map<String, dynamic>.from(data['state'] as Map)
+          : null,
       actions: [
         for (final a in (data['actions'] is List ? data['actions'] as List : const []))
           ?KmAction.fromJson(a),
@@ -57,6 +62,7 @@ class LiveAIOrchestrator implements AIOrchestrator {
   }
 
   /// The only services KM 360 may file requests with, and the app screens it may open.
+  /// Not the Farm Machinery and Farm Labour screens: they list sample providers, not registered ones.
   static const submitPaths = {
     '/labour-requests',
     '/consultations',
@@ -65,8 +71,6 @@ class LiveAIOrchestrator implements AIOrchestrator {
     '/agri-bazaar/listings',
   };
   static const openRoutes = {
-    '/farm-machinery/list',
-    '/farm-labour',
     '/consultation',
     '/consultation/history',
     '/disease-help',

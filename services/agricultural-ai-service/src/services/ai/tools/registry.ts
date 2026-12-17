@@ -1,5 +1,5 @@
 import { AgentTool, FarmerContext, ServiceAction, UICard } from '../types.js';
-import { serviceActionTools, openSection } from './service-actions.js';
+import { serviceActionTools } from './service-actions.js';
 import { WeatherService } from '../../weather.service.js';
 import { RAGService } from '../rag.service.js';
 import { MLService, MLServiceUnavailableError } from '../../ml.service.js';
@@ -10,8 +10,11 @@ export interface ToolExecutionResponse {
   summary: string;
   uiCards?: UICard[];
   rawResult?: any;
-  /** 'ok' when omitted. Anything else means the tool produced no answer and the reply must say why. */
-  status?: 'ok' | 'needs_input' | 'unavailable' | 'no_data' | 'declined';
+  /**
+   * 'ok' when omitted. Anything else means the tool produced no answer and the reply must say why:
+   * 'invalid' (values it cannot use) and 'denied' (needs a logged-in farmer) come from the tool runner.
+   */
+  status?: 'ok' | 'needs_input' | 'unavailable' | 'no_data' | 'declined' | 'invalid' | 'denied';
   /** Plain, farmer-facing sentence (English) used directly when no LLM is available to phrase the reply. */
   farmerMessage?: string;
   /** A request card for the farmer to confirm, or an app section to open. */
@@ -97,6 +100,67 @@ async function liveWeatherFor(placeNames: Array<string | undefined>) {
     };
   }
   return null;
+}
+
+/** Mandi rows older than this are reported as old, with their date. */
+export const MANDI_STALE_DAYS = 3;
+
+const indiaDay = (d: Date) => d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' });
+const rupees = (n: unknown) => (num(n) !== undefined ? `₹${Math.round(Number(n)).toLocaleString('en-IN')}` : 'n/a');
+
+/**
+ * The mandi rows themselves (market, date, modal, min and max) for the reply model, newest first,
+ * and whether they are old. Prices are only ever quoted from here.
+ */
+export function mandiSummary(commodity: string, prices: any[], now = Date.now()): Pick<ToolExecutionResponse, 'summary' | 'rawResult' | 'farmerMessage'> {
+  const rows = prices.slice(0, 5).map((p) => {
+    const at = p.priceDate ? new Date(p.priceDate) : undefined;
+    const valid = at && !Number.isNaN(at.getTime());
+    return {
+      market: [p.market, p.district].filter(present).join(', ') || 'unnamed market',
+      date: valid ? indiaDay(at!) : 'date not recorded',
+      ageDays: valid ? Math.floor((now - at!.getTime()) / 86_400_000) : undefined,
+      line: `modal ${rupees(p.modalPrice)} (min ${rupees(p.minPrice)}, max ${rupees(p.maxPrice)})${p.variety ? `, variety ${p.variety}` : ''}`,
+    };
+  });
+  const newest = rows.map((r) => r.ageDays).filter((d): d is number => d !== undefined).sort((a, b) => a - b)[0];
+  const stale = newest === undefined || newest > MANDI_STALE_DAYS;
+  const list = rows.map((r) => `${r.market} on ${r.date}: ${r.line}`).join('; ');
+  return {
+    summary:
+      `Mandi prices for ${commodity} from Kissan Mithar's market data, newest first: ${list}. ` +
+      'Quote only these markets, dates and prices, and always say the date. The unit is not recorded: do not name one unless the farmer asks, then say mandi rates are usually per quintal. ' +
+      (stale
+        ? `These are old (${newest === undefined ? 'no date recorded' : `the newest is ${newest} days old`}): tell the farmer today's price may be different and to check the market or e-NAM before selling.`
+        : ''),
+    rawResult: { status: stale ? 'stale' : 'ok', rows: rows.length, newestAgeDays: newest },
+    farmerMessage: `${commodity}: ${rows.map((r) => `${r.market} (${r.date}) ${r.line}`).join('; ')}.${stale ? ' These prices are old; please check today\'s rate before selling.' : ''}`,
+  };
+}
+
+/** Live weather with the reading now kept apart from the forecast, each with its time or date. */
+export function weatherSummary(placeLabel: string, weather: any): string {
+  const c = weather.current || {};
+  const at = weather.cachedAt || c.lastUpdated;
+  const time = at ? new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }) : undefined;
+  const now = [
+    num(c.tempC) !== undefined ? `${c.tempC}°C` : undefined,
+    c.conditionText,
+    num(c.humidity) !== undefined ? `humidity ${c.humidity}%` : undefined,
+    num(c.precipitationMm) !== undefined ? `rain now ${c.precipitationMm} mm` : undefined,
+  ].filter(present).join(', ');
+  const days = (weather.forecast || []).slice(0, 3).map((d: any) => {
+    const parts = [
+      num(d.maxTempC) !== undefined && num(d.minTempC) !== undefined ? `${d.minTempC}–${d.maxTempC}°C` : undefined,
+      d.conditionText,
+      num(d.rainProbability) !== undefined ? `rain chance ${d.rainProbability}%` : undefined,
+      num(d.rainfallMm) !== undefined ? `rain expected ${d.rainfallMm} mm` : undefined,
+    ].filter(present).join(', ');
+    return `${d.dayName || d.date} (${d.date}): ${parts}`;
+  });
+  return `Weather for ${placeLabel}. Current conditions${time ? ` at ${time} IST` : ''} (a live estimate, not a rain gauge reading): ${now || 'not reported'}. ` +
+    `Forecast (not yet happened, may change): ${days.join('; ') || 'not reported'}. ` +
+    'When you answer, say which part is the current conditions and which is the forecast.';
 }
 
 export const agentTools: AgentTool[] = [
@@ -199,10 +263,7 @@ export const agentTools: AgentTool[] = [
         },
       ];
 
-      return {
-        summary: `Fetched current market mandi rates for ${commodity}${profileCropNote(args.commodity, context)} from ${prices.length} market record(s).`,
-        uiCards,
-      };
+      return { ...mandiSummary(String(commodity) + profileCropNote(args.commodity, context), prices), uiCards };
     },
   },
 
@@ -258,7 +319,7 @@ export const agentTools: AgentTool[] = [
       ];
 
       return {
-        summary: `Live weather for ${placeLabel}: ${temp !== undefined ? temp + '°C' : 'temperature n/a'}, ${weather.current?.conditionText || 'condition n/a'}${rainProb !== undefined ? `, rain probability today ${rainProb}%` : ''}. (Place resolved from the name "${candidates[0]}"; confirm it is the right location.)`,
+        summary: `${weatherSummary(placeLabel, weather)} (Place found from the name "${candidates[0]}"; confirm it is the right place.)`,
         uiCards,
       };
     },
@@ -285,7 +346,7 @@ export const agentTools: AgentTool[] = [
       const available = remoteAvail?.status === 'AVAILABLE';
       const statusLabel = available ? 'AVAILABLE' : remoteAvail ? 'UNAVAILABLE' : 'UNKNOWN';
 
-      const bookingNote = 'Booking is done in the Farm Machinery section of the app; an Open button for it is shown under the reply.';
+      const bookingNote = 'Machinery cannot be booked from this chat yet, and no list of owners is available here; do not offer to book it or open a machinery screen. If the farmer needs help arranging it, offer an expert call.';
       const uiCards: UICard[] = [
         {
           type: 'BOOKING_CARD',
@@ -309,8 +370,9 @@ export const agentTools: AgentTool[] = [
         summary: available
           ? `Found ${remoteAvail.availableUnits ?? 1} available ${type} option(s) near ${remoteAvail.operatorLocation || context.village || 'your location'} from ₹${remoteAvail.hourlyRate} ${remoteAvail.rateUnit}. ${bookingNote} Do not say a booking or callback has been arranged.`
           : `No ${type} is confirmed available near ${context.village || context.district || 'your location'} right now. ${bookingNote} Do not say a booking or callback has been arranged.`,
+        status: available ? 'ok' : remoteAvail ? 'no_data' : 'unavailable',
+        rawResult: { found: available ? Number(remoteAvail.availableUnits ?? 1) : 0 },
         uiCards,
-        action: openSection('MACHINERY'),
       };
     },
   },

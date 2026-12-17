@@ -11,9 +11,9 @@ Date: 2026-12-16. Updated for the voice engine (branch `feat/km360-voice-engine`
 | Microphone, voice detection, silence stop | Phone speech recognition (live words, `te-IN` by default); the recorder stops after 1.4 s of silence | Recorder audio sent to `/ai/transcribe` |
 | Speech-to-text | Phone recognition first; server: Gemini, then Groq Whisper, then Gemini lite | Typing |
 | Language | Farmer's choice (Telugu by default, saved on the phone); an English sentence does not switch it | — |
-| Intent and context | `IntentService` (rules); farmer profile, memory and last 6 messages | — |
+| Intent and context | Typed step (`agent/understand.ts`, Gemini Flash-Lite, checked JSON): one of 19 intents, crop, stage, season, place and request details. Conversation state kept per conversation (guests: sent back by the app). Farmer profile and last 6 messages | Word lists (`IntentService`); nothing narrowed |
 | Knowledge | `RAGService`: verified documents in the database, else 6 built-in notes | No notes |
-| Reasoning and tools | Gemini 3.8 Flash (low thinking), then Gemini lite, then Groq, then offline rules; 11 data tools and 6 service tools with validated arguments | Offline rule answers |
+| Reasoning and tools | Gemini 3.8 Flash (low thinking), then Gemini lite, then Groq, then offline rules; 11 data tools and 6 service tools, only those the intent needs. Every call goes through the tool runner (argument check, login, time limit, audit line) | Offline rule answers |
 | Reply | 1–3 short spoken sentences, at most about 40 words | Tool messages as written |
 | Text-to-speech | Gemini TTS (`GEMINI_TTS_MODEL`, voice `Sulafat`), cached | Phone voice |
 | Playback | Text and voice appear together; tapping the mic or Stop interrupts | Text only |
@@ -34,10 +34,10 @@ Model names, voice and service URLs come from environment variables (`src/config
 | 6 | Spray guidance and precautions | Pilot | Knowledge notes and weather spray advice only. No dedicated tool |
 | 7 | Weather insights and alerts | Live | `get_weather_forecast`, live data only, never simulated. No push alerts from KM 360 |
 | 8 | Labour discovery and requests | Live | `book_labour`: card, then farmer confirms, then field service |
-| 9 | Machinery discovery and requests | Pilot | `book_machinery` checks availability and opens the rental section. No booking from chat |
+| 9 | Machinery discovery and requests | Pilot | `book_machinery` checks availability. No booking from chat; KM 360 no longer opens the Farm Machinery screen (it lists sample providers) |
 | 10 | Expert consultation | Live | `book_expert_call` (voice, video or chat) |
 | 11 | Field visit requests | Planned | No tool. KM 360 can offer an expert call instead |
-| 12 | Mandi prices | Live | `get_mandi_prices` (marketplace data). Says "no data" rather than guess |
+| 12 | Mandi prices | Live | `get_mandi_prices` (marketplace data): market, date and prices reach the AI; prices over 3 days old are called old. Says "no data" rather than guess |
 | 13 | Crop procurement enquiries | Live (selling side) | `sell_crop` listing card; buying opens the crop market section |
 | 14 | Agri Bazaar discovery | Live | `search_products` |
 | 15 | General agricultural education | Pilot | AI answer grounded only in the 6 built-in notes. Too small a knowledge base |
@@ -50,9 +50,9 @@ All of these were run on this branch.
 
 | Suite | Result |
 |---|---|
-| App, KM 360 (`test/km360_assistant_test.dart`) | 52 passed |
-| App, full suite | 166 passed; 15 old failures outside KM 360 (home, notifications, profile, weather, widget_test). Not touched by this work |
-| AI service, `npm test` (all 15 suites) | 485 passed, 0 failed |
+| App, KM 360 (`test/km360_assistant_test.dart`, `test/km360_live_orchestrator_test.dart`) | 57 passed |
+| App, full suite | 176 passed; 15 old failures outside KM 360 (home, notifications, profile, weather, widget_test). Not touched by this work |
+| AI service, `npm test` (all 17 suites) | 570 passed, 0 failed |
 | `flutter analyze`, `tsc --noEmit` | Clean (old style notes only) |
 
 `npm test` now runs every AI service suite, so CI runs them on each change.
@@ -105,6 +105,18 @@ In conv-02 KM 360 told the farmer "25 kilos of urea per acre" for paddy. The pad
 - **When a reply fails:** the AI is asked once to say it without that amount. That adds about 2–4 s, and only to those replies. If it still fails, those sentences become "no checked amount; ask your agriculture officer or KVK".
 - **Logs:** each turn records what happened (`amountsFix`).
 
+## Agent core
+
+The spec "AI Agent and Farming Service Execution", phase 1 (`src/services/ai/agent/`, `tools/runner.ts`):
+
+- **Typed intent.** A fast Gemini Flash-Lite call returns JSON checked with zod: one of 19 intents, crop, stage, season, place, request details and what is missing. A bad field is dropped, not the answer. If the call fails or is unsure (below 0.6), the old word lists decide and every tool stays available.
+- **Conversation state.** Crop, stage, season, place and the details of a request being filled in. Kept in the farmer's own conversation (`ConversationSession.metadata`, no migration); a guest's app sends it back each turn, and it is checked and never stored. Ignored after 7 days idle. Notes are looked up for the conversation's crop, so "ఇప్పుడు ఏ ఎరువు వేయాలి?" after "నా పత్తి…" gets cotton's notes.
+- **Tools per intent.** The reply model is offered only the tools the intent needs (always with an expert call and opening the app).
+- **Tool runner.** Arguments checked against each tool's parameters; requests in the farmer's name need a login (guests are asked to log in); a time limit per tool; one `km360.tool` audit line per call with a hashed farmer id and none of the farmer's words.
+- **Claims check.** A reply may not say anything was booked, confirmed or sent, or count providers no search returned. One rewrite, then the claim is cut.
+- **Mandi and weather.** The AI gets the mandi rows with their dates and is told when they are old; weather keeps the current reading apart from the forecast.
+- **Not yet (phases 2 and 3):** searching registered labour teams, machinery owners and experts; phone numbers only for providers who agreed; machinery and field-visit requests; duplicate protection; stale cards; expired sessions.
+
 ## Readiness checklist
 
 | Item | State | Evidence |
@@ -113,7 +125,7 @@ In conv-02 KM 360 told the farmer "25 kilos of urea per acre" for paddy. The pad
 | Telugu understanding | Verified | Production chat answered Telugu questions in Telugu |
 | Telugu natural voice | Verified | Production `/ai/speak` returned Telugu audio. Takes 5–7 s per reply |
 | Language switching | Verified | Unit, widget and headless browser tests |
-| Multi-turn and follow-ups | Verified in tests | Last 6 messages are sent. Not re-checked in production this round |
+| Multi-turn and follow-ups | Verified in tests | Last 6 messages, plus the conversation state (crop, stage, request details) for logged-in farmers and guests. Not yet checked in production |
 | Interrupting speech | Verified in tests | Mic and Stop cancel voice. Late voice clips are dropped. Asking again while thinking drops the old answer |
 | Slow network | Partly verified | Voice wait capped at 8 s, turn budget 21 s. Not tested on a throttled phone |
 | Provider failure | Verified in tests | Gemini, then lite, then Groq, then offline rules. Phone voice when TTS fails |
@@ -127,7 +139,7 @@ In conv-02 KM 360 told the farmer "25 kilos of urea per acre" for paddy. The pad
 | Mobile layout | Verified | 360 and 390 pt screens |
 | Performance | Measured | AI reply 2.3–4.4 s (was 11.6 s); voice adds 5–7 s |
 | Telugu voice benchmark | First run | 10 of 100 sentences, synthetic audio. Needs a full run, farmer recordings and listener ratings |
-| Production deployment | Chat redesign (PR #18) and voice engine (PR #19) deployed. Amounts check not yet merged | Production chat and voice checked after each deploy |
+| Production deployment | Chat redesign (PR #18), voice engine (PR #19) and amounts check (PR #21) deployed. Agent core not yet merged | Production chat and voice checked after each deploy |
 
 ## Blocking production readiness
 

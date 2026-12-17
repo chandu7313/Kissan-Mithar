@@ -126,6 +126,23 @@ async function main() {
   assert(bothThrew && calls.length === 2, 'if the fallback is busy too, the error is thrown (offline path answers)', calls);
   (logger as any).error = realError; (logger as any).warn = realWarn;
 
+  // ---- structured output for the typed understanding step ----
+  let json: any = null;
+  for (const a of axiosCopies) a.post = async (url: string, b: any, c: any) => {
+    json = { url, body: b, config: c };
+    return { data: { candidates: [{ content: { parts: [{ text: '{"intent":"MANDI_PRICE","confidence":0.9}' }] } }], usageMetadata: { totalTokenCount: 77 } } };
+  };
+  const { TURN_UNDERSTANDING_JSON_SCHEMA } = await import('../src/services/ai/agent/intents.js');
+  const out = await provider.generateJson({ model: 'gemini-3.5-flash-lite', system: 'sys', prompt: 'Message: పత్తి ధర', schema: TURN_UNDERSTANDING_JSON_SCHEMA, timeoutMs: 2500 });
+  const gc = json.body.generationConfig;
+  assert((out.json as any).intent === 'MANDI_PRICE' && out.tokensUsed === 77, 'the JSON answer is parsed and its tokens counted');
+  assert(json.url.endsWith('/models/gemini-3.5-flash-lite:generateContent') && json.config.timeout === 2500 && json.config.headers['x-goog-api-key'],
+    'the typed step calls its own model, with its own time limit and the key in the header', json.url);
+  assert(gc.responseMimeType === 'application/json' && gc.responseSchema.type === 'OBJECT' && gc.responseSchema.properties.slots.properties.teamSize.type === 'INTEGER'
+    && gc.responseSchema.properties.missing.items.type === 'STRING' && gc.temperature === 0,
+    'structured output: JSON, the schema in Gemini\'s upper-case types (nested too), temperature 0', gc.responseSchema?.properties?.missing);
+  assert(json.body.systemInstruction.parts[0].text === 'sys' && !json.body.tools, 'no tools are offered to the typed step');
+
   console.log(`\n📊 Gemini provider tests: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }

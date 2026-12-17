@@ -149,10 +149,11 @@ const LABOUR_TASKS = [
 
 const SELL_UNITS = ['kg', 'quintal', 'ton', 'bag', 'crate'];
 
-/** App sections KM 360 can open, and their screens. Keep in step with the app's routes. */
+/**
+ * App sections KM 360 can open, and their screens. Keep in step with the app's routes.
+ * Not the Farm Machinery and Farm Labour screens: they list sample providers, not registered ones.
+ */
 export const APP_SECTIONS: Record<string, string> = {
-  MACHINERY: '/farm-machinery/list',
-  LABOUR: '/farm-labour',
   EXPERT_CALL: '/consultation',
   MY_EXPERT_CALLS: '/consultation/history',
   DISEASE_HELP: '/disease-help',
@@ -449,7 +450,7 @@ export const serviceActionTools: AgentTool[] = [
   {
     name: 'open_app_section',
     description:
-      'Opens a section of the Kissan Mithar app for the farmer: machinery rental, labour groups, expert calls and their ' +
+      'Opens a section of the Kissan Mithar app for the farmer: expert calls and their ' +
       'history, disease help, fertilizer guide, orchard planning, selling or buying crops, weather, farm records, videos, ' +
       'my requests, notifications or profile. Use when the farmer wants to see or do something there that this chat cannot do.',
     parameters: {

@@ -17,6 +17,8 @@ const chatSchema = z.object({
   // A compressed phone photo is a few hundred KB; 8 MB of base64 is a generous ceiling under the 10 MB body limit.
   imageBase64: z.string().max(8_000_000, 'Photo is too large').optional(),
   inputMode: z.enum(['voice', 'text']).optional(),
+  // A guest's conversation state from the last reply; its fields are checked in readState.
+  state: z.record(z.unknown()).optional(),
 });
 
 const transcribeSchema = z.object({
@@ -59,6 +61,7 @@ export class AIController {
         imageUrl: parsed.imageUrl,
         imageBase64: parsed.imageBase64,
         inputMode: parsed.inputMode,
+        state: parsed.state,
         channel: 'APP',
       });
 

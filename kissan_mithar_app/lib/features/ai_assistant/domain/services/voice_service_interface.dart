@@ -137,11 +137,16 @@ class AIReply {
   /// Requests ready for the farmer to confirm, and app sections to open.
   final List<KmAction> actions;
 
+  /// What the conversation is about so far (crop, stage, request details). A guest has no saved
+  /// conversation, so the app sends this back with the next message; the server checks it.
+  final Map<String, dynamic>? state;
+
   const AIReply({
     required this.reply,
     this.sessionId,
     this.languageCode,
     this.actions = const [],
+    this.state,
   });
 }
 
@@ -160,6 +165,7 @@ abstract class AIOrchestrator {
     String? sessionId,
     String? imageBase64,
     bool byVoice = false,
+    Map<String, dynamic>? state,
   });
 
   /// Farmer's voice note to text; the server detects the language. Throws when it cannot listen.

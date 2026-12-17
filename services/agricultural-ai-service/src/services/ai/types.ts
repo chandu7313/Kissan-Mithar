@@ -93,6 +93,8 @@ export interface ChatRequestDto {
   channel?: 'APP' | 'WEB';
   /** The farmer spoke this message (speech recognition wrote it down) or typed it. */
   inputMode?: 'voice' | 'text';
+  /** A guest's conversation state, as the last reply gave it. Checked before use; ignored for logged-in farmers. */
+  state?: unknown;
 }
 
 export interface ChatResponseDto {
@@ -106,4 +108,6 @@ export interface ChatResponseDto {
   /** Requests ready for the farmer to confirm, and app sections to open. */
   actions: ServiceAction[];
   audioUrl?: string;
+  /** What the conversation is about so far (crop, stage, request details). A guest's app sends it back next turn. */
+  state?: Record<string, unknown>;
 }

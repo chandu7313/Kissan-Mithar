@@ -70,11 +70,13 @@ async function main() {
   FieldClient.checkMachinery = async (_t: string, _v?: string, district?: string) => { askedDistrict = district; return { status: 'UNAVAILABLE', availableUnits: 0, message: 'No Tractor is currently listed as available near Aiza.' }; };
   r = await run('book_machinery', { machineryType: 'Tractor' }, { ...ctx, village: 'Aiza', district: 'Jogulamba Gadwal' });
   assert(askedDistrict === 'Jogulamba Gadwal', 'book_machinery asks the fleet registry about the farmer\'s own district');
+  assert(r.status === 'no_data' && r.rawResult?.found === 0, 'book_machinery with nothing available is no_data, found 0', r.status);
   assert(!r.uiCards?.[0]?.actions && !/follow up|call you|callback request can be raised/i.test(JSON.stringify(r)), 'book_machinery offers no booking/callback button and promises no follow-up', r);
   FieldClient.checkMachinery = async () => ({ status: 'AVAILABLE', availableUnits: 2, hourlyRate: 800, rateUnit: 'hour', operatorLocation: 'Aiza, Gadwal' });
   r = await run('book_machinery', { machineryType: 'Tractor' }, ctx);
   assert(/₹800/.test(r.summary) && /Do not say a booking/.test(r.summary) && !r.uiCards?.[0]?.actions, 'book_machinery reports the real rate but says booking cannot be done in chat');
-  assert(r.action?.kind === 'open' && r.action.route === '/farm-machinery/list', 'book_machinery offers to open the machinery list');
+  assert(!r.action, 'book_machinery opens no machinery screen (it lists sample providers, not registered ones)');
+  assert(r.status === 'ok' && r.rawResult?.found === 2, 'book_machinery reports how many the registry found, for the claims check', r.rawResult);
   FieldClient.checkMachinery = realCheck;
 
   // ---- Tool results carry a status and a farmer-facing message for the offline path ----
