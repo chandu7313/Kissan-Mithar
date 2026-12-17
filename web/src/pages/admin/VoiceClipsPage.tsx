@@ -102,7 +102,7 @@ export const VoiceClipsPage: React.FC = () => {
         icon={AudioLines}
         crumbs={['Administration', 'Voice Clips']}
         title="Voice Clips"
-        subtitle="Listen to each spoken instruction of the farmer app. Only clips marked OK are played; the rest show their words without voice."
+        subtitle="Listen to each spoken instruction of the farmer app. Clips marked Needs fix are not played; all others are."
         actions={
           <Button variant="secondary" icon={RefreshCw} loading={loading} onClick={() => void load()}>
             Refresh

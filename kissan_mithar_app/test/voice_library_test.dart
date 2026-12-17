@@ -75,9 +75,10 @@ void main() {
   });
 
   group('which clips may play', () {
-    test('server list never seen: only clips approved in the build play', () async {
-      final library = make();
-      expect(await library.resolve('otp.prompt', 'te'), isNull, reason: 'pending in the build');
+    test('server list never seen: bundled clips play unless marked Needs fix', () async {
+      expect((await make().resolve('otp.prompt', 'te'))?.assetPath, 'voice/otp.prompt.te.mp3', reason: 'not checked yet still plays');
+      final library = make(bundled: bundle(otpApproval: 'needs_fix'));
+      expect(await library.resolve('otp.prompt', 'te'), isNull, reason: 'marked Needs fix');
       expect((await library.resolve('lang.intro', 'en'))?.assetPath, 'voice/lang.intro.en.mp3');
       expect(await library.resolve('name.prompt', 'kn'), isNull, reason: 'not in the build');
     });

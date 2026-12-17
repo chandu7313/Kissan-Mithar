@@ -67,14 +67,14 @@ export class VoiceLibraryController {
     }
   }
 
-  /** An approved clip's audio, by content hash. Never changes, so it may be cached for a year. */
+  /** A playable clip's audio (anything not marked Needs fix), by content hash. Never changes, so it may be cached for a year. */
   static async clip(req: Request, res: Response, next: NextFunction) {
     try {
       const sha256 = String(req.params.sha256 || '').replace(/\.mp3$/, '');
       if (!isSha256(sha256)) throw new AppError('Clip not found', 404);
       const store = getVoiceLibrary();
       const { library: lib } = await store.read();
-      if (!Object.values(lib.clips).some((c) => c.sha256 === sha256 && c.approval === 'approved')) {
+      if (!Object.values(lib.clips).some((c) => c.sha256 === sha256 && c.approval !== 'needs_fix')) {
         throw new AppError('Clip not found', 404);
       }
       if (etagMatches(req, `"${sha256}"`)) {

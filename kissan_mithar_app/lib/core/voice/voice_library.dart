@@ -38,6 +38,9 @@ class VoiceClipInfo {
   final int durationMs;
 
   bool get approved => approval == 'approved';
+
+  /// Every clip plays unless a reviewer marked it Needs fix.
+  bool get playable => approval != 'needs_fix';
 }
 
 /// Where a playable clip is.
@@ -106,7 +109,7 @@ class VoiceLibrary {
         _now = now ?? DateTime.now;
 
   static const String bundledManifestAsset = 'assets/voice/manifest.json';
-  static const String remotePrefsKey = 'voice_library_remote';
+  static const String remotePrefsKey = 'voice_library_remote_v2';
 
   final VoiceClipFetcher _fetcher;
   final VoiceClipCache _cache;
@@ -202,10 +205,10 @@ class VoiceLibrary {
 
     if (remote == null) {
       // The server's list was never seen: the build's own approvals decide.
-      return bundledClip != null && bundledClip.approved ? VoiceClipSource.asset('voice/$id.mp3') : null;
+      return bundledClip != null && bundledClip.playable ? VoiceClipSource.asset('voice/$id.mp3') : null;
     }
     final approved = remote.clips[id];
-    if (approved == null) return null; // pending, needs fixing, or withdrawn
+    if (approved == null) return null; // marked Needs fix, or withdrawn
     if (bundledClip != null && bundledClip.sha256 == approved.sha256) return VoiceClipSource.asset('voice/$id.mp3');
     return _download(approved.sha256);
   }

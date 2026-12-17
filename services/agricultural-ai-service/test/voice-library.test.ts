@@ -69,7 +69,7 @@ async function main() {
   lib.upsertClip(library, clipFields('name.prompt.kn', a2));
   lib.reviewClip(library, 'name.prompt.kn', { approval: 'needs_fix', note: 'wrong stress', by: 'Ravi' });
   const pub = lib.publicManifest(library);
-  assert(Object.keys(pub.clips).join() === 'lang.intro.en', 'app manifest: approved clips only', Object.keys(pub.clips));
+  assert(Object.keys(pub.clips).join() === 'lang.intro.en,otp.prompt.te', 'app manifest: approved and not-yet-checked clips; Needs fix left out', Object.keys(pub.clips));
   assert(!JSON.stringify(pub).includes('Ravi') && !JSON.stringify(pub).includes('wrong stress'), 'app manifest: no reviewer names or notes');
 
   // ---- 3. Store: concurrent updates, content-addressed clips, damaged files ----
@@ -155,10 +155,14 @@ async function main() {
   const pendingAudio = await mp3(400, 350);
   await routeStore.putClip(approvedAudio);
   await routeStore.putClip(pendingAudio);
+  const fixAudio = await mp3(400, 450);
+  await routeStore.putClip(fixAudio);
   await routeStore.update((l) => {
     lib.upsertClip(l, clipFields('home.welcome.te', approvedAudio));
     lib.reviewClip(l, 'home.welcome.te', { approval: 'approved', by: 'R' });
     lib.upsertClip(l, clipFields('home.help.te', pendingAudio));
+    lib.upsertClip(l, clipFields('home.welcome_lead.te', fixAudio));
+    lib.reviewClip(l, 'home.welcome_lead.te', { approval: 'needs_fix', note: 'unclear', by: 'R' });
   });
   controller.setVoiceLibraryForTests(routeStore);
   heard = 'రాములు గారు';
@@ -190,8 +194,8 @@ async function main() {
 
   try {
     let res = await call('GET', '/ai/voice/manifest');
-    assert(res.status === 200 && Object.keys(res.data.clips).join() === 'home.welcome.te' && res.data.clips['home.welcome.te'].sha256 === sha256Hex(approvedAudio),
-      'manifest: anyone can read it; approved clips only', res.data);
+    assert(res.status === 200 && Object.keys(res.data.clips).join() === 'home.help.te,home.welcome.te' && res.data.clips['home.welcome.te'].sha256 === sha256Hex(approvedAudio),
+      'manifest: anyone can read it; Needs fix clips left out', res.data);
     assert(res.headers.get('cache-control')?.includes('public') && !!res.headers.get('etag'), 'manifest: cacheable, with an ETag');
     const etag = res.headers.get('etag')!;
     res = await call('GET', '/ai/voice/manifest', { headers: { 'If-None-Match': etag } });
@@ -201,14 +205,16 @@ async function main() {
     assert(res.status === 200 && res.headers.get('content-type') === 'audio/mpeg' && Buffer.isBuffer(res.data) && res.data.equals(approvedAudio)
       && res.headers.get('cache-control')?.includes('immutable') && res.headers.get('etag') === `"${sha256Hex(approvedAudio)}"`, 'approved clip: served as MP3, cached for a year');
     res = await call('GET', `/ai/voice/clips/${sha256Hex(pendingAudio)}`);
-    assert(res.status === 404, 'clip not approved yet → not served to the app');
+    assert(res.status === 200, 'clip not checked yet → still served to the app');
+    res = await call('GET', `/ai/voice/clips/${sha256Hex(fixAudio)}`);
+    assert(res.status === 404, 'clip marked Needs fix → not served to the app');
 
     res = await call('GET', '/ai/voice/review', { bearer: token('FARMER', 'f-1') });
     assert(res.status === 403, 'review list: farmer → 403', res.status);
     res = await call('GET', '/ai/voice/review', { headers: staffHeaders('GET', '/ai/voice/review', ['km360.view']) });
     assert(res.status === 403, 'review list: staff without voice.review → 403', res.status);
     res = await call('GET', '/ai/voice/review', { headers: staffHeaders('GET', '/ai/voice/review', ['voice.review']) });
-    assert(res.status === 200 && res.data.data.clips.length === 2 && res.data.data.counts.pending === 1 && res.data.data.counts.approved === 1,
+    assert(res.status === 200 && res.data.data.clips.length === 3 && res.data.data.counts.pending === 1 && res.data.data.counts.approved === 1 && res.data.data.counts.needs_fix === 1,
       'review list: reviewer sees every clip with counts', res.data);
     const pendingPath = `/ai/voice/review/clips/${sha256Hex(pendingAudio)}`;
     res = await call('GET', pendingPath, { headers: staffHeaders('GET', pendingPath, ['voice.review']) });
