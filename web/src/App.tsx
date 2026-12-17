@@ -29,7 +29,6 @@ import { AboutPage } from './pages/public/AboutPage.js';
 import { LegalPage } from './pages/public/LegalPage.js';
 import { ContactPage } from './pages/public/ContactPage.js';
 import { NotFoundPage } from './pages/public/NotFoundPage.js';
-import { FarmerChatDrawer } from './components/chat/FarmerChatDrawer.js';
 import { AccessProvider, useAccess } from './context/AccessContext.js';
 import { AccessDenied, AccessLoading, PaneErrorBoundary } from './components/rbac/Can.js';
 import { canOpenTab } from './rbac/catalog.js';
@@ -418,7 +417,7 @@ interface WorkspaceProps {
  */
 const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
   const { session, setActiveTab, selectedRequest, reportBuilderSource } = props;
-  const { access, loading, can, error: accessError, refresh } = useAccess();
+  const { access, loading, error: accessError, refresh } = useAccess();
   // Switching PRODUCTION ↔ DEMO remounts every workspace so no record from the other environment stays on screen
   const { env } = useDataEnvironment();
   const [visited, setVisited] = useState<Set<string>>(new Set());
@@ -525,18 +524,15 @@ const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
   };
 
   return (
-    <>
-      <Layout
-        activeTab={activeTab ?? ''}
-        setActiveTab={setActiveTab}
-        session={session}
-        onSessionChange={props.onSessionChange}
-        onLogout={props.onLogout}
-      >
-        {renderContent()}
-      </Layout>
-      {can('km360.view') && <FarmerChatDrawer />}
-    </>
+    <Layout
+      activeTab={activeTab ?? ''}
+      setActiveTab={setActiveTab}
+      session={session}
+      onSessionChange={props.onSessionChange}
+      onLogout={props.onLogout}
+    >
+      {renderContent()}
+    </Layout>
   );
 };
 
