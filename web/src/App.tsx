@@ -14,6 +14,7 @@ import { AgriBazaarAdminPage } from './pages/admin/AgriBazaarAdminPage.js';
 import { AgriBazaarPage } from './pages/bazaar/AgriBazaarPage.js';
 import { FarmersPage } from './pages/admin/FarmersPage.js';
 import { FarmRecordsPage } from './pages/admin/FarmRecordsPage.js';
+import { VoiceClipsPage } from './pages/admin/VoiceClipsPage.js';
 import { ServicesPage } from './pages/admin/ServicesPage.js';
 import { LabourAdminPage } from './pages/admin/LabourAdminPage.js';
 import { MachineryAdminPage } from './pages/admin/MachineryAdminPage.js';
@@ -523,6 +524,7 @@ const PortalWorkspace: React.FC<WorkspaceProps> = (props) => {
         {pane('reports', <ReportsPage />)}
         {pane('experts', <ExpertsPage />)}
         {pane('staff', <StaffPage />)}
+        {pane('voice-clips', <VoiceClipsPage />)}
         {pane('system', <SystemHealthPage />)}
         {pane('agri-bazaar', <AgriBazaarAdminPage />)}
         {pane('collaborations', <CollaborationAdminPage session={session} />)}

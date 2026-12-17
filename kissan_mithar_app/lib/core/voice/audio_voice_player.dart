@@ -1,38 +1,24 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
 import 'voice_guide.dart';
+import 'voice_library.dart';
 
-/// Plays the voice guide: clips bundled in assets/voice/ (listed in its manifest.json, so a clip
-/// that was never made is skipped without trying), and MP3 the server voiced.
+/// Plays the voice guide: approved clips (bundled, or downloaded once when the server approved
+/// newer audio; see [VoiceLibrary]) and MP3 the server voiced for this farmer. A clip that is not
+/// approved is skipped without a sound; its words stay on screen.
 class AudioVoicePlayer implements VoicePlayer {
-  AudioVoicePlayer({this.maxLineLength = const Duration(seconds: 30)});
+  AudioVoicePlayer({this.maxLineLength = const Duration(seconds: 30), VoiceLibrary? library}) : _library = library;
 
   /// A line that has not finished by then counts as failed (a player that never reports the end).
   final Duration maxLineLength;
+  VoiceLibrary? _library;
 
-  static const String manifestAsset = 'assets/voice/manifest.json';
-  static Future<Set<String>>? _bundled;
-
-  /// Ids ("prompt.lang") of the clips bundled with this build.
-  static Future<Set<String>> bundledClips() => _bundled ??= _readManifest();
-
-  static Future<Set<String>> _readManifest() async {
-    try {
-      final manifest = jsonDecode(await rootBundle.loadString(manifestAsset));
-      final clips = manifest is Map ? manifest['clips'] : null;
-      return clips is Map ? clips.keys.map((k) => '$k').toSet() : <String>{};
-    } catch (e) {
-      debugPrint('[VoiceGuide] No voice clips in this build: $e');
-      return <String>{};
-    }
-  }
+  VoiceLibrary get library => _library ??= appVoiceLibrary();
 
   AudioPlayer? _player; // made on first use (no sound system is touched until then)
   Completer<bool>? _line;
@@ -52,9 +38,11 @@ class AudioVoicePlayer implements VoicePlayer {
   Future<Source?> _source(VoiceLine line) async {
     final prompt = line.prompt;
     if (prompt != null) {
-      final id = '$prompt.${line.lang}';
-      if (!(await bundledClips()).contains(id)) return null;
-      return AssetSource('voice/$id.mp3', mimeType: 'audio/mpeg');
+      final clip = await library.resolve(prompt, line.lang);
+      if (clip == null) return null;
+      if (clip.assetPath != null) return AssetSource(clip.assetPath!, mimeType: 'audio/mpeg');
+      if (clip.filePath != null) return DeviceFileSource(clip.filePath!, mimeType: 'audio/mpeg');
+      return BytesSource(clip.bytes!, mimeType: 'audio/mpeg');
     }
     final audio = line.audio;
     if (audio == null || audio.isEmpty) return null;

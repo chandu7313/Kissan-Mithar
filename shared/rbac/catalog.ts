@@ -66,6 +66,7 @@ export const RBAC_MODULES: ModuleDefinition[] = [
   { key: 'consultations', label: 'Expert Consultations', group: 'Operations', description: 'Tele-agronomy consultations' },
   { key: 'experts', label: 'Experts Directory', group: 'Operations', description: 'Agronomist directory and availability' },
   { key: 'km360', label: 'KM 360', group: 'Intelligence', description: 'AI assistant conversations, recommendations and knowledge base' },
+  { key: 'voice', label: 'Voice Guide', group: 'Intelligence', description: "The app's spoken instructions: native-speaker review and approval" },
   { key: 'agri_bazaar', label: 'Agri Bazaar', group: 'Business', description: 'Produce listings and marketplace moderation' },
   { key: 'procurement', label: 'Procurement', group: 'Business', description: 'Buyer requests, sourcing, supplier matching and procurement approvals' },
   { key: 'products', label: 'Product Catalogue', group: 'Business', description: 'Agri-input product catalogue' },
@@ -138,6 +139,8 @@ export const RBAC_PERMISSIONS: PermissionDefinition[] = [
   P('km360.recommendations.review', 'Review AI recommendations', 'Validate or correct AI recommendations'),
   P('km360.knowledge.manage', 'Manage knowledge base', 'Curate RAG knowledge documents'),
   P('km360.configuration.manage', 'Configure KM 360', 'Configure AI models and orchestration'),
+
+  P('voice.review', 'Review voice clips', 'Listen to the app\'s spoken instructions and approve them or mark them for fixing'),
 
   P('agri_bazaar.view', 'View Agri Bazaar', 'View listings and marketplace activity'),
   P('agri_bazaar.create', 'Create listings', 'Create listings on behalf of sellers'),
@@ -786,6 +789,7 @@ export const PORTAL_NAVIGATION: NavDefinition[] = [
   { id: 'districts', label: 'Districts & Rollout', anyOf: ['districts.manage', 'districts.view'], section: 'Administration' },
   { id: 'access-control', label: 'Users, Roles & Access', anyOf: ['users.view', 'roles.view'], section: 'Administration' },
   { id: 'staff', label: 'Admin Accounts', anyOf: ['users.assign_role'], section: 'Administration' },
+  { id: 'voice-clips', label: 'Voice Clips', anyOf: ['voice.review'], section: 'Administration' },
   { id: 'system', label: 'System & Audits', anyOf: ['system.health.view', 'audit_logs.view'], section: 'Administration' },
 ];
 

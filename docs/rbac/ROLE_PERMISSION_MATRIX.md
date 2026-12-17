@@ -8,7 +8,7 @@
 
 | Code | Role key | Name | Account table | Landing workspace | # perms |
 |---|---|---|---|---|---|
-| FDR | `SUPER_ADMIN` | Founder / Super Admin | `admins` | `dashboard` | 99 |
+| FDR | `SUPER_ADMIN` | Founder / Super Admin | `admins` | `dashboard` | 100 |
 | SYS | `SYSTEM_ADMIN` | System Admin | `admins` | `system` | 14 |
 | OPS | `OPERATIONS_MANAGER` | Operations Manager | `admins` | `services` | 52 |
 | AGR | `AGRONOMY_EXPERT` | Agriculture Expert | `experts` | `consultations` | 21 |
@@ -63,6 +63,8 @@ Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ 
 | `km360.recommendations.review` | ✓ | — | — | ✓ | — | — | — | — | — | — |
 | `km360.knowledge.manage` | ✓ | — | — | — | — | — | — | — | — | — |
 | `km360.configuration.manage` | ✓ | ✓ | — | — | — | — | — | — | — | — |
+| **Voice Guide** | | | | | | | | | | |
+| `voice.review` | ✓ | — | — | — | — | — | — | — | — | — |
 | **Agri Bazaar** | | | | | | | | | | |
 | `agri_bazaar.view` | ✓ | — | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
 | `agri_bazaar.create` | ✓ | — | — | — | ✓ | — | — | — | — | — |
@@ -159,16 +161,16 @@ Legend: ✓ granted · — denied · 🔒 founder-only (never delegable) · ⚠ 
 
 | Role | Sidebar workspaces |
 |---|---|
-| Founder / Super Admin | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Finance & Compliance, Marketing & Broadcast, Analytics & Reports, Experts Directory, Districts & Rollout, Users, Roles & Access, Admin Accounts, System & Audits |
-| System Admin | Dashboard, Farmers, District Operations, Experts Directory, Users, Roles & Access, System & Audits |
-| Operations Manager | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Experts Directory, Districts & Rollout |
-| Agriculture Expert | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Experts Directory, Districts & Rollout |
-| Procurement Manager | Dashboard, Farmers, District Operations, Agri Bazaar & Procurement, Analytics & Reports, Districts & Rollout |
-| Farmer Support | Dashboard, Farmers, District Operations, Services Desk, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Districts & Rollout |
-| Field Services Manager | Dashboard, Farmers, District Operations, Services Desk, Farm Labour, Farm Machinery, Analytics & Reports, Districts & Rollout |
+| Founder / Super Admin | Dashboard, Farmers, Farm Records, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Finance & Compliance, Marketing & Broadcast, Analytics & Reports, Experts Directory, Districts & Rollout, Users, Roles & Access, Admin Accounts, Voice Clips, System & Audits |
+| System Admin | Dashboard, Farmers, Farm Records, District Operations, Experts Directory, Users, Roles & Access, System & Audits |
+| Operations Manager | Dashboard, Farmers, Farm Records, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Experts Directory, Districts & Rollout |
+| Agriculture Expert | Dashboard, Farmers, Farm Records, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Experts Directory, Districts & Rollout |
+| Procurement Manager | Dashboard, Farmers, Farm Records, District Operations, Agri Bazaar & Procurement, Analytics & Reports, Districts & Rollout |
+| Farmer Support | Dashboard, Farmers, Farm Records, District Operations, Services Desk, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Districts & Rollout |
+| Field Services Manager | Dashboard, Farmers, Farm Records, District Operations, Services Desk, Farm Labour, Farm Machinery, Analytics & Reports, Districts & Rollout |
 | Finance & Compliance | Dashboard, Finance & Compliance, Analytics & Reports, Districts & Rollout |
 | Marketing & Communications | Dashboard, Marketing & Broadcast, Analytics & Reports |
-| Business Analyst | Dashboard, Farmers, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Districts & Rollout |
+| Business Analyst | Dashboard, Farmers, Farm Records, District Operations, Services Desk, Orchard Surveys, Expert Consultations, Farm Labour, Farm Machinery, Agri Bazaar & Procurement, Partnerships, Analytics & Reports, Districts & Rollout |
 
 ## Record-level data scopes
 

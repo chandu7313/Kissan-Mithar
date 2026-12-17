@@ -59,6 +59,11 @@ class VoiceGuide extends ChangeNotifier {
   List<VoiceLine> _lines = const [];
   int _run = 0;
   bool _disposed = false;
+  VoiceLine? _carry;
+  DateTime? _carryAt;
+
+  /// How long a carried-over line waits for the next screen.
+  static const Duration carryFor = Duration(seconds: 30);
 
   bool get muted => _muted;
 
@@ -96,14 +101,16 @@ class VoiceGuide extends ChangeNotifier {
     final run = ++_run;
     _owner = owner;
     _lines = List.unmodifiable(lines);
+    final carried = _takeCarry();
+    final spoken = carried == null ? lines : [carried, ...lines];
     await _player.stop();
     if (run != _run) return false;
-    if (_muted || lines.isEmpty) {
+    if (_muted || spoken.isEmpty) {
       _set(speaking: false, clearTag: true);
       return true;
     }
     _set(speaking: true, clearTag: true);
-    for (final line in lines) {
+    for (final line in spoken) {
       await _player.play(
         line,
         onStarted: () {
@@ -115,6 +122,22 @@ class VoiceGuide extends ChangeNotifier {
     }
     _set(speaking: false, clearTag: true);
     return true;
+  }
+
+  /// A line for the next screen to say first, as the app moves on ("Your number is verified"
+  /// as the OTP screen closes). Dropped when nothing is said within [carryFor]; never replayed.
+  void carryOver(VoiceLine line) {
+    _carry = line;
+    _carryAt = DateTime.now();
+  }
+
+  VoiceLine? _takeCarry() {
+    final line = _carry;
+    final at = _carryAt;
+    _carry = null;
+    _carryAt = null;
+    if (line == null || at == null || DateTime.now().difference(at) > carryFor) return null;
+    return line;
   }
 
   /// Says [owner]'s last lines again (unmuting: the farmer asked to hear them).

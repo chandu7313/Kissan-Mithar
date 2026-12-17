@@ -170,6 +170,8 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
     setState(() => _isVerifying = false);
 
     if (outcome.ok) {
+      // Said as the next screen opens (this one is replaced at once).
+      _guide.carryOver(VoiceLine.prompt('otp.verified', ref.read(languageNotifierProvider).code));
       // A new account first gives its name; a farmer coming back goes on.
       context.go(authStatus.value == AuthStatus.onboarding ? onboardingStart : '/notification-permission');
       return;

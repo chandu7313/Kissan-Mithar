@@ -52,6 +52,9 @@ class NameStepController extends ChangeNotifier {
   /// A name is said in a few seconds; the recording stops by itself after this long.
   static const Duration maxListen = Duration(seconds: 10);
 
+  /// When understanding the name takes longer than this, the guide says "One moment...".
+  static const Duration processingPromptAfter = Duration(milliseconds: 1500);
+
   final String lang;
   final VoiceGuide _guide;
   final VoiceRecorder _recorder;
@@ -172,20 +175,29 @@ class NameStepController extends ChangeNotifier {
     if (_disposed || run != _listenRun || phase != NamePhase.understanding) return;
     if (audio == null) return _notUnderstood();
 
+    // "One moment, understanding your name", only when the server takes a while.
+    final slow = Timer(processingPromptAfter, () {
+      if (!_disposed && run == _listenRun && phase == NamePhase.understanding) {
+        unawaited(_say([VoiceLine.prompt('name.processing', lang)]));
+      }
+    });
     final HeardName result;
     try {
       result = await _api.hearName(audio, lang);
     } on NetworkFailure {
+      slow.cancel();
       if (_disposed || run != _listenRun) return;
       _update(phase: NamePhase.ready, problem: NameProblem.offline);
       await _say([VoiceLine.prompt('network.offline', lang)]);
       return;
     } catch (_) {
+      slow.cancel();
       if (_disposed || run != _listenRun) return;
       _update(phase: NamePhase.ready, problem: NameProblem.failed);
       await _say([VoiceLine.prompt('name.not_understood', lang)]);
       return;
     }
+    slow.cancel();
     if (_disposed || run != _listenRun || phase != NamePhase.understanding) return;
     if (!result.ok) return _notUnderstood();
 
@@ -295,6 +307,8 @@ class NameStepController extends ChangeNotifier {
     }
     // Saved on the server: this phone learns it too, even if the screen has already closed.
     await _onSaved(value);
+    // "Thank you, your name is saved", said as the next screen opens.
+    _guide.carryOver(VoiceLine.prompt('name.confirmed', lang));
     _update(phase: NamePhase.done);
   }
 
