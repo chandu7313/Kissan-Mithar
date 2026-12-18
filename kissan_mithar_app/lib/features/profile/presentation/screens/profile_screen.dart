@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../auth/providers/auth_provider.dart';
+import '../../../onboarding/presentation/location_strings.dart';
 import '../../providers/profile_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 
@@ -193,9 +194,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void _showEditProfileSheet() {
     final profile = ref.read(profileProvider).profile;
     final nameCtrl = TextEditingController(text: profile.name);
-    final villageCtrl = TextEditingController(text: profile.village);
-    final districtCtrl = TextEditingController(text: profile.district);
-    final stateCtrl = TextEditingController(text: profile.stateName);
     final landCtrl = TextEditingController(
         text: profile.landAcres > 0 ? profile.landAcres.toStringAsFixed(1) : '');
     final cropCtrl = TextEditingController(text: profile.primaryCrop);
@@ -241,12 +239,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 const SizedBox(height: 20),
                 _buildEditField('Full Name', nameCtrl, Icons.person_rounded),
                 _buildEditField(
-                    'Village', villageCtrl, Icons.location_on_rounded),
-                _buildEditField(
-                    'District', districtCtrl, Icons.map_rounded),
-                _buildEditField(
-                    'State', stateCtrl, Icons.flag_rounded),
-                _buildEditField(
                     'Land Size (Acres)', landCtrl, Icons.landscape_rounded,
                     keyboardType: TextInputType.number),
                 _buildEditField(
@@ -263,9 +255,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           .read(profileProvider.notifier)
                           .updateProfile(
                             name: nameCtrl.text.trim(),
-                            village: villageCtrl.text.trim(),
-                            district: districtCtrl.text.trim(),
-                            stateName: stateCtrl.text.trim(),
                             landAcres: double.tryParse(landCtrl.text) ?? 0.0,
                             primaryCrop: cropCtrl.text.trim(),
                           );
@@ -967,6 +956,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           badge: '3',
                           onTap: () =>
                               context.push('/profile/downloads'),
+                        ),
+                        const Divider(
+                            color: AppColors.borderSubtle, height: 1),
+                        _buildMenuItem(
+                          icon: Icons.edit_location_alt_rounded,
+                          title: locText('changeLocation', ref.read(languageNotifierProvider).code),
+                          onTap: () async {
+                            final changed = await context.push<bool>('/profile/location');
+                            if (changed == true) await ref.read(profileProvider.notifier).fetchProfile();
+                          },
                         ),
                         const Divider(
                             color: AppColors.borderSubtle, height: 1),

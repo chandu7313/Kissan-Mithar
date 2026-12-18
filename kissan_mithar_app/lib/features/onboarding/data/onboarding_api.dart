@@ -65,14 +65,19 @@ class OnboardingApi {
   }
 
   /// Saves the name the farmer confirmed (or typed). Sending it again only replaces it, so a
-  /// retry never creates anything new.
-  Future<void> saveName({required String value, String? latin, required String source}) async {
-    await _client.put<dynamic>(
+  /// retry never creates anything new. Returns the next first-run step (null: all done).
+  Future<String?> saveName({required String value, String? latin, required String source}) async {
+    final response = await _client.put<dynamic>(
       '/farmers/me/onboarding',
       data: {
         'name': {'value': value, if (latin != null && latin.isNotEmpty) 'latin': latin, 'source': source},
       },
     );
+    final body = response.data;
+    final data = body is Map ? body['data'] : null;
+    final status = data is Map ? data['onboarding'] : null;
+    final next = status is Map && status['completed'] != true ? status['nextStep'] : null;
+    return next is String ? next : null;
   }
 }
 

@@ -13,6 +13,7 @@ import collaborationRoutes from './routes/collaboration.routes.js';
 import { machineryRouter, labourGroupRouter } from './routes/fieldAssets.routes.js';
 import adminCollaborationRoutes from './routes/adminCollaboration.routes.js';
 import { geoRouter } from './modules/districtOps/geo.routes.js';
+import { locateRouter } from './modules/location/locate.routes.js';
 import { districtsRouter } from './modules/districtOps/districts.routes.js';
 import { opsRouter } from './modules/districtOps/ops.routes.js';
 import { farmRecordsRouter } from './modules/farmRecords/farmRecords.routes.js';
@@ -80,6 +81,7 @@ export const createApp = (): Express => {
   api.use('/admin/collaborations', adminCollaborationRoutes);
   api.use('/machinery', machineryRouter);
   api.use('/labour-groups', labourGroupRouter);
+  api.use('/geo', locateRouter);
   api.use('/geo', geoRouter);
   api.use('/districts', districtsRouter);
   api.use('/district-ops', opsRouter);

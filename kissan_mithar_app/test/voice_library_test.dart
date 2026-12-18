@@ -237,10 +237,10 @@ void main() {
     List<String> ids(List<VoiceLine> lines) => lines.map(lineId).toList();
 
     test('shown words: lead-in, name and honorific', () {
-      expect(GreetingVoice.text('te', 'రాములు'), 'కిసాన్ మిత్రకు స్వాగతం, రాములు గారు!');
+      expect(GreetingVoice.text('te', 'రాములు'), 'కిసాన్ మిథార్‌కు స్వాగతం, రాములు గారు!');
       expect(GreetingVoice.text('en', 'Ram'), 'Welcome to Kissan Mithar, Ram!');
-      expect(GreetingVoice.text('hi', 'राम'), 'किसान मित्र में आपका स्वागत है, राम जी!');
-      expect(GreetingVoice.text('kn', 'ರಾಮಪ್ಪ'), 'ಕಿಸಾನ್ ಮಿತ್ರಕ್ಕೆ ಸ್ವಾಗತ, ರಾಮಪ್ಪ ಅವರೇ!');
+      expect(GreetingVoice.text('hi', 'राम'), 'किसान मिथार में आपका स्वागत है, राम जी!');
+      expect(GreetingVoice.text('kn', 'ರಾಮಪ್ಪ'), 'ಕಿಸಾನ್ ಮಿಥಾರ್‌ಗೆ ಸ್ವಾಗತ, ರಾಮಪ್ಪ ಅವರೇ!');
     });
 
     test('name audio asked once, then kept on the phone', () async {

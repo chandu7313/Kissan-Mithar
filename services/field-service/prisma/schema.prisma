@@ -551,6 +551,9 @@ model GeoVillage {
   sourceType      String?
   sourceReference String?
   verifiedAt      DateTime?
+  latitude        Float?
+  longitude       Float?
+  coordSource     String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @default(now()) @updatedAt
 
@@ -1091,4 +1094,14 @@ model FarmRecordBook {
 
   @@index([updatedAt])
   @@map("farm_record_books")
+}
+
+/// Map-service answers per ~110 m cell (place names only, never who asked).
+model GeoResolveCache {
+  cellKey   String   @id
+  provider  String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@map("geo_resolve_cache")
 }

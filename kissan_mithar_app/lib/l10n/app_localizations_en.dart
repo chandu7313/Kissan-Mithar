@@ -1018,7 +1018,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineTitle => 'No internet connection';
 
   @override
-  String get offlineHint => 'Check your mobile data or Wi-Fi';
+  String get offlineHint => 'Please turn on mobile data or Wi-Fi.';
 
   @override
   String get backOnline => 'Back online';

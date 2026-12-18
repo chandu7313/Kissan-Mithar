@@ -129,10 +129,8 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
 
     try {
       final payload = {
+        // Village, district and state change only through "Change my village" (checked lists, history).
         'name': updated.name,
-        'village': updated.village,
-        'district': updated.district,
-        'state': updated.stateName,
         'landAcres': updated.landAcres,
         'primaryCrop': updated.primaryCrop,
       };

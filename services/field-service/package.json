@@ -9,7 +9,7 @@
     "postinstall": "prisma generate",
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
-    "test": "tsx test/field.test.ts"
+    "test": "tsx test/field.test.ts && tsx test/locate.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",

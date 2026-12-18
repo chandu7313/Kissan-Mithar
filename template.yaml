@@ -85,6 +85,10 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
+  GoogleGeocodingApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
   Fast2SmsOtpTemplateId:
     Type: String
     Default: ""
@@ -403,6 +407,7 @@ Resources:
           INTERNAL_SERVICE_SECRET: !Ref InternalServiceSecret
           MEDIA_SERVICE_URL: !GetAtt MediaServiceFunctionUrl.FunctionUrl
           NOTIFICATION_SERVICE_URL: !GetAtt NotificationServiceFunctionUrl.FunctionUrl
+          GOOGLE_GEOCODING_API_KEY: !Ref GoogleGeocodingApiKey
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./services/field-service

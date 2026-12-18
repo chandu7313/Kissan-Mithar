@@ -22,6 +22,7 @@ import { AnalyticsApi, ExecutiveSummary, InsightsApi } from '../../api/analytics
 import { apiClient } from '../../api/client.js';
 import { useAccess } from '../../context/AccessContext.js';
 import { FarmRecordBook } from '../../components/farmers/FarmRecordBook.js';
+import { FarmerLocationPanel } from '../../components/farmers/FarmerLocationPanel.js';
 import {
   Avatar,
   Badge,
@@ -196,7 +197,7 @@ export const FarmersPage: React.FC = () => {
     if (form.name.trim().length < 2) e.name = 'Enter the farmer’s full name';
     if (formMode === 'create' && !/^(\+?91)?[6-9]\d{9}$/.test(form.phoneNumber.replace(/[\s-]/g, ''))) e.phoneNumber = 'Enter a valid 10-digit Indian mobile number';
     if (form.landAcres && (Number.isNaN(Number(form.landAcres)) || Number(form.landAcres) < 0)) e.landAcres = 'Enter acres as a number';
-    if (form.district.trim().length < 2) e.district = 'District is required';
+    if (formMode === 'create' && form.district.trim().length < 2) e.district = 'District is required';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -205,11 +206,13 @@ export const FarmersPage: React.FC = () => {
     ev.preventDefault();
     if (!validate()) return;
     setSaving(true);
+    // Editing: location changes only in the Location panel (official lists, reason, history).
+    const place = formMode === 'create'
+      ? { village: form.village.trim() || undefined, district: form.district.trim() || undefined, state: form.state || undefined }
+      : {};
     const body = {
       name: form.name.trim(),
-      village: form.village.trim() || undefined,
-      district: form.district.trim() || undefined,
-      state: form.state || undefined,
+      ...place,
       landAcres: form.landAcres ? Number(form.landAcres) : undefined,
       primaryCrop: form.primaryCrop || undefined,
       languageCode: form.languageCode,
@@ -472,6 +475,7 @@ export const FarmersPage: React.FC = () => {
             {dossierTab === 'records' ? (
               <FarmRecordBook farmerId={dossier.id} />
             ) : dossierTab === 'overview' ? (
+              <>
               <dl className="ui-dl">
                 <dt>Phone</dt>
                 <dd>{dossier.phoneNumber}</dd>
@@ -492,6 +496,8 @@ export const FarmersPage: React.FC = () => {
                 <dt>Last updated</dt>
                 <dd>{timeAgo(dossier.updatedAt)}</dd>
               </dl>
+              <FarmerLocationPanel farmer={dossier as any} canEdit={can('farmers.edit')} onChanged={() => void openDossier(dossier.id)} />
+              </>
             ) : history.length === 0 ? (
               <EmptyState icon={Sprout} title="No service history yet" text="Requests the farmer raises in the app will appear here." />
             ) : (
@@ -536,6 +542,7 @@ export const FarmersPage: React.FC = () => {
           <Field label="Mobile number" required={formMode === 'create'} error={errors.phoneNumber} hint={formMode === 'edit' ? 'Phone numbers can’t be changed here' : undefined} htmlFor="f-phone">
             <Input id="f-phone" inputMode="tel" value={form.phoneNumber} disabled={formMode === 'edit'} onChange={(e) => set('phoneNumber', e.target.value)} aria-invalid={Boolean(errors.phoneNumber)} placeholder="98765 43210" />
           </Field>
+          {formMode === 'create' && (<>
           <Field label="Village" htmlFor="f-village">
             <Input id="f-village" value={form.village} onChange={(e) => set('village', e.target.value)} />
           </Field>
@@ -554,6 +561,7 @@ export const FarmersPage: React.FC = () => {
               ))}
             </Select>
           </Field>
+          </>)}
           <Field label="Land holding (acres)" error={errors.landAcres} htmlFor="f-land">
             <Input id="f-land" type="number" min={0} step={0.1} value={form.landAcres} onChange={(e) => set('landAcres', e.target.value)} />
           </Field>

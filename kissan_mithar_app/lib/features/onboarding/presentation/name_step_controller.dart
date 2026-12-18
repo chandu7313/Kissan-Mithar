@@ -79,6 +79,9 @@ class NameStepController extends ChangeNotifier {
   /// The words the guide said last (always shown as text too).
   String voiceText = '';
 
+  /// The first-run step after the name (LOCATION), or null when onboarding is complete.
+  String? nextStep;
+
   bool _micRefused = false;
   bool _disposed = false;
   int _listenRun = 0;
@@ -284,7 +287,7 @@ class NameStepController extends ChangeNotifier {
     await _guide.stop(owner: this);
     _update(phase: NamePhase.saving, clearProblem: true);
     try {
-      await _api.saveName(value: value, latin: latin, source: source);
+      nextStep = await _api.saveName(value: value, latin: latin, source: source);
     } on NetworkFailure {
       _update(phase: back, problem: NameProblem.offline);
       await _say([VoiceLine.prompt('network.offline', lang)]);

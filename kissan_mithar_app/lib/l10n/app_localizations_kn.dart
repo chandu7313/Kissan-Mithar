@@ -1025,10 +1025,10 @@ class AppLocalizationsKn extends AppLocalizations {
       'ಸಲ್ಲಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಜಮೀನಿನ ಗಾತ್ರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.';
 
   @override
-  String get offlineTitle => 'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಇಲ್ಲ';
+  String get offlineTitle => 'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಲಭ್ಯವಿಲ್ಲ';
 
   @override
-  String get offlineHint => 'ಮೊಬೈಲ್ ಡೇಟಾ ಅಥವಾ Wi-Fi ಪರಿಶೀಲಿಸಿ';
+  String get offlineHint => 'ದಯವಿಟ್ಟು ಮೊಬೈಲ್ ಡೇಟಾ ಅಥವಾ Wi-Fi ಆನ್ ಮಾಡಿ.';
 
   @override
   String get backOnline => 'ಇಂಟರ್ನೆಟ್ ಮರಳಿ ಬಂದಿದೆ';

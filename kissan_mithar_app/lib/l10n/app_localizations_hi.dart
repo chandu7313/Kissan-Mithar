@@ -1015,10 +1015,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'जमा करने से पहले कृपया अपनी ज़मीन का आकार चुनें।';
 
   @override
-  String get offlineTitle => 'इंटरनेट कनेक्शन नहीं है';
+  String get offlineTitle => 'इंटरनेट कनेक्शन उपलब्ध नहीं है';
 
   @override
-  String get offlineHint => 'मोबाइल डेटा या Wi-Fi जाँचें';
+  String get offlineHint => 'कृपया मोबाइल डेटा या Wi-Fi चालू करें।';
 
   @override
   String get backOnline => 'इंटरनेट वापस आ गया';

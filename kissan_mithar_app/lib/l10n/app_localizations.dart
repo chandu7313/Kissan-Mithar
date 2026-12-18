@@ -2017,7 +2017,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineHint.
   ///
   /// In en, this message translates to:
-  /// **'Check your mobile data or Wi-Fi'**
+  /// **'Please turn on mobile data or Wi-Fi.'**
   String get offlineHint;
 
   /// No description provided for @backOnline.

@@ -14,6 +14,7 @@ import '../../features/language_selection/presentation/screens/language_select_s
 import '../../features/legal/presentation/legal_screen.dart';
 import '../../features/notifications/presentation/screens/notification_permission_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
+import '../../features/onboarding/presentation/location_onboarding_screen.dart';
 import '../../features/onboarding/presentation/name_onboarding_screen.dart';
 import '../../features/orchard_planning/presentation/screens/orchard_guided_flow_screen.dart';
 import '../../features/orchard_planning/presentation/screens/orchard_plan_report_screen.dart';
@@ -77,6 +78,8 @@ class AppRoutes {
   static const String phoneAuth = 'phoneAuth';
   static const String otpVerify = 'otpVerify';
   static const String onboardingName = 'onboardingName';
+  static const String onboardingLocation = 'onboardingLocation';
+  static const String profileLocation = 'profileLocation';
   static const String notificationPermission = 'notificationPermission';
   static const String home = 'home';
   static const String notifications = 'notifications';
@@ -158,6 +161,19 @@ final GoRouter appRouter = GoRouter(
       name: AppRoutes.onboardingName,
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const NameOnboardingScreen(),
+    ),
+    GoRoute(
+      path: '/onboarding/location',
+      name: AppRoutes.onboardingLocation,
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const LocationOnboardingScreen(),
+    ),
+    // Profile → Change my village (the same screens, saved without finishing onboarding).
+    GoRoute(
+      path: '/profile/location',
+      name: AppRoutes.profileLocation,
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const LocationOnboardingScreen(onboarding: false),
     ),
 
     // 2. Main ShellRoute for Bottom Navigation Tabs (Home, Notifications, Profile)

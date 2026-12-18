@@ -90,6 +90,11 @@ export function installFakeDb(prisma: any) {
     authSession: new FakeTable(() => ({ lastUsedAt: new Date(), revokedAt: null, revokeReason: null, replacedById: null })),
     farmer: new FakeTable(() => ({ photoUrl: null, dataEnvironment: 'PRODUCTION', sourceType: null, nameLatin: null, nameSource: null, nameConfirmedAt: null })),
     authAuditLog: new FakeTable(() => ({ timestamp: new Date() })),
+    geoState: new FakeTable(),
+    geoDistrict: new FakeTable(() => ({ operationalStatus: 'PLANNED' })),
+    geoMandal: new FakeTable(() => ({ isActive: true })),
+    geoVillage: new FakeTable(() => ({ isActive: true })),
+    farmerLocationChange: new FakeTable(),
   };
   for (const [name, table] of Object.entries(db)) prisma[name] = table;
   return db;

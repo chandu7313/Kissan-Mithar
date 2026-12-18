@@ -59,11 +59,17 @@ export const ROUTE_RULES: RouteRule[] = [
 
   { id: 'farmers.me', methods: ['GET', 'PATCH'], pattern: r('/farmers/me'), anon: false, farmer: true, staff: false },
   { id: 'farmers.me.onboarding', methods: ['GET', 'PUT'], pattern: r('/farmers/me/onboarding'), anon: false, farmer: true, staff: false },
+  { id: 'farmers.me.location', methods: ['GET', 'PUT'], pattern: r('/farmers/me/location'), anon: false, farmer: true, staff: false },
   { id: 'farmers.list', methods: ['GET'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.view'] },
   {
     id: 'farmers.create', methods: ['POST'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.create'],
     audit: { action: 'FARMER_CREATED', module: 'farmers', resourceType: 'farmer' },
   },
+  {
+    id: 'farmers.location.edit', methods: ['PUT'], pattern: r(`/farmers/${ID}/location`), anon: false, farmer: false, staff: ['farmers.edit'],
+    audit: { action: 'FARMER_LOCATION_CHANGED', module: 'farmers', resourceType: 'farmer', idGroup: 1 },
+  },
+  { id: 'farmers.location.history', methods: ['GET'], pattern: r(`/farmers/${ID}/location-history`), anon: false, farmer: false, staff: ['farmers.view'] },
   { id: 'farmers.get', methods: ['GET'], pattern: r(`/farmers/${ID}`), anon: false, farmer: false, staff: ['farmers.view'] },
   {
     id: 'farmers.edit', methods: ['PATCH', 'PUT'], pattern: r(`/farmers/${ID}`), anon: false, farmer: false, staff: ['farmers.edit'],
@@ -180,6 +186,8 @@ export const ROUTE_RULES: RouteRule[] = [
   },
 
   // ---------------------------------------------------------------- geography master data (read-only, non-sensitive)
+  // GPS point → place (farmers during onboarding / profile; staff when helping one)
+  { id: 'geo.locate', methods: ['POST'], pattern: r('/geo/locate'), anon: false, farmer: true, staff: 'any' },
   { id: 'geo.read', methods: ['GET'], pattern: /^\/geo(\/|$)/, anon: false, farmer: true, staff: 'any' },
 
   // ---------------------------------------------------------------- district administration

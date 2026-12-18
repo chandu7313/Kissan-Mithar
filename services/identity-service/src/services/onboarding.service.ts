@@ -1,17 +1,18 @@
 import { prisma } from '../config/db.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { LocationInput, LocationService } from './location.service.js';
 
 /**
  * First-run steps a farmer finishes after logging in. The server works out what is still missing
  * from the farmer's record, so the app can resume at the right step on any phone.
- * Location joins this list in a later step of the onboarding work.
+ * Steps, in order: the farmer's name, then their location.
  */
-export type OnboardingStep = 'NAME';
+export type OnboardingStep = 'NAME' | 'LOCATION';
 
 export interface OnboardingStatus {
   completed: boolean;
   nextStep: OnboardingStep | null;
-  steps: { name: boolean };
+  steps: { name: boolean; location: boolean };
 }
 
 /** Names the app stored before the farmer gave theirs. */
@@ -32,15 +33,27 @@ export function isNameLike(value: string): boolean {
     && !isPlaceholderName(text);
 }
 
-type FarmerNameFields = { name?: string | null; nameConfirmedAt?: Date | null };
+type FarmerOnboardingFields = {
+  name?: string | null;
+  nameConfirmedAt?: Date | null;
+  locationConfirmedAt?: Date | null;
+  villageId?: string | null;
+  village?: string | null;
+  district?: string | null;
+};
 
 /**
- * Farmers who already had a real name (registered before this step existed, or named by staff)
- * are not asked again.
+ * Farmers who already had a real name, or a village / district (registered before these steps
+ * existed, or entered by staff), are not asked again.
  */
-export function onboardingStatus(farmer: FarmerNameFields | null | undefined): OnboardingStatus {
+export function onboardingStatus(farmer: FarmerOnboardingFields | null | undefined): OnboardingStatus {
   const name = Boolean(farmer && (farmer.nameConfirmedAt || !isPlaceholderName(farmer.name)));
-  return { completed: name, nextStep: name ? null : 'NAME', steps: { name } };
+  const location = Boolean(farmer && (farmer.locationConfirmedAt || farmer.villageId || (farmer.village ?? '').trim() || (farmer.district ?? '').trim()));
+  return {
+    completed: name && location,
+    nextStep: !name ? 'NAME' : !location ? 'LOCATION' : null,
+    steps: { name, location },
+  };
 }
 
 export interface SaveNameInput {
@@ -76,5 +89,11 @@ export class OnboardingService {
       data: { name: value, nameLatin, nameSource: input.source, nameConfirmedAt: new Date() },
     });
     return { profile: farmer, onboarding: onboardingStatus(farmer) };
+  }
+
+  /** Saves the location the farmer confirmed (detected by GPS, or chosen). Safe to send again. */
+  static async saveLocation(farmerId: string, input: LocationInput) {
+    const { location, inCoverage, farmer } = await LocationService.save(farmerId, input, { id: farmerId, role: 'FARMER' });
+    return { location, inCoverage, onboarding: onboardingStatus(farmer) };
   }
 }

@@ -85,10 +85,10 @@ abstract final class VoicePromptTexts {
       'kn': 'ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     },
     'network.offline': {
-      'en': 'There is no internet. Please turn on mobile data and try again.',
-      'te': 'ఇంటర్నెట్ లేదు. దయచేసి మొబైల్ డేటా ఆన్ చేసి మళ్ళీ ప్రయత్నించండి.',
-      'hi': 'इंटरनेट नहीं है। कृपया मोबाइल डेटा चालू करके फिर कोशिश कीजिए।',
-      'kn': 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ದಯವಿಟ್ಟು ಮೊಬೈಲ್ ಡೇಟಾ ಆನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      'en': 'No internet connection. Please turn on mobile data or Wi-Fi.',
+      'te': 'ఇంటర్నెట్ కనెక్షన్ లేదు. దయచేసి మొబైల్ డేటా లేదా Wi-Fi ఆన్ చేయండి.',
+      'hi': 'इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया मोबाइल डेटा या Wi-Fi चालू करें।',
+      'kn': 'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮೊಬೈಲ್ ಡೇಟಾ ಅಥವಾ Wi-Fi ಆನ್ ಮಾಡಿ.',
     },
     'network.retry': {
       'en': 'When the internet is back, tap the Try again button.',
@@ -150,6 +150,36 @@ abstract final class VoicePromptTexts {
       'hi': 'धन्यवाद। आपका नाम दर्ज हो गया है।',
       'kn': 'ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಹೆಸರು ದಾಖಲಾಗಿದೆ.',
     },
+    'location.why': {
+      'en': 'To show services and weather for your village, we need your phone\'s location. Tap the green button.',
+      'te': 'మీ గ్రామానికి సరిపోయే సేవలు, వాతావరణం చూపించడానికి మీ ఫోన్ లొకేషన్ అవసరం. ఆకుపచ్చ బటన్ నొక్కండి.',
+      'hi': 'आपके गाँव के लिए सेवाएँ और मौसम दिखाने के लिए आपके फ़ोन की लोकेशन चाहिए। हरा बटन दबाइए।',
+      'kn': 'ನಿಮ್ಮ ಗ್ರಾಮಕ್ಕೆ ಸೇವೆಗಳು ಮತ್ತು ಹವಾಮಾನ ತೋರಿಸಲು ನಿಮ್ಮ ಫೋನ್ ಸ್ಥಳ ಬೇಕು. ಹಸಿರು ಬಟನ್ ಒತ್ತಿ.',
+    },
+    'location.confirm_village': {
+      'en': 'Is this your village?',
+      'te': 'ఇది మీ గ్రామమేనా?',
+      'hi': 'क्या यह आपका गाँव है?',
+      'kn': 'ಇದು ನಿಮ್ಮ ಗ್ರಾಮವೇ?',
+    },
+    'location.pick': {
+      'en': 'Choose your mandal, then your village.',
+      'te': 'మీ మండలాన్ని, తర్వాత మీ గ్రామాన్ని ఎంచుకోండి.',
+      'hi': 'अपना मंडल चुनिए, फिर अपना गाँव।',
+      'kn': 'ನಿಮ್ಮ ಮಂಡಲ ಆಯ್ಕೆ ಮಾಡಿ, ನಂತರ ನಿಮ್ಮ ಗ್ರಾಮ.',
+    },
+    'location.outside': {
+      'en': 'Kissan Mithar services are not available in your area yet. You can still use the app.',
+      'te': 'కిసాన్ మిథార్ సేవలు మీ ప్రాంతంలో ఇంకా అందుబాటులో లేవు. అయినా మీరు యాప్ వాడుకోవచ్చు.',
+      'hi': 'किसान मिथार की सेवाएँ अभी आपके क्षेत्र में उपलब्ध नहीं हैं। फिर भी आप ऐप इस्तेमाल कर सकते हैं।',
+      'kn': 'ಕಿಸಾನ್ ಮಿಥಾರ್ ಸೇವೆಗಳು ನಿಮ್ಮ ಪ್ರದೇಶದಲ್ಲಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. ಆದರೂ ನೀವು ಆ್ಯಪ್ ಬಳಸಬಹುದು.',
+    },
+    'location.gps_off': {
+      'en': 'Please turn on location in your phone, then try again.',
+      'te': 'దయచేసి మీ ఫోన్‌లో లొకేషన్ ఆన్ చేసి, మళ్ళీ ప్రయత్నించండి.',
+      'hi': 'कृपया अपने फ़ोन में लोकेशन चालू करें, फिर दोबारा कोशिश करें।',
+      'kn': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಸ್ಥಳ ಆನ್ ಮಾಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    },
     'location.detecting': {
       'en': 'Finding your location.',
       'te': 'మీ ప్రాంతాన్ని గుర్తిస్తున్నాము.',
@@ -164,7 +194,7 @@ abstract final class VoicePromptTexts {
     },
     'location.found': {
       'en': 'We found your area.',
-      'te': 'మీ ప్రాంతం దొరికింది.',
+      'te': 'మీ ప్రాంతాన్ని గుర్తించాము.',
       'hi': 'आपकी जगह मिल गई है।',
       'kn': 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಕ್ಕಿದೆ.',
     },

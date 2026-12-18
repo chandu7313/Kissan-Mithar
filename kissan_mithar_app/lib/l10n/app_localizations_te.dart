@@ -1023,7 +1023,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get offlineTitle => 'ఇంటర్నెట్ కనెక్షన్ లేదు';
 
   @override
-  String get offlineHint => 'మొబైల్ డేటా లేదా Wi-Fi తనిఖీ చేయండి';
+  String get offlineHint => 'దయచేసి మొబైల్ డేటా లేదా Wi-Fi ఆన్ చేయండి.';
 
   @override
   String get backOnline => 'ఇంటర్నెట్ మళ్ళీ వచ్చింది';

@@ -38,17 +38,49 @@ router.get('/me', requireAuth, FarmerController.getMe);
 router.patch('/me', requireAuth, validateRequest(updateFarmerSchema), FarmerController.updateMe);
 
 // First-run steps after login (the name, said by voice and confirmed, or typed).
+const place = z.string().trim().max(120).nullable().optional();
+const locationBody = z.object({
+  source: z.enum(['GPS', 'MANUAL']),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  accuracyM: z.number().nonnegative().max(100000).nullable().optional(),
+  capturedAt: z.string().max(40).nullable().optional(),
+  districtId: z.string().max(80).nullable().optional(),
+  mandalId: z.string().max(80).nullable().optional(),
+  villageId: z.string().max(80).nullable().optional(),
+  stateName: place,
+  districtName: place,
+  mandalName: place,
+  villageName: place,
+  pinCode: z.string().trim().max(6).nullable().optional(),
+});
+
 const saveOnboardingSchema = z.object({
-  body: z.object({
-    name: z.object({
-      value: z.string().trim().min(2).max(60),
-      latin: z.string().trim().max(60).nullable().optional(),
-      source: z.enum(['VOICE', 'TYPED']),
-    }),
-  }),
+  body: z
+    .object({
+      name: z
+        .object({
+          value: z.string().trim().min(2).max(60),
+          latin: z.string().trim().max(60).nullable().optional(),
+          source: z.enum(['VOICE', 'TYPED']),
+        })
+        .optional(),
+      location: locationBody.optional(),
+    })
+    .refine((b) => Boolean(b.name) !== Boolean(b.location), { message: 'Send either name or location.' }),
+});
+
+const saveMyLocationSchema = z.object({ body: locationBody });
+
+const staffLocationSchema = z.object({
+  body: locationBody.omit({ source: true }).extend({ reason: z.string().trim().min(3).max(300) }),
 });
 router.get('/me/onboarding', requireAuth, FarmerController.getOnboarding);
 router.put('/me/onboarding', requireAuth, validateRequest(saveOnboardingSchema), FarmerController.saveOnboarding);
+
+// The farmer's own location (Profile → Change location)
+router.get('/me/location', requireAuth, FarmerController.getMyLocation);
+router.put('/me/location', requireAuth, validateRequest(saveMyLocationSchema), FarmerController.saveMyLocation);
 
 // Admin/Expert: list all farmers with pagination, search, filters
 router.get('/', requireAuth, requirePermission('farmers.view'), FarmerController.listAll);
@@ -61,6 +93,10 @@ router.get('/facets', requireAuth, requirePermission('farmers.view'), FarmerCont
 
 // Admin/Expert: 360-degree farmer dossier
 router.get('/:id', requireAuth, requirePermission('farmers.view'), FarmerController.getById);
+
+// Staff: change a farmer's location (reason required; recorded with before and after values)
+router.put('/:id/location', requireAuth, requirePermission('farmers.edit'), validateRequest(staffLocationSchema), FarmerController.saveLocationByStaff);
+router.get('/:id/location-history', requireAuth, requirePermission('farmers.view'), FarmerController.locationHistory);
 
 // Admin only: Edit permitted farmer attributes with audit logging
 router.patch(
