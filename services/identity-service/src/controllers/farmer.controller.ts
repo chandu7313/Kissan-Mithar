@@ -3,6 +3,7 @@ import { staffDataView } from '../middleware/dataView.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { FarmerService } from '../services/farmer.service.js';
 import { OnboardingService, onboardingStatus } from '../services/onboarding.service.js';
+import { LocationService } from '../services/location.service.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 /** The signed-in farmer's own id; staff accounts have no onboarding. */
@@ -46,8 +47,53 @@ export class FarmerController {
   static async saveOnboarding(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const farmerId = ownFarmerId(req);
-      const result = await OnboardingService.saveName(farmerId, req.body.name);
+      const result = req.body.location
+        ? await OnboardingService.saveLocation(farmerId, req.body.location)
+        : await OnboardingService.saveName(farmerId, req.body.name);
       res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getMyLocation(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      res.status(200).json({ success: true, data: await LocationService.get(ownFarmerId(req)) });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async saveMyLocation(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const farmerId = ownFarmerId(req);
+      const { location, inCoverage } = await LocationService.save(farmerId, req.body, { id: farmerId, role: 'FARMER' });
+      res.status(200).json({ success: true, data: { location, inCoverage } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async saveLocationByStaff(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { reason, ...place } = req.body;
+      const { districtScope } = staffDataView(req as any);
+      const { location, inCoverage } = await LocationService.save(String(req.params.id), { ...place, source: 'STAFF' }, {
+        id: String(req.user?.userId ?? 'staff'),
+        role: 'STAFF',
+        reason,
+        districtScope: districtScope ?? [],
+      });
+      res.status(200).json({ success: true, data: { location, inCoverage } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async locationHistory(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { districtScope } = staffDataView(req as any);
+      res.status(200).json({ success: true, data: await LocationService.history(String(req.params.id), districtScope ?? []) });
     } catch (error) {
       next(error);
     }

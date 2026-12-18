@@ -31,4 +31,6 @@ export const env = {
   MEDIA_SERVICE_URL: process.env.MEDIA_SERVICE_URL || '',
   NOTIFICATION_SERVICE_URL: process.env.NOTIFICATION_SERVICE_URL || '',
   GATEWAY_URL: process.env.GATEWAY_URL || '',
+  /** Google Geocoding (reverse lookup of a GPS point). Empty: location is chosen from lists only. */
+  GOOGLE_GEOCODING_API_KEY: process.env.GOOGLE_GEOCODING_API_KEY || '',
 };

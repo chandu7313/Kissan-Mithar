@@ -76,6 +76,18 @@ model Farmer {
   /// How the name was given: VOICE (said and confirmed in onboarding) or TYPED.
   nameSource             String?
   nameConfirmedAt        DateTime?
+  mandal                 String?
+  /// The phone's GPS fix when the farmer confirmed their location (home / registration place, not their farms).
+  latitude               Float?
+  longitude              Float?
+  locationAccuracyM      Float?
+  /// GPS | MANUAL | STAFF
+  locationSource         String?
+  /// VILLAGE | MANDAL | DISTRICT | UNLISTED
+  locationStatus         String?
+  locationCapturedAt     DateTime?
+  locationConfirmedAt    DateTime?
+  pinCode                String?
 
   orchardRequests     OrchardRequest[]
   consultations       Consultation[]
@@ -1600,6 +1612,9 @@ model GeoVillage {
   sourceType      String?
   sourceReference String?
   verifiedAt      DateTime?
+  latitude        Float?
+  longitude       Float?
+  coordSource     String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @default(now()) @updatedAt
 
@@ -2113,4 +2128,20 @@ model MachineryBooking {
   @@index([dataEnvironment], map: "machinery_bookings_data_env_idx")
   @@index([demoBatchId], map: "machinery_bookings_demo_batch_idx")
   @@map("machinery_bookings")
+}
+
+/// Every change of a farmer's location: who, when, why, and the values before and after.
+model FarmerLocationChange {
+  id            String   @id @default(uuid())
+  farmerId      String
+  changedById   String
+  /// FARMER | STAFF
+  changedByRole String
+  reason        String?
+  before        Json
+  after         Json
+  createdAt     DateTime @default(now())
+
+  @@index([farmerId, createdAt], map: "farmer_location_changes_farmer_idx")
+  @@map("farmer_location_changes")
 }
