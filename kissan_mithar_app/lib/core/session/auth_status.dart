@@ -26,10 +26,13 @@ const Set<String> publicLocations = {'/', '/language', '/auth/phone', '/auth/otp
 const Set<String> loginLocations = {'/language', '/auth/phone'};
 
 /// The first-run steps after login. (A farmer who just finished one moves on by itself.)
-const Set<String> onboardingLocations = {'/onboarding/name'};
+const Set<String> onboardingLocations = {'/onboarding/name', '/onboarding/location'};
 
-/// The first-run step to resume.
-const String onboardingStart = '/onboarding/name';
+/// The screen of a first-run step the server names (NAME, LOCATION).
+String onboardingPathFor(String? step) => step == 'LOCATION' ? '/onboarding/location' : '/onboarding/name';
+
+/// The first-run step to resume (set when the saved or server step is known).
+String onboardingStart = '/onboarding/name';
 
 /// Where the app opens after the splash screen.
 String startLocation(AuthStatus status, {required bool languageChosen}) {

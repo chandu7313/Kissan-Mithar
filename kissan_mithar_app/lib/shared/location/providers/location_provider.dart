@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../features/onboarding/data/location_api.dart';
 import '../models/location_data.dart';
 
 class SharedLocationNotifier extends StateNotifier<SharedLocationData> {
@@ -39,16 +40,28 @@ class SharedLocationNotifier extends StateNotifier<SharedLocationData> {
       }
 
       Position position = await Geolocator.getCurrentPosition();
-      
-      // In a real app, use geocoding to get village, mandal, district
+
+      // Place names from the official lists (server lookup). Unknown parts stay empty: never invented.
+      LocateResult? place;
+      try {
+        place = await LocationApi().locate(GpsFix(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyM: position.accuracy,
+          capturedAt: position.timestamp,
+        ));
+      } catch (_) {}
+      final parts = [place?.village?.name, place?.mandal?.name, place?.district?.name, place?.state].whereType<String>().toList();
       final newLoc = SharedLocationData(
         latitude: position.latitude,
         longitude: position.longitude,
-        village: 'Gadwal', // Simulated reverse geocode
-        mandal: 'Gadwal Mandal',
-        district: 'Jogulamba Gadwal',
-        state: 'Telangana',
-        fullAddress: 'Gadwal, Telangana',
+        village: place?.village?.name ?? '',
+        mandal: place?.mandal?.name ?? '',
+        district: place?.district?.name ?? '',
+        state: place?.state ?? '',
+        fullAddress: parts.isNotEmpty
+            ? parts.join(', ')
+            : '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}',
       );
       state = newLoc;
       try {

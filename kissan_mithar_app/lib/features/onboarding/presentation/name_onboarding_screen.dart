@@ -11,6 +11,7 @@ import '../../../core/voice/voice_say_api.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/farmer_app_bar.dart';
 import '../../../shared/widgets/large_button.dart';
+import '../../../core/session/auth_status.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/onboarding_api.dart';
 import 'name_step_controller.dart';
@@ -50,7 +51,12 @@ class _NameOnboardingScreenState extends ConsumerState<NameOnboardingScreen> wit
   void _changed() {
     if (!mounted) return;
     if (_step.phase == NamePhase.done) {
-      context.go('/notification-permission');
+      if (_step.nextStep == 'LOCATION') {
+        ref.read(authProvider.notifier).continueOnboarding('LOCATION');
+        context.go(onboardingPathFor('LOCATION'));
+      } else {
+        context.go('/notification-permission');
+      }
       return;
     }
     setState(() {});

@@ -110,13 +110,14 @@ class FakeOnboardingApi implements OnboardingApi {
   }
 
   @override
-  Future<void> saveName({required String value, String? latin, required String source}) async {
+  Future<String?> saveName({required String value, String? latin, required String source}) async {
     final error = saveError;
     if (error != null) {
       saveError = null;
       throw error;
     }
     saved.add({'value': value, 'latin': latin, 'source': source});
+    return null;
   }
 }
 

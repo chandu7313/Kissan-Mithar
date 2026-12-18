@@ -291,12 +291,10 @@ export class FarmerService {
   static async updateProfile(farmerId: string, data: UpdateFarmerDto) {
     return await prisma.farmer.update({
       where: { id: farmerId },
+      // Village / district / state: only through the location routes (official lists, history).
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.photoUrl !== undefined ? { photoUrl: data.photoUrl } : {}),
-        ...(data.village !== undefined ? { village: data.village } : {}),
-        ...(data.district !== undefined ? { district: data.district } : {}),
-        ...(data.state !== undefined ? { state: data.state } : {}),
         ...(data.landAcres !== undefined ? { landAcres: data.landAcres } : {}),
         ...(data.primaryCrop !== undefined ? { primaryCrop: data.primaryCrop } : {}),
         ...(data.languageCode !== undefined ? { languageCode: data.languageCode } : {}),
@@ -324,11 +322,9 @@ export class FarmerService {
 
     const updated = await prisma.farmer.update({
       where: { id: farmerId },
+      // Village / district / state: only through the location routes (official lists, history).
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.village !== undefined ? { village: data.village } : {}),
-        ...(data.district !== undefined ? { district: data.district } : {}),
-        ...(data.state !== undefined ? { state: data.state } : {}),
         ...(data.landAcres !== undefined ? { landAcres: data.landAcres } : {}),
         ...(data.primaryCrop !== undefined ? { primaryCrop: data.primaryCrop } : {}),
         ...(data.languageCode !== undefined ? { languageCode: data.languageCode } : {}),

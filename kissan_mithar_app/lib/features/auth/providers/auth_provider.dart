@@ -173,8 +173,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         languageCode: languageCode,
         token: _session.accessToken,
       );
-      authStatus.value =
-          prefs.getString(_prefOnboardingKey) == null ? AuthStatus.signedIn : AuthStatus.onboarding;
+      final savedStep = prefs.getString(_prefOnboardingKey);
+      onboardingStart = onboardingPathFor(savedStep);
+      authStatus.value = savedStep == null ? AuthStatus.signedIn : AuthStatus.onboarding;
       debugPrint('[AuthNotifier] Session restored');
 
       // Fetch the latest profile in the background so staff edits show up.
@@ -216,6 +217,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         } else {
           // Asked at the next app start, never in the middle of what the farmer is doing now.
           await prefs.setString(_prefOnboardingKey, step);
+          onboardingStart = onboardingPathFor(step);
         }
       }
       if (mounted && state.isAuthenticated) {
@@ -264,6 +266,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await prefs.setString(_prefPhotoKey, result.photoUrl!);
     }
     final step = result.onboardingStep;
+    onboardingStart = onboardingPathFor(step);
     if (step == null) {
       await prefs.remove(_prefOnboardingKey);
     } else {
@@ -352,6 +355,36 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {}
     if (mounted) state = state.copyWith(userName: name);
     if (authStatus.value == AuthStatus.onboarding) authStatus.value = AuthStatus.signedIn;
+  }
+
+  /// The name is saved and another first-run step follows (the village).
+  Future<void> continueOnboarding(String step) async {
+    onboardingStart = onboardingPathFor(step);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefOnboardingKey, step);
+    } catch (_) {}
+    authStatus.value = AuthStatus.onboarding;
+  }
+
+  /// The farmer confirmed their village (saved on the server).
+  Future<void> locationConfirmed(String? nextStep) async {
+    if (nextStep != null) return continueOnboarding(nextStep);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefOnboardingKey);
+    } catch (_) {}
+    if (authStatus.value == AuthStatus.onboarding) authStatus.value = AuthStatus.signedIn;
+    unawaited(refreshProfile());
+  }
+
+  /// Reads the profile again (after the farmer changed it on another screen).
+  Future<void> refreshProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await _syncProfile(prefs,
+          name: prefs.getString(_prefNameKey), phone: prefs.getString(_prefPhoneKey), photo: prefs.getString(_prefPhotoKey), languageCode: state.languageCode);
+    } catch (_) {}
   }
 
   @override
