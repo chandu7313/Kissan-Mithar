@@ -101,7 +101,7 @@ class OfflineSyncService {
         final String requestId = item['requestId'];
         final Map<String, dynamic> payload = Map<String, dynamic>.from(item['payload']);
 
-        final response = await _networkClient.post('/api/orchard-requests', data: payload);
+        final response = await _networkClient.post('/orchard-requests', data: payload);
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           successCount++;

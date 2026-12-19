@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/constants/app_colors.dart';
+import 'privacy_disclosure_dialog.dart';
 import 'pulsing_wrapper.dart';
 
 class MediaPickerCard extends StatefulWidget {
@@ -52,6 +53,15 @@ class _MediaPickerCardState extends State<MediaPickerCard> {
       return;
     }
 
+    if (source == ImageSource.camera) {
+      final langCode = Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
+      final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+        context,
+        langCode: langCode,
+      );
+      if (!allowed || !mounted) return;
+    }
+
     try {
       final XFile? file = await _picker.pickImage(
         source: source,
@@ -76,6 +86,12 @@ class _MediaPickerCardState extends State<MediaPickerCard> {
 
   Future<void> _pickVideo() async {
     if (_mediaPaths.length >= widget.maxItems) return;
+    final langCode = Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
+    final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+      context,
+      langCode: langCode,
+    );
+    if (!allowed || !mounted) return;
     try {
       final XFile? file = await _picker.pickVideo(
         source: ImageSource.camera,

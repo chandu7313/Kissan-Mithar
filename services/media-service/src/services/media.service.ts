@@ -101,4 +101,73 @@ export class MediaService {
       size: buffer.length,
     };
   }
+
+  /**
+   * Best-effort deletion of Cloudinary URLs belonging to our configured cloud
+   * during account deletion. Returns counts without throwing on missing assets.
+   */
+  static async cleanupUrls(urls: string[]): Promise<{ destroyed: number; skipped: number }> {
+    const cloudConfigured =
+      Boolean(env.CLOUDINARY_CLOUD_NAME) &&
+      Boolean(env.CLOUDINARY_API_KEY) &&
+      Boolean(env.CLOUDINARY_API_SECRET) &&
+      env.CLOUDINARY_API_KEY !== 'mock_cloudinary_key';
+
+    let destroyed = 0;
+    let skipped = 0;
+    const seen = new Set<string>();
+
+    for (const rawUrl of urls) {
+      if (typeof rawUrl !== 'string' || !rawUrl.trim()) continue;
+      if (seen.has(rawUrl)) continue;
+      seen.add(rawUrl);
+
+      const parsed = this.extractCloudinaryPublicId(rawUrl);
+      if (!parsed || !cloudConfigured) {
+        skipped++;
+        continue;
+      }
+
+      try {
+        const res = await cloudinary.uploader.destroy(parsed.publicId, {
+          resource_type: parsed.resourceType,
+          invalidate: true,
+        });
+        if (res?.result === 'ok' || res?.result === 'not found') {
+          destroyed++;
+        } else {
+          skipped++;
+        }
+      } catch {
+        skipped++;
+      }
+    }
+
+    return { destroyed, skipped };
+  }
+
+  private static extractCloudinaryPublicId(
+    rawUrl: string
+  ): { publicId: string; resourceType: 'image' | 'video' | 'raw' } | null {
+    try {
+      const url = new URL(rawUrl);
+      if (!url.hostname.endsWith('cloudinary.com')) return null;
+      const parts = url.pathname.split('/').filter(Boolean);
+      // Format: /<cloud_name>/<resource_type>/upload/[v<ver>/]<public_id>.<ext>
+      const uploadIdx = parts.indexOf('upload');
+      if (uploadIdx < 2 || uploadIdx + 1 >= parts.length) return null;
+      const resourceRaw = parts[uploadIdx - 1];
+      const resourceType: 'image' | 'video' | 'raw' =
+        resourceRaw === 'video' ? 'video' : resourceRaw === 'raw' ? 'raw' : 'image';
+      const rest = parts.slice(uploadIdx + 1);
+      if (rest[0] && /^v\d+$/.test(rest[0])) rest.shift();
+      if (!rest.length) return null;
+      const joined = rest.join('/');
+      const dot = joined.lastIndexOf('.');
+      const publicId = dot > 0 ? joined.slice(0, dot) : joined;
+      return publicId ? { publicId, resourceType } : null;
+    } catch {
+      return null;
+    }
+  }
 }

@@ -11,22 +11,18 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
 
-    <!-- Photo Storage Permissions (Scoped & Backward-Compatible) -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <!-- Legacy storage read only on Android 12 and below; Android 13+ uses Photo Picker -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
 
-    <!-- Land GPS Coordinates Permissions -->
+    <!-- Land GPS Coordinates Permissions (foreground-only, user-triggered) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
-    <!-- Local Reminders & FCM Notification Permissions -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Haptic feedback -->
     <uses-permission android:name="android.permission.VIBRATE"/>
 
     <application
-        android:label="Kisan Mithar"
+        android:label="Kissan Mithar"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
@@ -52,10 +48,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Google Maps API Key Placeholder -->
+        <!-- Google Maps API Key (injected via Gradle manifestPlaceholders) -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyCFSUOegnohwOPzNiRFbBb6-xfXRKGfaWY"/>
+            android:value="${mapsApiKey}"/>
 
         <meta-data
             android:name="flutterEmbedding"

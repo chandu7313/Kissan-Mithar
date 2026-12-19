@@ -546,7 +546,7 @@ export class AgriBazaarService {
     const listing = await prisma.agriProductListing.findUnique({ where: { id } });
     if (!listing) throw new AppError('Listing not found', 404);
 
-    if (!isAdmin && listing.sellerId !== userId) {
+    if (!isAdmin && (!userId || listing.sellerId !== userId)) {
       throw new AppError('Unauthorized to update this listing', 403);
     }
 
@@ -607,7 +607,7 @@ export class AgriBazaarService {
     const listing = await prisma.agriProductListing.findUnique({ where: { id } });
     if (!listing) throw new AppError('Listing not found', 404);
 
-    if (!isAdmin && userId && listing.sellerId !== userId) {
+    if (!isAdmin && (!userId || listing.sellerId !== userId)) {
       throw new AppError('Unauthorized to delete this listing', 403);
     }
 
@@ -1023,7 +1023,7 @@ export class AgriBazaarService {
     const request = await prisma.agriProductRequest.findUnique({ where: { id } });
     if (!request) throw new AppError('Product request not found', 404);
 
-    if (!isAdmin && userId && request.buyerId !== userId) {
+    if (!isAdmin && (!userId || request.buyerId !== userId)) {
       throw new AppError('Unauthorized to update this request', 403);
     }
 
@@ -1073,7 +1073,7 @@ export class AgriBazaarService {
     const request = await prisma.agriProductRequest.findUnique({ where: { id } });
     if (!request) throw new AppError('Product request not found', 404);
 
-    if (!isAdmin && userId && request.buyerId !== userId) {
+    if (!isAdmin && (!userId || request.buyerId !== userId)) {
       throw new AppError('Unauthorized to cancel this request', 403);
     }
 

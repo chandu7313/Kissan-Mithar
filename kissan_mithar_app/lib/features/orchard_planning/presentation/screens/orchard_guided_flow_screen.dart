@@ -12,6 +12,7 @@ import '../../../../core/localization/app_language.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/services/step_voice_guide_service.dart';
+import '../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../../providers/my_orchard_requests_provider.dart';
 import '../../providers/orchard_planning_provider.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -77,6 +78,13 @@ class _OrchardGuidedFlowScreenState
   }
 
   Future<void> _pickImage(String angle, ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+        context,
+        langCode: ref.read(languageNotifierProvider).code,
+      );
+      if (!allowed || !mounted) return;
+    }
     try {
       final XFile? photo = await _picker.pickImage(
         source: source,
@@ -1117,7 +1125,14 @@ class _OrchardGuidedFlowScreenState
               ),
               onPressed: state.isLocating
                   ? null
-                  : () => notifier.autoDetectLocation(),
+                  : () async {
+                      final allowed = await PrivacyDisclosureDialog.ensureLocationConsent(
+                        context,
+                        langCode: ref.read(languageNotifierProvider).code,
+                      );
+                      if (!allowed || !mounted) return;
+                      await notifier.autoDetectLocation(requestIfDenied: true);
+                    },
               icon: state.isLocating
                   ? const SizedBox(
                       width: 20,

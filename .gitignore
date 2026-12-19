@@ -20,6 +20,7 @@ Thumbs.db
 # Build outputs
 build/
 dist/
+*.aab
 .dart_tool/
 .aws-sam/
 

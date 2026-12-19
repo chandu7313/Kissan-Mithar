@@ -135,6 +135,19 @@ export const requireAuth = (req: AiRequest, _res: Response, next: NextFunction):
   }
 };
 
+export const requireInternalService = (
+  req: AiRequest,
+  _res: Response,
+  next: NextFunction
+): void => {
+  const caller = verifyHmacSignature(req);
+  if (!caller) {
+    return next(new AppError('Forbidden: Valid internal service signature required', 403));
+  }
+  req.callerService = caller;
+  next();
+};
+
 export const optionalAuth = (req: AiRequest, _res: Response, next: NextFunction): void => {
   const caller = verifyHmacSignature(req);
   if (caller) {

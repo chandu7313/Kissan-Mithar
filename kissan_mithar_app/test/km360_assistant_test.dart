@@ -151,7 +151,7 @@ class FakeOrchestrator implements AIOrchestrator {
   @override
   Future<Transcript> transcribe({required RecordedAudio audio, required String languageCode}) async {
     transcribed.add(audio);
-    final next = (heard as List<Object>).removeAt(0);
+    final next = (heard).removeAt(0);
     if (next is Transcript) return next;
     throw next;
   }
@@ -721,8 +721,8 @@ void main() {
     phoneScreen(tester);
     Future<GoRouter> open(String start, {bool pushFromHome = false}) async {
       final router = GoRouter(initialLocation: start, routes: [
-        GoRoute(path: '/home', builder: (_, __) => const Scaffold(body: Text('HOME'))),
-        GoRoute(path: '/ai-assistant', builder: (_, __) => const AIAssistantScreen()),
+        GoRoute(path: '/home', builder: (_, _) => const Scaffold(body: Text('HOME'))),
+        GoRoute(path: '/ai-assistant', builder: (_, _) => const AIAssistantScreen()),
       ]);
       await tester.pumpWidget(ProviderScope(
         overrides: [

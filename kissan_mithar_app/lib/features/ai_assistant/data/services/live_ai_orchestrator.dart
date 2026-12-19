@@ -146,8 +146,9 @@ class LiveAIOrchestrator implements AIOrchestrator {
     );
     final data = response.data is Map ? response.data['data'] : null;
     final audio = data is Map ? data['audioBase64']?.toString() : null;
-    if (audio == null || audio.isEmpty)
+    if (audio == null || audio.isEmpty) {
       throw StateError('KM 360 voice is not available');
+    }
     final wav = base64Decode(audio);
     _voiced[key] = wav;
     if (_voiced.length > _voicedKept) _voiced.remove(_voiced.keys.first);

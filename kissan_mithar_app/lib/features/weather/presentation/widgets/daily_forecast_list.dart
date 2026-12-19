@@ -136,7 +136,7 @@ class DailyForecastList extends StatelessWidget {
                 onTap: () => _showDayDetails(context, item),
                 child: Container(
                   width: 130, // Fixed width for each card
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(16),
@@ -155,38 +155,43 @@ class DailyForecastList extends StatelessWidget {
                     ],
                   ),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        item.dayName,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: index == 0 ? FontWeight.w800 : FontWeight.w700,
-                          color: index == 0 ? AppColors.secondary : AppColors.textPrimary,
-                        ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            item.dayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: index == 0 ? FontWeight.w800 : FontWeight.w700,
+                              color: index == 0 ? AppColors.secondary : AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            item.date,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        item.date,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const Spacer(),
                       Icon(
                         item.icon,
                         color: isHighRain ? const Color(0xFF0288D1) : const Color(0xFFF57F17),
-                        size: 36,
+                        size: 30,
                       ),
-                      const SizedBox(height: 4),
                       Text(
                         '${item.maxTemp.round()}° / ${item.minTemp.round()}°',
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Spacer(),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

@@ -12,6 +12,10 @@ const audioUploadSchema = z.object({
   filename: z.string().optional(),
 });
 
+const cleanupSchema = z.object({
+  urls: z.array(z.string()).max(200),
+});
+
 export class MediaController {
   static sign(req: MediaRequest, res: Response, next: NextFunction): void {
     try {
@@ -49,6 +53,23 @@ export class MediaController {
           size: result.size,
         },
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async cleanup(req: MediaRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const parsed = cleanupSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          error: { message: 'urls array is required', statusCode: 400 },
+        });
+        return;
+      }
+      const result = await MediaService.cleanupUrls(parsed.data.urls);
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

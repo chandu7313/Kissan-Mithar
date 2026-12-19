@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../../core/localization/app_language.dart';
 import '../../../shared/widgets/farmer_app_bar.dart';
 import '../../../shared/widgets/large_button.dart';
+import '../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../providers/location_provider.dart';
 import '../models/location_data.dart';
 
@@ -28,6 +30,11 @@ class _LocationSelectorScreenState extends ConsumerState<LocationSelectorScreen>
   bool _isLoading = false;
 
   void _handleCurrentLocation() async {
+    final allowed = await PrivacyDisclosureDialog.ensureLocationConsent(
+      context,
+      langCode: ref.read(languageNotifierProvider).code,
+    );
+    if (!allowed || !mounted) return;
     setState(() => _isLoading = true);
     try {
       await ref.read(sharedLocationProvider.notifier).detectCurrentLocation();

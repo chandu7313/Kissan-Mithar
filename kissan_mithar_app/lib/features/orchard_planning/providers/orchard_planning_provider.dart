@@ -391,7 +391,7 @@ class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
   /// Uses the device's real GPS fix. If it cannot get one, the location stays as it was (unset until the
   /// farmer picks it on the map); nothing is ever guessed. Village / district / state are left for the
   /// farmer to fill in, because no address lookup is available here.
-  Future<void> autoDetectLocation() async {
+  Future<void> autoDetectLocation({bool requestIfDenied = false}) async {
     state = state.copyWith(isLocating: true);
     const couldNotDetect =
         'Could not detect your location. Please turn on location access, or choose your land on the map.';
@@ -403,6 +403,10 @@ class OrchardPlanningNotifier extends StateNotifier<OrchardDraftState> {
 
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        if (!requestIfDenied) {
+          state = state.copyWith(isLocating: false);
+          return;
+        }
         permission = await Geolocator.requestPermission();
       }
       if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {

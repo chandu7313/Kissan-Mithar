@@ -30,6 +30,7 @@ import { PartnershipsPage } from './pages/public/PartnershipsPage.js';
 import { AboutPage } from './pages/public/AboutPage.js';
 import { LegalPage } from './pages/public/LegalPage.js';
 import { ContactPage } from './pages/public/ContactPage.js';
+import { DeleteAccountPage } from './pages/public/DeleteAccountPage.js';
 import { NotFoundPage } from './pages/public/NotFoundPage.js';
 import { AccessProvider, useAccess } from './context/AccessContext.js';
 import { AccessDenied, AccessLoading, PaneErrorBoundary } from './components/rbac/Can.js';
@@ -68,6 +69,7 @@ export const App: React.FC = () => {
     if (path.startsWith('/services/')) return 'service-detail';
     if (path === '/privacy' || path === '/privacy-policy') return 'privacy';
     if (path === '/terms' || path === '/terms-of-use') return 'terms';
+    if (path === '/delete-account' || path === '/account-deletion') return 'delete-account';
     if (path === '/contact') return 'contact';
     // Landing page and the sections it scrolls to; anything else is a 404.
     if (['/', '/index.html', '/services', '/farmers', '/experts', '/home'].includes(path)) return 'landing';
@@ -77,7 +79,7 @@ export const App: React.FC = () => {
   // App routing state (Landing vs Admin Dashboard vs Service Detail vs Agri Bazaar vs Partnerships vs About)
   type View =
     | 'landing' | 'app' | 'service-detail' | 'agri-bazaar' | 'partnerships' | 'about'
-    | 'privacy' | 'terms' | 'contact' | 'not-found';
+    | 'privacy' | 'terms' | 'delete-account' | 'contact' | 'not-found';
   const [view, setView] = useState<View>(getInitialView());
   const [serviceSlug, setServiceSlug] = useState<string>(
     window.location.pathname.startsWith('/services/') ? window.location.pathname.split('/services/')[1] : ''
@@ -172,7 +174,7 @@ export const App: React.FC = () => {
   };
 
   const navigateToSection = (sectionId: string) => {
-    if (sectionId === 'privacy' || sectionId === 'terms' || sectionId === 'contact') {
+    if (sectionId === 'privacy' || sectionId === 'terms' || sectionId === 'contact' || sectionId === 'delete-account') {
       setView(sectionId);
       window.history.pushState({}, '', `/${sectionId}`);
       window.scrollTo({ top: 0 });
@@ -277,6 +279,17 @@ export const App: React.FC = () => {
     return (
       <LegalPage
         kind={view}
+        onNavigateHome={navigateToHome}
+        onAdminLogin={navigateToAdminLogin}
+        onNavigateSection={navigateToSection}
+        onNavigateService={navigateToService}
+      />
+    );
+  }
+
+  if (view === 'delete-account') {
+    return (
+      <DeleteAccountPage
         onNavigateHome={navigateToHome}
         onAdminLogin={navigateToAdminLogin}
         onNavigateSection={navigateToSection}

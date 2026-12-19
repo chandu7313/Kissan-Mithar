@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from '../types/index.js';
 import { FarmerService } from '../services/farmer.service.js';
 import { OnboardingService, onboardingStatus } from '../services/onboarding.service.js';
 import { LocationService } from '../services/location.service.js';
+import { AccountDeletionService } from '../services/accountDeletion.service.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 /** The signed-in farmer's own id; staff accounts have no onboarding. */
@@ -210,6 +211,28 @@ export class FarmerController {
   static async facets(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       res.status(200).json({ success: true, data: await FarmerService.facets() });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async deleteMe(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const farmerId = ownFarmerId(req);
+      const { otp, reason } = req.body;
+      const ipAddress =
+        (Array.isArray(req.headers['x-forwarded-for'])
+          ? req.headers['x-forwarded-for'][0]
+          : String(req.headers['x-forwarded-for'] || '')
+              .split(',')[0]
+              .trim()) || req.ip;
+      const userAgent = String(req.headers['user-agent'] || '');
+      const result = await AccountDeletionService.deleteByFarmerIdWithOtp(farmerId, otp, {
+        reason,
+        ipAddress,
+        userAgent,
+      });
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

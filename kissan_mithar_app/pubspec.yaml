@@ -63,6 +63,8 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/images/kissan_mithar_logo_v2.png"
+  adaptive_icon_background: "#FAF7F2"
+  adaptive_icon_foreground: "tool/assets/ic_launcher_foreground.png"
   min_sdk_android: 24
 
 flutter:
@@ -70,7 +72,6 @@ flutter:
   generate: true
 
   assets:
-    - .env
     - assets/images/
     - assets/fruits/
     - assets/fonts/

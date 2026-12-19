@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/app_language.dart';
+import '../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../../domain/models/ai_message.dart';
 import '../../domain/models/ai_state.dart';
 import '../providers/ai_assistant_provider.dart';
@@ -68,12 +69,18 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
   bool get _canAskAgain =>
       ref.read(aiAssistantProvider).state == AIAssistantState.processing;
 
-  void _toggleMic(bool isListening) {
+  Future<void> _toggleMic(bool isListening) async {
     final notifier = ref.read(aiAssistantProvider.notifier);
     if (isListening) {
       notifier.stopListening();
       return;
     }
+    final langCode = ref.read(languageNotifierProvider).code;
+    final allowed = await PrivacyDisclosureDialog.ensureMicrophoneConsent(
+      context,
+      langCode: langCode,
+    );
+    if (!allowed || !mounted) return;
     _inputFocus.unfocus();
     if (_typing) setState(() => _typing = false);
     notifier.startListening();
@@ -168,6 +175,13 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
       ),
     );
     if (source == null) return;
+    if (source == ImageSource.camera) {
+      final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+        context,
+        langCode: ref.read(languageNotifierProvider).code,
+      );
+      if (!allowed || !mounted) return;
+    }
     try {
       // Small enough to upload quickly on a village connection, sharp enough for the disease model.
       final file = await _picker.pickImage(
@@ -210,8 +224,9 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen>
     final p = _scroll.position;
     final atEnd = p.maxScrollExtent - p.pixels < 2;
     if (n is UserScrollNotification) {
-      if (n.direction == ScrollDirection.forward)
+      if (n.direction == ScrollDirection.forward) {
         _follow = false; // up, to read
+      }
     } else if (n is ScrollEndNotification) {
       // The list only learns its full length as new items are laid out, so the end can move
       // while scrolling there.

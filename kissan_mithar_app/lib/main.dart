@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,6 +14,9 @@ import 'shared/widgets/connection_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   await EnvConfig.initialize();
 
   SystemChrome.setSystemUIOverlayStyle(
@@ -39,7 +43,7 @@ class KissanMitharApp extends ConsumerWidget {
     ref.read(authProvider);
 
     return MaterialApp.router(
-      title: 'KISSAN MITHAR',
+      title: 'Kissan Mithar',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: appRouter,

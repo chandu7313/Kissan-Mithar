@@ -57,7 +57,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { id: 'auth.dev-accounts', methods: ['GET'], pattern: r('/auth/dev-accounts'), ...PUBLIC },
   { id: 'auth.public', methods: '*', pattern: /^\/auth(\/|$)/, ...PUBLIC },
 
-  { id: 'farmers.me', methods: ['GET', 'PATCH'], pattern: r('/farmers/me'), anon: false, farmer: true, staff: false },
+  { id: 'farmers.me', methods: ['GET', 'PATCH', 'DELETE'], pattern: r('/farmers/me'), anon: false, farmer: true, staff: false },
   { id: 'farmers.me.onboarding', methods: ['GET', 'PUT'], pattern: r('/farmers/me/onboarding'), anon: false, farmer: true, staff: false },
   { id: 'farmers.me.location', methods: ['GET', 'PUT'], pattern: r('/farmers/me/location'), anon: false, farmer: true, staff: false },
   { id: 'farmers.list', methods: ['GET'], pattern: r('/farmers'), anon: false, farmer: false, staff: ['farmers.view'] },
@@ -92,7 +92,7 @@ export const ROUTE_RULES: RouteRule[] = [
 
   // ---------------------------------------------------------------- media
   { id: 'uploads.sign', methods: ['POST'], pattern: r('/uploads/sign'), anon: false, farmer: true, staff: 'any' },
-  { id: 'uploads.audio', methods: ['POST'], pattern: r('/uploads/audio'), ...PUBLIC },
+  { id: 'uploads.audio', methods: ['POST'], pattern: r('/uploads/audio'), anon: false, farmer: true, staff: 'any' },
 
   // ---------------------------------------------------------------- notifications / marketing
   { id: 'notifications.admin-stats', methods: ['GET'], pattern: r('/notifications/admin-stats'), anon: false, farmer: false, staff: ['marketing.view'] },
@@ -385,11 +385,11 @@ export const ROUTE_RULES: RouteRule[] = [
   { id: 'bazaar.listing.create', methods: ['POST'], pattern: r(`${BAZAAR}/listings`), anon: true, farmer: true, staff: ['agri_bazaar.create'] },
   { id: 'bazaar.listing.read', methods: ['GET'], pattern: new RegExp(`^${BAZAAR}/listings(/[^/]+)?/?$`), anon: true, farmer: true, staff: ['agri_bazaar.view'] },
   {
-    id: 'bazaar.listing.edit', methods: ['PUT', 'PATCH'], pattern: r(`${BAZAAR}/listings/${ID}`), anon: true, farmer: true, staff: ['agri_bazaar.edit'],
+    id: 'bazaar.listing.edit', methods: ['PUT', 'PATCH'], pattern: r(`${BAZAAR}/listings/${ID}`), anon: false, farmer: true, staff: ['agri_bazaar.edit'],
     audit: { action: 'LISTING_UPDATED', module: 'agri_bazaar', resourceType: 'listing', idGroup: 1 },
   },
   {
-    id: 'bazaar.listing.delete', methods: ['DELETE'], pattern: r(`${BAZAAR}/listings/${ID}`), anon: true, farmer: true, staff: ['agri_bazaar.delete'],
+    id: 'bazaar.listing.delete', methods: ['DELETE'], pattern: r(`${BAZAAR}/listings/${ID}`), anon: false, farmer: true, staff: ['agri_bazaar.delete'],
     audit: { action: 'LISTING_DELETED', module: 'agri_bazaar', resourceType: 'listing', idGroup: 1 },
   },
   { id: 'bazaar.request.create', methods: ['POST'], pattern: r(`${BAZAAR}/requests`), anon: true, farmer: true, staff: ['procurement.create'] },
@@ -416,11 +416,11 @@ export const ROUTE_RULES: RouteRule[] = [
     audit: { action: 'SUPPLIER_MATCH_UPDATED', module: 'procurement', resourceType: 'procurement_match', idGroup: 1 },
   },
   {
-    id: 'bazaar.request.edit', methods: ['PUT', 'PATCH'], pattern: r(`${BAZAAR}/requests/${ID}`), anon: true, farmer: true, staff: ['procurement.edit'],
+    id: 'bazaar.request.edit', methods: ['PUT', 'PATCH'], pattern: r(`${BAZAAR}/requests/${ID}`), anon: false, farmer: true, staff: ['procurement.edit'],
     audit: { action: 'PROCUREMENT_REQUEST_UPDATED', module: 'procurement', resourceType: 'procurement_request', idGroup: 1 },
   },
   {
-    id: 'bazaar.request.cancel', methods: ['DELETE'], pattern: r(`${BAZAAR}/requests/${ID}`), anon: true, farmer: true, staff: ['procurement.approve'],
+    id: 'bazaar.request.cancel', methods: ['DELETE'], pattern: r(`${BAZAAR}/requests/${ID}`), anon: false, farmer: true, staff: ['procurement.approve'],
     audit: { action: 'PROCUREMENT_REQUEST_CANCELLED', module: 'procurement', resourceType: 'procurement_request', idGroup: 1 },
   },
 

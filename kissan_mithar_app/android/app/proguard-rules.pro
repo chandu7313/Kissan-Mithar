@@ -22,5 +22,11 @@
 # Keep geolocator
 -keep class com.baseflow.geolocator.** { *; }
 
-# Prevent stripping of annotations used by Firebase
+# Prevent stripping of annotations used by Firebase / Play Services
 -keepattributes RuntimeVisibleAnnotations
+
+# Secure storage / Google Tink crypto
+-keep class com.it_nomads.fluttersecurestorage.** { *; }
+-dontwarn com.google.crypto.tink.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**

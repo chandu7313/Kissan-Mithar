@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/localization/app_language.dart';
 import '../../core/services/step_voice_guide_service.dart';
+import 'privacy_disclosure_dialog.dart';
 
 enum VoiceState {
   idle,
@@ -48,8 +50,7 @@ class _VoiceInteractionSystemState extends ConsumerState<VoiceInteractionSystem>
   void initState() {
     super.initState();
     _speechToText = SpeechToText();
-    _initSpeech();
-    
+
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
@@ -65,12 +66,13 @@ class _VoiceInteractionSystemState extends ConsumerState<VoiceInteractionSystem>
     }
   }
 
-  void _initSpeech() async {
+  Future<bool> _initSpeech() async {
     _speechEnabled = await _speechToText.initialize(
       onError: (val) => _handleSpeechError(val.errorMsg),
       onStatus: (val) => _handleSpeechStatus(val),
     );
-    setState(() {});
+    if (mounted) setState(() {});
+    return _speechEnabled;
   }
   
   void _handleSpeechError(String errorMsg) {
@@ -116,9 +118,15 @@ class _VoiceInteractionSystemState extends ConsumerState<VoiceInteractionSystem>
   }
 
   void _startRecording() async {
+    final langCode = ref.read(languageNotifierProvider).code;
+    final allowed = await PrivacyDisclosureDialog.ensureMicrophoneConsent(
+      context,
+      langCode: langCode,
+    );
+    if (!allowed || !mounted) return;
     if (!_speechEnabled) {
-      _initSpeech();
-      return;
+      final ok = await _initSpeech();
+      if (!ok) return;
     }
     
     await StepVoiceGuideService().stop(); // Stop instruction if playing

@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../../../core/localization/app_language.dart';
 import '../../../../shared/widgets/farmer_app_bar.dart';
 import '../../../../shared/widgets/large_button.dart';
+import '../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../providers/fertilizer_guide_provider.dart';
 
 class FertilizerLocationScreen extends ConsumerStatefulWidget {
@@ -29,6 +31,11 @@ class _FertilizerLocationScreenState extends ConsumerState<FertilizerLocationScr
   }
 
   Future<void> _getCurrentLocation() async {
+    final allowed = await PrivacyDisclosureDialog.ensureLocationConsent(
+      context,
+      langCode: ref.read(languageNotifierProvider).code,
+    );
+    if (!allowed || !mounted) return;
     setState(() {
       _isLoadingLocation = true;
     });

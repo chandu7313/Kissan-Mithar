@@ -207,6 +207,7 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                           child: TextField(
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
+                            autofillHints: const [AutofillHints.telephoneNumber],
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(10),
@@ -247,7 +248,37 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
                     onPressed: _isSending ? null : _onSendOtp,
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+
+                  // Pre-registration data & internet disclosure + Privacy Policy link
+                  Column(
+                    children: [
+                      Text(
+                        _preLoginPrivacyNote(ref.watch(languageNotifierProvider).code),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.45,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      TextButton(
+                        onPressed: () => context.push('/legal'),
+                        child: Text(
+                          l10n.privacyPolicyTerms,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryGreen,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 16),
                 ],
               ),
             ),
@@ -255,5 +286,18 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
         ),
       ),
     );
+  }
+
+  String _preLoginPrivacyNote(String code) {
+    switch (code) {
+      case 'te':
+        return 'మీ మొబైల్ నంబర్ మరియు ప్రొఫైల్ వివరాలు ఖాతా నమోదు & సేవల కోసం ఇంటర్నెట్ ద్వారా సురక్షితంగా ఉపయోగించబడతాయి.';
+      case 'hi':
+        return 'आपका मोबाइल नंबर और प्रोफ़ाइल विवरण खाता निर्माण और कृषि सेवाओं के लिए इंटरनेट द्वारा सुरक्षित रूप से उपयोग किया जाता है।';
+      case 'kn':
+        return 'ಖಾತೆ ನೋಂದಣಿ ಮತ್ತು ಕೃಷಿ ಸೇವೆಗಳಿಗಾಗಿ ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಪ್ರೊಫೈಲ್ ವಿವರಗಳನ್ನು ಇಂಟರ್ನೆಟ್ ಮೂಲಕ ಸುರಕ್ಷಿತವಾಗಿ ಬಳಸಲಾಗುತ್ತದೆ.';
+      default:
+        return 'Your mobile number and farmer profile are sent over HTTPS to create your account and deliver farm services.';
+    }
   }
 }

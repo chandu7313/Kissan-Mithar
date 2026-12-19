@@ -38,6 +38,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigateSection, onNav
           <a href="/contact" onClick={go('contact')}>{t.contact}</a>
           <a href="/privacy" onClick={go('privacy')}>{t.privacy}</a>
           <a href="/terms" onClick={go('terms')}>{t.terms}</a>
+          <a href="/delete-account" onClick={go('delete-account')}>Delete Account</a>
         </nav>
 
         <div className="km-site-footer-contact">

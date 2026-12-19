@@ -76,6 +76,17 @@ const sendPhoneOtpSchema = z.object({
   }),
 });
 
+const confirmDeletionSchema = z.object({
+  body: z.object({
+    phoneNumber: z.string().min(10),
+    otp: z.string().trim().regex(/^\d{6}$/, 'Please enter the 6-digit verification code.'),
+    confirmPermanentDeletion: z.literal(true, {
+      errorMap: () => ({ message: 'Explicit confirmation is required to permanently delete your account.' }),
+    }),
+    reason: z.string().trim().max(200).optional(),
+  }),
+});
+
 const verifyPhoneOtpSchema = z.object({
   body: z.object({
     phoneNumber: z.string().min(10),
@@ -114,5 +125,9 @@ router.get('/audit-logs', requireAuth, requirePermission('audit_logs.view'), Aut
 router.post('/send-phone-otp', otpSendIpLimiter, otpSendLimiter, validateRequest(sendPhoneOtpSchema), AuthController.sendPhoneOtp);
 router.post('/verify-phone-otp', otpVerifyLimiter, validateRequest(verifyPhoneOtpSchema), AuthController.verifyPhoneOtp);
 router.post('/refresh', refreshLimiter, validateRequest(refreshSchema), AuthController.refresh);
+
+// Self-service account deletion verification routes (for web & in-app re-verification)
+router.post('/account-deletion/send-otp', otpSendIpLimiter, otpSendLimiter, validateRequest(sendPhoneOtpSchema), AuthController.sendAccountDeletionOtp);
+router.post('/account-deletion/confirm', otpVerifyLimiter, validateRequest(confirmDeletionSchema), AuthController.confirmAccountDeletion);
 
 export default router;

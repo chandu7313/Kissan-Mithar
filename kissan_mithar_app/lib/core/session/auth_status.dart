@@ -14,8 +14,7 @@ enum AuthStatus {
 /// ends (logout, or ended by the server) every screen goes back to the start.
 final ValueNotifier<AuthStatus> authStatus = ValueNotifier<AuthStatus>(AuthStatus.unknown);
 
-/// Whether a language was chosen on this phone (it is kept after logout), so a returning
-/// farmer goes straight to the mobile number step in their language.
+/// Whether a language was chosen on this phone.
 final ValueNotifier<bool> languageChosen = ValueNotifier<bool>(false);
 
 /// Screens a logged-out farmer may see: the splash and the login steps.
@@ -35,7 +34,7 @@ String onboardingPathFor(String? step) => step == 'LOCATION' ? '/onboarding/loca
 String onboardingStart = '/onboarding/name';
 
 /// Where the app opens after the splash screen.
-String startLocation(AuthStatus status, {required bool languageChosen}) {
+String startLocation(AuthStatus status, {bool languageChosen = false}) {
   switch (status) {
     case AuthStatus.signedIn:
       return '/home';
@@ -43,7 +42,7 @@ String startLocation(AuthStatus status, {required bool languageChosen}) {
       return onboardingStart;
     case AuthStatus.unknown:
     case AuthStatus.signedOut:
-      return languageChosen ? '/auth/phone' : '/language';
+      return '/language';
   }
 }
 
@@ -55,7 +54,7 @@ String? authRedirect(AuthStatus status, String location, {bool languageChosen = 
       return location == '/' ? null : '/';
     case AuthStatus.signedOut:
       if (publicLocations.contains(location)) return null;
-      return languageChosen ? '/auth/phone' : '/language';
+      return '/language';
     case AuthStatus.onboarding:
       if (location == '/' || location == '/auth/otp' || onboardingLocations.contains(location)) return null;
       return onboardingStart;

@@ -841,8 +841,9 @@ class AIAssistantNotifier extends StateNotifier<AIAssistantStateData> {
   void _follow(String? code) {
     if (code == null) return;
     final lang = AppLanguage.fromCode(code);
-    if (lang == AppLanguage.english && currentLanguage != AppLanguage.english)
+    if (lang == AppLanguage.english && currentLanguage != AppLanguage.english) {
       return;
+    }
     _talkLanguage = lang;
   }
 

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/network/network_client.dart';
 import '../../../core/services/cloudinary_service.dart';
@@ -184,6 +183,46 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     }
   }
 
+  /// Removes the farmer's profile photo locally and syncs null photoUrl to backend.
+  Future<bool> removeProfilePhoto() async {
+    final updated = state.profile.copyWith(clearPhoto: true);
+    state = state.copyWith(
+      profile: updated,
+      errorMessage: null,
+      successMessage: 'Profile photo removed',
+    );
+    _cacheProfile(updated);
+
+    try {
+      await _networkClient.patch<dynamic>(
+        '/farmers/me',
+        data: {'photoUrl': null},
+      );
+      return true;
+    } catch (e) {
+      debugPrint('Profile photo remove backend fallback: $e');
+      return true;
+    }
+  }
+
+  /// Clears in-memory image caches and non-essential local app cache keys.
+  Future<void> clearLocalCache() async {
+    try {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } catch (e) {
+      debugPrint('Image cache clear warning: $e');
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('cached_weather_data');
+      await prefs.remove('orchard_planning_draft_v1');
+    } catch (e) {
+      debugPrint('Local cache clear warning: $e');
+    }
+  }
+
   Future<void> setLanguage(AppLanguage language) async {
     // 1. Update app-wide language immediately
     LanguageProvider().setLanguage(language);
@@ -210,13 +249,35 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       await prefs.clear();
     } catch (_) {}
 
-    try {
-      if (Supabase.instance.isInitialized) {
-        await Supabase.instance.client.auth.signOut();
-      }
-    } catch (_) {}
-
     state = ProfileState(profile: FarmerProfile.initialMock());
+  }
+
+  /// Sends an OTP to the authenticated farmer's registered mobile number
+  /// to verify permanent account deletion.
+  Future<void> sendAccountDeletionOtp() async {
+    final phone = state.profile.phoneNumber;
+    await _networkClient.post(
+      '/auth/account-deletion/send-otp',
+      data: {'phoneNumber': phone},
+    );
+  }
+
+  /// Permanently deletes the signed-in farmer account via OTP confirmation,
+  /// clearing local cached profile data on success.
+  Future<Map<String, dynamic>> deleteMyAccount({
+    required String otp,
+    String? reason,
+  }) async {
+    final response = await _networkClient.delete(
+      '/farmers/me',
+      data: {
+        'otp': otp.trim(),
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    await logout();
+    final data = response.data is Map ? (response.data['data'] as Map?) : null;
+    return data?.cast<String, dynamic>() ?? {'deleted': true};
   }
 
   Future<void> _cacheProfile(FarmerProfile profile) async {

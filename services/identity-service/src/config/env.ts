@@ -58,4 +58,6 @@ export const env = {
   FARMER_ACCESS_TOKEN_TTL: process.env.FARMER_ACCESS_TOKEN_TTL || '1d',
   /** A farmer stays logged in until this many days pass without opening the app (or they log out). */
   FARMER_SESSION_IDLE_DAYS: Math.max(1, parseInt(process.env.FARMER_SESSION_IDLE_DAYS || '365', 10) || 365),
+  AGRICULTURAL_AI_SERVICE_URL: (process.env.AGRICULTURAL_AI_SERVICE_URL || '').replace(/\/+$/, ''),
+  MEDIA_SERVICE_URL: (process.env.MEDIA_SERVICE_URL || '').replace(/\/+$/, ''),
 };

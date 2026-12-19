@@ -137,7 +137,7 @@ class WeatherNotifier extends StateNotifier<WeatherState> {
           debugPrint('Location services are disabled.');
         } else {
         LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
+        if (forceDeviceLocation && permission == LocationPermission.denied) {
           permission = await Geolocator.requestPermission();
         }
         if (permission == LocationPermission.whileInUse ||

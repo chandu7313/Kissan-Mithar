@@ -138,13 +138,17 @@ class FarmerAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 const SizedBox(width: 8),
               ],
               if (title != null)
-                Text(
-                  title!,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    letterSpacing: -0.5,
+                Flexible(
+                  child: Text(
+                    title!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                 ),
             ],

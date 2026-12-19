@@ -798,35 +798,35 @@ class AppLocalizationsKn extends AppLocalizations {
   String get othersOrchard => 'ಇತರ';
 
   @override
-  String get activeRequests => 'Active Requests';
+  String get activeRequests => 'ಸಕ್ರಿಯ ವಿನಂತಿಗಳು';
 
   @override
-  String get underReview => 'Under Review';
+  String get underReview => 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ';
 
   @override
-  String get requestNo => 'Request';
+  String get requestNo => 'ವಿನಂತಿ';
 
   @override
-  String get tapToViewTracker => 'Tap to view 5-stage tracker';
+  String get tapToViewTracker => '5-ಹಂತದ ಟ್ರ್ಯಾಕರ್ ನೋಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ';
 
   @override
-  String get scheduled => 'Scheduled';
+  String get scheduled => 'ನಿಗದಿತ';
 
   @override
-  String get startNewActivity => 'Start New Activity';
+  String get startNewActivity => 'ಹೊಸ ಚಟುವಟಿಕೆ ಪ್ರಾರಂಭಿಸಿ';
 
   @override
-  String get newOrchardPlanSurvey => 'New Orchard Plan Survey';
+  String get newOrchardPlanSurvey => 'ಹೊಸ ತೋಟದ ಯೋಜನೆ ಸಮೀಕ್ಷೆ';
 
   @override
-  String get logoutConfirmationTitle => 'Are you sure you want to log out?';
+  String get logoutConfirmationTitle => 'ನೀವು ಲಾಗ್ ಔಟ್ ಮಾಡಲು ಖಚಿತವಾಗಿದ್ದೀರಾ?';
 
   @override
   String get logoutConfirmationDesc =>
-      'Your saved data will be cleared from this device.';
+      'ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಿದ ನಿಮ್ಮ ಡೇಟಾವನ್ನು ತೆರವುಗೊಳಿಸಲಾಗುತ್ತದೆ.';
 
   @override
-  String get yesLogout => 'Yes, Logout';
+  String get yesLogout => 'ಹೌದು, ಲಾಗ್ ಔಟ್';
 
   @override
   String get notification1Title => 'ನಿಮ್ಮ ಹಣ್ಣಿನ ತೋಟದ ಯೋಜನೆ ಸಿದ್ಧವಾಗಿದೆ! 🌳';

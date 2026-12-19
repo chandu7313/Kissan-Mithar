@@ -220,14 +220,14 @@ router.get(
 // Update seller listing
 router.put(
   '/listings/:id',
-  optionalAuth,
+  requireAuth,
   AgriBazaarController.updateListing
 );
 
 // Delete seller listing
 router.delete(
   '/listings/:id',
-  optionalAuth,
+  requireAuth,
   AgriBazaarController.deleteListing
 );
 
@@ -267,19 +267,19 @@ router.get(
 // Update buyer product request
 router.put(
   '/requests/:id',
-  optionalAuth,
+  requireAuth,
   AgriBazaarController.updateRequest
 );
 router.patch(
   '/requests/:id',
-  optionalAuth,
+  requireAuth,
   AgriBazaarController.updateRequest
 );
 
 // Cancel buyer product request
 router.delete(
   '/requests/:id',
-  optionalAuth,
+  requireAuth,
   AgriBazaarController.cancelRequest
 );
 

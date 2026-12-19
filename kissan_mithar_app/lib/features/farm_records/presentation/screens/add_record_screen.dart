@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_language.dart';
+import '../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../../domain/farm_record_models.dart';
 import '../../providers/farm_records_provider.dart';
 import '../farm_records_strings.dart';
@@ -275,6 +277,13 @@ class _AddRecordScreenState extends ConsumerState<AddRecordScreen> {
   }
 
   Future<void> _takePhoto() async {
+    if (!kIsWeb) {
+      final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+        context,
+        langCode: ref.read(languageNotifierProvider).code,
+      );
+      if (!allowed || !mounted) return;
+    }
     try {
       final picked = await ImagePicker().pickImage(
         source: kIsWeb ? ImageSource.gallery : ImageSource.camera,

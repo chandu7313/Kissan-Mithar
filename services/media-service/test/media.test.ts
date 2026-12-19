@@ -60,14 +60,24 @@ async function runMediaTests() {
     assert(signRes.status === 200, 'POST /api/uploads/sign with valid JWT returns 200');
     assert(Boolean(signJson.data?.signature && signJson.data?.timestamp), 'Returns Cloudinary signature payload');
 
-    // 4. Audio upload URL passthrough
-    const audioRes = await fetch(`${baseUrl}/api/uploads/audio`, {
+    // 4. Audio upload requires authentication & preserves HTTPS URL when authorized
+    const unauthAudioRes = await fetch(`${baseUrl}/api/uploads/audio`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ audioData: 'https://cdn.example.com/voice.m4a', filename: 'voice.m4a' }),
     });
+    assert(unauthAudioRes.status === 401, 'POST /api/uploads/audio without auth returns 401');
+
+    const audioRes = await fetch(`${baseUrl}/api/uploads/audio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ audioData: 'https://cdn.example.com/voice.m4a', filename: 'voice.m4a' }),
+    });
     const audioJson: any = await audioRes.json();
-    assert(audioRes.status === 200 && audioJson.data?.url === 'https://cdn.example.com/voice.m4a', 'Audio upload preserves HTTPS URL');
+    assert(audioRes.status === 200 && audioJson.data?.url === 'https://cdn.example.com/voice.m4a', 'Audio upload preserves HTTPS URL with JWT');
 
     // 5. Internal endpoint rejects unsigned calls
     const unsignedInternal = await fetch(`${baseUrl}/internal/audio`, {

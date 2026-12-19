@@ -19,6 +19,7 @@ class AuthState {
   final String? phoneNumber;
   final String? userName;
   final String? photoUrl;
+  final String? role;
   final String? token;
   final String? languageCode;
   final String? errorMessage;
@@ -30,6 +31,7 @@ class AuthState {
     this.phoneNumber,
     this.userName,
     this.photoUrl,
+    this.role,
     this.token,
     this.languageCode = 'en',
     this.errorMessage,
@@ -42,6 +44,7 @@ class AuthState {
     String? phoneNumber,
     String? userName,
     String? photoUrl,
+    String? role,
     String? token,
     String? languageCode,
     String? errorMessage,
@@ -53,6 +56,7 @@ class AuthState {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       userName: userName ?? this.userName,
       photoUrl: photoUrl ?? this.photoUrl,
+      role: role ?? this.role,
       token: token ?? this.token,
       languageCode: languageCode ?? this.languageCode,
       errorMessage: errorMessage,
@@ -119,6 +123,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const String _prefPhoneKey = 'kissan_auth_phone';
   static const String _prefNameKey = 'kissan_auth_name';
   static const String _prefPhotoKey = 'kissan_auth_photo';
+  static const String _prefRoleKey = 'kissan_auth_role';
   static const String _prefLanguageKey = 'kissan_auth_language';
   /// The first-run step still to do ('NAME'), kept so the app resumes there even offline.
   static const String _prefOnboardingKey = 'kissan_onboarding_next';
@@ -162,6 +167,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final name = prefs.getString(_prefNameKey);
       final phone = prefs.getString(_prefPhoneKey);
       final photo = prefs.getString(_prefPhotoKey);
+      final role = prefs.getString(_prefRoleKey) ?? 'FARMER';
       final languageCode = prefs.getString(_prefLanguageKey) ?? state.languageCode;
       state = state.copyWith(
         isAuthenticated: true,
@@ -170,6 +176,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         phoneNumber: phone,
         userName: name ?? 'farmer',
         photoUrl: photo,
+        role: role,
         languageCode: languageCode,
         token: _session.accessToken,
       );
@@ -204,10 +211,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final newName = data['name'] as String? ?? name;
       final newPhoto = (data['photoUrl'] ?? data['photo_url']) as String? ?? photo;
       final newPhone = (data['phoneNumber'] ?? data['phone_number']) as String? ?? phone;
+      final newRole = data['role']?.toString() ?? state.role;
       final remoteLang = (data['languageCode'] ?? data['language_code']) as String?;
 
       await prefs.setString(_prefNameKey, newName ?? 'farmer');
       if (newPhoto != null) await prefs.setString(_prefPhotoKey, newPhoto);
+      if (newRole != null) await prefs.setString(_prefRoleKey, newRole);
       if (data.containsKey('onboarding')) {
         final step = onboardingStepOf(data['onboarding']);
         if (step == null) {
@@ -225,6 +234,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           userName: newName ?? 'farmer',
           photoUrl: newPhoto,
           phoneNumber: newPhone,
+          role: newRole,
           languageCode: remoteLang ?? languageCode,
         );
       }
@@ -260,6 +270,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.setString(_prefUserIdKey, result.userId);
     await prefs.setString(_prefPhoneKey, result.phoneNumber);
     await prefs.setString(_prefNameKey, result.name);
+    await prefs.setString(_prefRoleKey, result.role);
     await prefs.setString(_prefLanguageKey, state.languageCode ?? 'en');
     languageChosen.value = true;
     if (result.photoUrl != null) {
@@ -280,6 +291,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       phoneNumber: result.phoneNumber,
       userName: result.name,
       photoUrl: result.photoUrl,
+      role: result.role,
       token: result.token,
     );
     authStatus.value = step == null ? AuthStatus.signedIn : AuthStatus.onboarding;
@@ -341,6 +353,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove(_prefPhoneKey);
     await prefs.remove(_prefNameKey);
     await prefs.remove(_prefPhotoKey);
+    await prefs.remove(_prefRoleKey);
     await prefs.remove(_prefOnboardingKey);
     // The farmer's spoken name greeting is personal: it goes with the rest.
     unawaited(GreetingVoice.forgetOnThisPhone());

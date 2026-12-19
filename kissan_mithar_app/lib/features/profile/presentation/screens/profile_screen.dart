@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/app_language.dart';
+import '../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../../onboarding/presentation/location_strings.dart';
 import '../../providers/profile_provider.dart';
@@ -85,9 +86,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 subtitle: 'Reset to default avatar',
                 onTap: () {
                   Navigator.pop(ctx);
-                  ref.read(profileProvider.notifier).updateProfile(
-                        // Reset photoUrl by updating profile
-                      );
+                  ref.read(profileProvider.notifier).removeProfilePhoto();
                 },
               ),
             ],
@@ -162,6 +161,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+        context,
+        langCode: ref.read(languageNotifierProvider).code,
+      );
+      if (!allowed || !mounted) return;
+    }
     try {
       final XFile? picked = await _imagePicker.pickImage(
         source: source,
@@ -522,14 +528,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 context.push('/legal');
               },
             ),
+            if ((ref.read(authProvider).role ?? '').toUpperCase() == 'EXPERT' ||
+                (ref.read(authProvider).role ?? '').toUpperCase() == 'ADMIN') ...[
+              const SizedBox(height: 14),
+              _buildSettingsRow(
+                Icons.admin_panel_settings_rounded,
+                'Expert Dashboard',
+                'View all consultations and plans',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/expert-portal');
+                },
+              ),
+            ],
             const SizedBox(height: 14),
             _buildSettingsRow(
-              Icons.admin_panel_settings_rounded,
-              'Expert Dashboard',
-              'View all consultations and plans',
+              Icons.delete_forever_rounded,
+              _deleteLabel(ref.read(languageNotifierProvider).code, 'menuTitle'),
+              _deleteLabel(ref.read(languageNotifierProvider).code, 'menuSubtitle'),
               onTap: () {
                 Navigator.pop(ctx);
-                context.push('/expert-portal');
+                _showDeleteAccountDialog();
               },
             ),
             const SizedBox(height: 24),
@@ -537,9 +556,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               width: double.infinity,
               height: 50,
               child: OutlinedButton(
-                onPressed: () {
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  await ref.read(profileProvider.notifier).clearLocalCache();
+                  messenger.showSnackBar(
                     SnackBar(
                       content: const Text('Cache cleared successfully'),
                       backgroundColor: AppColors.primaryGreen,
@@ -570,6 +591,249 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  void _showDeleteAccountDialog() {
+    final code = ref.read(languageNotifierProvider).code;
+    final otpCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    var otpSent = false;
+    var acknowledged = false;
+    var busy = false;
+    String? errText;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _deleteLabel(code, 'dialogTitle'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _deleteLabel(code, 'dialogBody'),
+                  style: const TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                if (!otpSent) ...[
+                  TextField(
+                    controller: reasonCtrl,
+                    maxLength: 200,
+                    decoration: InputDecoration(
+                      labelText: _deleteLabel(code, 'reasonLabel'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ] else ...[
+                  Text(
+                    _deleteLabel(code, 'otpPrompt'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: otpCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: InputDecoration(
+                      labelText: _deleteLabel(code, 'otpHint'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: acknowledged,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: busy
+                        ? null
+                        : (v) => setDialogState(() => acknowledged = v ?? false),
+                    title: Text(
+                      _deleteLabel(code, 'confirmCheckbox'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
+                if (errText != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errText!,
+                    style: const TextStyle(color: Color(0xFFC62828), fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.of(dialogCtx).pop(),
+              child: Text(_deleteLabel(code, 'cancel')),
+            ),
+            if (!otpSent)
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFC62828),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setDialogState(() {
+                          busy = true;
+                          errText = null;
+                        });
+                        try {
+                          await ref.read(profileProvider.notifier).sendAccountDeletionOtp();
+                          setDialogState(() {
+                            otpSent = true;
+                            busy = false;
+                          });
+                        } catch (e) {
+                          setDialogState(() {
+                            busy = false;
+                            errText = _deleteLabel(code, 'otpSendFail');
+                          });
+                        }
+                      },
+                child: Text(busy ? '...' : _deleteLabel(code, 'sendOtp')),
+              )
+            else
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFC62828),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: (busy || !acknowledged)
+                    ? null
+                    : () async {
+                        if (otpCtrl.text.trim().length != 6) {
+                          setDialogState(() => errText = _deleteLabel(code, 'otpHint'));
+                          return;
+                        }
+                        setDialogState(() {
+                          busy = true;
+                          errText = null;
+                        });
+                        try {
+                          await ref.read(profileProvider.notifier).deleteMyAccount(
+                                otp: otpCtrl.text.trim(),
+                                reason: reasonCtrl.text.trim(),
+                              );
+                          await ref.read(authProvider.notifier).logout();
+                          if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(_deleteLabel(code, 'deletedDone')),
+                                backgroundColor: AppColors.primaryGreen,
+                              ),
+                            );
+                            context.go('/language');
+                          }
+                        } catch (e) {
+                          setDialogState(() {
+                            busy = false;
+                            errText = _deleteLabel(code, 'deleteFail');
+                          });
+                        }
+                      },
+                child: Text(busy ? '...' : _deleteLabel(code, 'confirmDelete')),
+              ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      otpCtrl.dispose();
+      reasonCtrl.dispose();
+    });
+  }
+
+  String _deleteLabel(String code, String key) {
+    const strings = {
+      'en': {
+        'menuTitle': 'Delete Account',
+        'menuSubtitle': 'Permanently delete your account & farm data',
+        'dialogTitle': 'Delete Account Permanently',
+        'dialogBody':
+            'This permanently deletes your Kissan Mithar profile, farm records, KM 360 AI conversations, voice clips, photos, and service requests. Redacted security logs expire after 90 days; statutory commerce records (if any) may be held for legal review.',
+        'reasonLabel': 'Reason (optional)',
+        'sendOtp': 'Send Verification OTP',
+        'otpPrompt': 'Enter the 6-digit OTP sent to your registered mobile number:',
+        'otpHint': 'Enter 6-digit OTP',
+        'confirmCheckbox': 'I understand this permanently deletes my account and cannot be undone.',
+        'confirmDelete': 'Permanently Delete',
+        'cancel': 'Cancel',
+        'otpSendFail': 'Could not send OTP. Please try again.',
+        'deleteFail': 'Invalid OTP or deletion failed. Contact info@kissanmithar.com.',
+        'deletedDone': 'Your Kissan Mithar account has been deleted.',
+      },
+      'te': {
+        'menuTitle': 'ఖాతాను తొలగించండి',
+        'menuSubtitle': 'మీ ఖాతా & పొలం వివరాలను శాశ్వతంగా తొలగించండి',
+        'dialogTitle': 'ఖాతాను శాశ్వతంగా తొలగించాలా?',
+        'dialogBody':
+            'మీ ప్రొఫైల్, పొలం రికార్డులు, KM 360 సంభాషణలు, వాయిస్ క్లిప్‌లు, ఫోటోలు మరియు సేవా అభ్యర్థనలు శాశ్వతంగా తొలగించబడతాయి.',
+        'reasonLabel': 'కారణం (ఐచ్ఛికం)',
+        'sendOtp': 'OTP పంపండి',
+        'otpPrompt': 'మీ మొబైల్ నంబర్‌కు వచ్చిన 6-అంకెల OTP నమోదు చేయండి:',
+        'otpHint': '6-అంకెల OTP',
+        'confirmCheckbox': 'ఇది నా ఖాతాను శాశ్వతంగా తొలగిస్తుందని నాకు అర్థమైంది.',
+        'confirmDelete': 'శాశ్వతంగా తొలగించు',
+        'cancel': 'రద్దు చేయండి',
+        'otpSendFail': 'OTP పంపలేకపోయాము. మళ్ళీ ప్రయత్నించండి.',
+        'deleteFail': 'చెల్లని OTP లేదా తొలగింపు విఫలమైంది. info@kissanmithar.com ను సంప్రదించండి.',
+        'deletedDone': 'మీ కిసాన్ మిత్ర్ ఖాతా తొలగించబడింది.',
+      },
+      'hi': {
+        'menuTitle': 'खाता हटाएं',
+        'menuSubtitle': 'अपना खाता और खेत का डेटा स्थायी रूप से हटाएं',
+        'dialogTitle': 'खाता स्थायी रूप से हटाएं?',
+        'dialogBody':
+            'यह आपकी किसान मिथर प्रोफ़ाइल, खेत रिकॉर्ड, KM 360 चैट, वॉइस क्लिप, फोटो और सेवा अनुरोधों को स्थायी रूप से हटा देगा।',
+        'reasonLabel': 'कारण (वैकल्पिक)',
+        'sendOtp': 'OTP भेजें',
+        'otpPrompt': 'आपके पंजीकृत मोबाइल नंबर पर भेजा गया 6-अंकीय OTP दर्ज करें:',
+        'otpHint': '6-अंकीय OTP',
+        'confirmCheckbox': 'मैं समझता हूं कि मेरा खाता स्थायी रूप से हटा दिया जाएगा।',
+        'confirmDelete': 'स्थायी रूप से हटाएं',
+        'cancel': 'रद्द करें',
+        'otpSendFail': 'OTP नहीं भेजा जा सका। कृपया पुनः प्रयास करें।',
+        'deleteFail': 'अमान्य OTP या हटाने में त्रुटि। info@kissanmithar.com पर संपर्क करें।',
+        'deletedDone': 'आपका किसान मिथर खाता हटा दिया गया है।',
+      },
+      'kn': {
+        'menuTitle': 'ಖಾತೆಯನ್ನು ಅಳಿಸಿ',
+        'menuSubtitle': 'ನಿಮ್ಮ ಖಾತೆ ಮತ್ತು ಜಮೀನಿನ ಡೇಟಾವನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ',
+        'dialogTitle': 'ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುವುದೇ?',
+        'dialogBody':
+            'ಇದು ನಿಮ್ಮ ಪ್ರೊಫೈಲ್, ಜಮೀನು ದಾಖಲೆಗಳು, KM 360 ಸಂಭಾಷಣೆಗಳು, ಧ್ವನಿ ಕ್ಲಿಪ್‌ಗಳು, ಫೋಟೋಗಳು ಮತ್ತು ಸೇವಾ ವಿನಂತಿಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ.',
+        'reasonLabel': 'ಕಾರಣ (ಐಚ್ಛಿಕ)',
+        'sendOtp': 'OTP ಕಳುಹಿಸಿ',
+        'otpPrompt': 'ನಿಮ್ಮ ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಕಳುಹಿಸಿದ 6-ಅಂಕಿಯ OTP ನಮೂದಿಸಿ:',
+        'otpHint': '6-ಅಂಕಿಯ OTP',
+        'confirmCheckbox': 'ಇದು ನನ್ನ ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ ಎಂದು ನಾನು ಅರ್ಥಮಾಡಿಕೊಂಡಿದ್ದೇನೆ.',
+        'confirmDelete': 'ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ',
+        'cancel': 'ರದ್ದುಮಾಡಿ',
+        'otpSendFail': 'OTP ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+        'deleteFail': 'ತಪ್ಪು OTP ಅಥವಾ ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ. info@kissanmithar.com ಸಂಪರ್ಕಿಸಿ.',
+        'deletedDone': 'ನಿಮ್ಮ ಕಿಸಾನ್ ಮಿಥರ್ ಖಾತೆಯನ್ನು ಅಳಿಸಲಾಗಿದೆ.',
+      },
+    };
+    final map = strings[code] ?? strings['en']!;
+    return map[key] ?? strings['en']![key] ?? key;
   }
 
   Widget _buildSettingsRow(IconData icon, String title, String subtitle, {VoidCallback? onTap}) {

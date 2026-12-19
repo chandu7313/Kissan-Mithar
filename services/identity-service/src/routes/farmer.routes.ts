@@ -33,9 +33,17 @@ const createFarmerSchema = z.object({
   }),
 });
 
+const deleteMeSchema = z.object({
+  body: z.object({
+    otp: z.string().trim().regex(/^\d{6}$/, 'Please enter the 6-digit verification code.'),
+    reason: z.string().trim().max(200).optional(),
+  }),
+});
+
 // Farmer self-profile
 router.get('/me', requireAuth, FarmerController.getMe);
 router.patch('/me', requireAuth, validateRequest(updateFarmerSchema), FarmerController.updateMe);
+router.delete('/me', requireAuth, validateRequest(deleteMeSchema), FarmerController.deleteMe);
 
 // First-run steps after login (the name, said by voice and confirmed, or typed).
 const place = z.string().trim().max(120).nullable().optional();

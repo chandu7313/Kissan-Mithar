@@ -12,6 +12,7 @@ import diseaseRoutes from './routes/disease.routes.js';
 import fertilizerRoutes from './routes/fertilizer.routes.js';
 import orchardRoutes from './routes/orchard.routes.js';
 import weatherRoutes from './routes/weather.routes.js';
+import internalRoutes from './routes/internal.routes.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -82,6 +83,7 @@ export const createApp = (): Express => {
   api.use('/orchard-requests', orchardRoutes);
   api.use('/weather', weatherRoutes);
   app.use(env.API_PREFIX, api);
+  app.use('/internal', internalRoutes);
 
   app.use('*', (req: AiRequest, res: Response) => {
     res.status(404).json({

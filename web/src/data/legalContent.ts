@@ -47,9 +47,9 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       heading: 'Information collected automatically',
       bullets: [
-        'GPS location, only when you allow it, to show village weather, map your farm and find services near you.',
-        'Device and app information such as phone model, Android version, app version and crash reports.',
-        'Basic usage logs needed to run and secure the service.',
+        'GPS location, only when you grant foreground permission, to identify your village/mandal/district, show local weather, map your farm, and tag crop listings.',
+        'Basic session metadata needed to run and secure the service: platform (Android/iOS/Web), HTTP User-Agent, IP address, and optional device label stored on login/OTP verification.',
+        'We do not integrate third-party crash reporting SDKs or behavioral analytics/advertising SDKs in the mobile app.',
         'On the website, your language choice is saved in your browser so the site opens in your language next time. We do not use advertising cookies.',
       ],
     },
@@ -76,7 +76,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       bullets: [
         'The agriculture expert you consult, so they can advise you.',
         'Labour groups, machine owners, buyers or sellers, only the details needed for a booking or deal you request. On Agri Bazaar, contact details are handled through our sourcing desk and are not published.',
-        'Service providers who run our platform for us, such as cloud hosting, database, image storage, SMS and notification, weather and map providers. They may use your data only to provide services to us.',
+        'Service providers that process data on our behalf: Amazon Web Services (API hosting, database, private S3 voice clip storage), Cloudinary (uploaded farm/crop photos and voice notes), Fast2SMS (mobile OTP SMS delivery), Google Maps & Geocoding (map tiles and reverse geocoding of village names), Open-Meteo (weather forecast by coordinates), and Google Gemini / Groq (transcribing farmer voice queries and generating KM 360 AI replies). Note: crop leaf photos in KM 360 are analyzed by our self-hosted KM 360 ML service and are not sent to Gemini/Groq.',
         'Government or law-enforcement authorities when the law requires it.',
       ],
       after: ['We do not sell your personal data, and we do not share it for advertising.'],
@@ -88,9 +88,10 @@ export const PRIVACY_POLICY: LegalDoc = {
       ],
     },
     {
-      heading: '6. How long we keep it',
+      heading: '6. How long we keep it & Account Deletion',
       paragraphs: [
-        'We keep your data while your account is active and for as long as needed for the purpose it was collected. When you ask us to delete your account, we delete or anonymise your personal data within a reasonable time, except records we must keep by law (for example, transaction records).',
+        'We keep your data while your account is active. You can permanently delete your account inside the app (Profile → Settings → Delete Account) or via our public web deletion page at https://kissanmithar.com/delete-account after verifying your mobile number via OTP.',
+        'Upon deletion, your profile, farm records, KM 360 conversations, personal voice greetings in S3 (which also auto-expire after 180 days of retention lifecycle), service requests, and active sessions are deleted. Redacted security audit records without personal identifiers are retained for up to 90 days for fraud/security integrity, and any settled commerce transaction records (if applicable) are held where required by Indian tax or accounting law.',
       ],
     },
     {

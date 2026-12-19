@@ -237,6 +237,8 @@ Resources:
           FARMER_ACCESS_TOKEN_TTL: !Ref FarmerAccessTokenTtl
           FARMER_SESSION_IDLE_DAYS: !Ref FarmerSessionIdleDays
           ALLOW_DEMO_LOGIN: !Ref AllowDemoLogin
+          AGRICULTURAL_AI_SERVICE_URL: !GetAtt AgriculturalAiServiceFunctionUrl.FunctionUrl
+          MEDIA_SERVICE_URL: !GetAtt MediaServiceFunctionUrl.FunctionUrl
     Metadata:
       Dockerfile: Dockerfile.lambda
       DockerContext: ./services/identity-service

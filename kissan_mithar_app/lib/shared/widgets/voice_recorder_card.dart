@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/voice_recording_service.dart';
+import 'privacy_disclosure_dialog.dart';
 
 class VoiceRecorderCard extends StatefulWidget {
   final String? initialVoicePath;
@@ -75,6 +76,12 @@ class VoiceRecorderCardState extends State<VoiceRecorderCard>
   }
 
   void _startRecording() async {
+    final langCode = Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
+    final allowed = await PrivacyDisclosureDialog.ensureMicrophoneConsent(
+      context,
+      langCode: langCode,
+    );
+    if (!allowed || !mounted) return;
     setState(() {
       _isRecording = true;
       _isPlaying = false;

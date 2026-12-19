@@ -71,31 +71,32 @@ class _LegalScreenState extends State<LegalScreen> with SingleTickerProviderStat
         children: [
           _buildHeroCard(
             icon: Icons.shield_outlined,
-            title: 'Your Farm Data is 100% Private & Protected',
-            subtitle: 'Kisan Mithar is committed to farmer confidentiality. We do not sell your personal or farm data.',
+            title: 'Your Farm Data is Protected',
+            subtitle: 'Kissan Mithar is committed to farmer confidentiality. We do not sell your personal or farm data or show third-party ads.',
           ),
           const SizedBox(height: 16),
           _buildSectionTitle('1. Information We Collect'),
           _buildBodyText(
-            '• Phone Number & Name: For login and consultation authentication.\n'
-            '• Land Coordinates (GPS): Solely used to determine local soil classification, agro-climatic zone, and micro-weather forecasts.\n'
-            '• Land & Crop Photos: Analyzed by certified agronomists and AI models to inspect soil texture, slope, and plant health.\n'
-            '• Voice Notes: Transcribed and shared with your assigned horticulturist to understand specific farm requirements.',
+            '• Phone Number & Name: For OTP login (via Fast2SMS), consultation coordination, and voice greeting.\n'
+            '• Village & GPS Coordinates (Optional): Foreground GPS is collected only when you tap location features to resolve your village/mandal/district (Google Geocoding), show weather (Open-Meteo), or map your farm.\n'
+            '• Land, Crop & Produce Photos: Uploaded to Cloudinary and analyzed by certified agronomists or our self-hosted KM 360 leaf disease model.\n'
+            '• Voice Audio & Chat Queries: Processed via on-device speech or backend Gemini/Groq services to transcribe voice and reply in your language; personal name greetings are stored privately in AWS S3 (auto-expired after 180 days or removed on deletion).\n'
+            '• Device & Session Metadata: Login timestamps, IP address, User-Agent, and platform recorded to secure your session.',
           ),
           const SizedBox(height: 16),
           _buildSectionTitle('2. How We Use Your Data'),
           _buildBodyText(
-            'Your data is exclusively utilized to construct customized Orchard Feasibility Reports, schedule live agronomist calls, and deliver timely weather/pest alerts. We do not share your land records with unauthorized commercial third parties.',
+            'Your data is used to deliver Orchard Plans, Farm Records, Soil/Fertilizer and Disease guidance, Weather forecasts, KM 360 AI replies, Expert Consultations, and Agri Bazaar coordination. We do not use third-party advertising SDKs or crash trackers.',
           ),
           const SizedBox(height: 16),
           _buildSectionTitle('3. Security & Cloud Storage'),
           _buildBodyText(
-            'All communications are encrypted via HTTPS/TLS. Uploaded media is securely stored in access-controlled Cloudinary/Supabase repositories.',
+            'All API communications are encrypted via HTTPS/TLS, and authentication tokens are encrypted on your device using Android Keystore. Data is hosted on Amazon Web Services, PostgreSQL, and Cloudinary.',
           ),
           const SizedBox(height: 16),
-          _buildSectionTitle('4. Farmer Rights & Data Deletion'),
+          _buildSectionTitle('4. Farmer Rights & Account Deletion'),
           _buildBodyText(
-            'You may request complete erasure of your account, land surveys, and consultation history at any time by contacting info@kissanmithar.com or through Profile > Settings.',
+            'You may permanently delete your account and associated personal data inside the app via Profile > Settings > Delete Account (OTP-verified), or online without reinstalling at https://kissanmithar.com/delete-account, or by contacting info@kissanmithar.com. Redacted non-identifying security logs expire within 90 days; statutory financial records (if any) are retained where required by law.',
           ),
           const SizedBox(height: 24),
           _buildFooterContact(),
@@ -113,12 +114,12 @@ class _LegalScreenState extends State<LegalScreen> with SingleTickerProviderStat
           _buildHeroCard(
             icon: Icons.gavel_outlined,
             title: 'Terms of Use & Agronomic Advisory',
-            subtitle: 'Guidelines governing the Kisan Mithar horticulture platform.',
+            subtitle: 'Guidelines governing the Kissan Mithar agricultural platform (for review by counsel).',
           ),
           const SizedBox(height: 16),
           _buildSectionTitle('1. Agronomy & Advisory Disclaimer'),
           _buildBodyText(
-            'Orchard plans, fertilizer dosages, and pest management schedules provided by Kisan Mithar are formulated using scientific horticultural principles. However, actual crop yields may vary based on weather extremes, water availability, and seed/nursery quality. Farmers are encouraged to follow localized best practices.',
+            'Crop plans, fertilizer dosages, KM 360 AI replies, and pest management schedules provided by Kissan Mithar are advisory guidance only. Actual crop yields vary with weather, water, soil, and input quality. Always follow approved product labels and confirm major decisions with an agricultural expert.',
           ),
           const SizedBox(height: 16),
           _buildSectionTitle('2. Expert Consultations'),

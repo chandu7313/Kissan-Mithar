@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/services/step_voice_guide_service.dart';
+import '../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../../domain/farm_record_models.dart';
 import '../../domain/voice_record_parser.dart';
 import '../../providers/farm_records_provider.dart';
@@ -43,10 +45,10 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _initSpeech();
   }
 
-  Future<void> _initSpeech() async {
+  Future<bool> _ensureSpeechInitialized() async {
+    if (_speechAvailable == true) return true;
     bool ok = false;
     try {
       ok = await _speech.initialize(
@@ -64,6 +66,7 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
       ok = false;
     }
     if (mounted) setState(() => _speechAvailable = ok);
+    return ok;
   }
 
   @override
@@ -75,8 +78,15 @@ class _VoiceRecordScreenState extends ConsumerState<VoiceRecordScreen>
   }
 
   Future<void> _startListening() async {
+    final langCode = ref.read(languageNotifierProvider).code;
+    final allowed = await PrivacyDisclosureDialog.ensureMicrophoneConsent(
+      context,
+      langCode: langCode,
+    );
+    if (!allowed || !mounted) return;
+    final ok = await _ensureSpeechInitialized();
     final t = ref.read(frTextProvider);
-    if (_speechAvailable != true) {
+    if (!ok) {
       frSpeak(ref, t('voiceUnavailable'));
       setState(() => _showTyping = true);
       return;

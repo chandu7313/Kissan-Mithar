@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../../../../core/localization/app_language.dart';
 import '../../../../../shared/widgets/farmer_app_bar.dart';
-import '../../../../../core/constants/app_colors.dart';
 import '../../../../../shared/widgets/large_button.dart';
+import '../../../../../shared/widgets/privacy_disclosure_dialog.dart';
 import '../../../data/providers/crop_buying_selling_provider.dart';
 
 class ListCropScreen extends ConsumerStatefulWidget {
@@ -78,6 +79,13 @@ class _ListCropScreenState extends ConsumerState<ListCropScreen> {
 
   // Pick photos
   Future<void> _pickPhoto(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final allowed = await PrivacyDisclosureDialog.ensureCameraConsent(
+        context,
+        langCode: ref.read(languageNotifierProvider).code,
+      );
+      if (!allowed || !mounted) return;
+    }
     try {
       final XFile? photo = await _picker.pickImage(source: source, imageQuality: 80);
       if (photo != null) {
@@ -113,6 +121,11 @@ class _ListCropScreenState extends ConsumerState<ListCropScreen> {
 
   // Fetch device location safely
   Future<void> _fetchCurrentLocation() async {
+    final allowed = await PrivacyDisclosureDialog.ensureLocationConsent(
+      context,
+      langCode: ref.read(languageNotifierProvider).code,
+    );
+    if (!allowed || !mounted) return;
     setState(() => _isFetchingLocation = true);
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();

@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/auth.service.js';
+import { PhoneOtpService } from '../services/phoneOtp.service.js';
+import { AccountDeletionService } from '../services/accountDeletion.service.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { env } from '../config/env.js';
 import { clientIp } from '../middleware/rateLimiter.js';
@@ -251,6 +253,30 @@ export class AuthController {
         success: true,
         data: accounts,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async sendAccountDeletionOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { phoneNumber } = req.body;
+      const result = await PhoneOtpService.issue(phoneNumber, { ip: clientIp(req) });
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async confirmAccountDeletion(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { phoneNumber, otp, reason } = req.body;
+      const result = await AccountDeletionService.deleteByPhoneWithOtp(phoneNumber, otp, {
+        reason,
+        ipAddress: clientIp(req),
+        userAgent: req.headers['user-agent'] || 'Unknown Client',
+      });
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

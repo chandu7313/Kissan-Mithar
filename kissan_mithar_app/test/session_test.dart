@@ -305,10 +305,11 @@ void main() {
       expect(authRedirect(AuthStatus.signedIn, '/onboarding/name'), isNull, reason: 'the step moves on by itself');
       expect(startLocation(AuthStatus.signedIn, languageChosen: true), '/home');
     });
-    test('logged out with a language chosen before: straight to the mobile number', () {
-      expect(authRedirect(AuthStatus.signedOut, '/home', languageChosen: true), '/auth/phone');
-      expect(authRedirect(AuthStatus.signedOut, '/language', languageChosen: true), isNull, reason: 'it can be changed');
-      expect(startLocation(AuthStatus.signedOut, languageChosen: true), '/auth/phone');
+    test('logged out: always starts at Choose your language even if a language was chosen before', () {
+      expect(authRedirect(AuthStatus.signedOut, '/home', languageChosen: true), '/language');
+      expect(authRedirect(AuthStatus.signedOut, '/language', languageChosen: true), isNull);
+      expect(authRedirect(AuthStatus.signedOut, '/auth/phone', languageChosen: true), isNull);
+      expect(startLocation(AuthStatus.signedOut, languageChosen: true), '/language');
       expect(startLocation(AuthStatus.signedOut, languageChosen: false), '/language');
     });
     test('logged in with the name still to give: only that step', () {
@@ -467,7 +468,7 @@ void main() {
       expect(authStatus.value, AuthStatus.signedIn);
     });
 
-    test('logging out keeps the language: the next login starts at the mobile number', () async {
+    test('logging out clears onboarding state and opens login from language selection', () async {
       SharedPreferences.setMockInitialValues({
         'km_installed_v1': true,
         'kissan_auth_language': 'te',
@@ -481,6 +482,7 @@ void main() {
       expect(prefs.getString('kissan_auth_language'), 'te');
       expect(prefs.getString('kissan_onboarding_next'), isNull);
       expect(authStatus.value, AuthStatus.signedOut);
+      expect(startLocation(authStatus.value, languageChosen: languageChosen.value), '/language');
       auth.dispose();
     });
   });
